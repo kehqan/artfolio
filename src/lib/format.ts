@@ -80,3 +80,7 @@ export function formatAgo(d: Date | string | number, locale: Locale = "cs"): str
 export function pragueHour(): number {
   return Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hour12: false, timeZone: TIME_ZONE }).format(new Date()));
 }
+
+/** "20 Dec" / "20. 12." */
+export const shortDay = (d: string, locale: string) =>
+  new Intl.DateTimeFormat(locale === "cs" ? "cs-CZ" : "en-GB", locale === "cs" ? { day: "numeric", month: "numeric", timeZone: "Europe/Prague" } : { day: "numeric", month: "short", timeZone: "Europe/Prague" }).format(new Date(d + (d.length === 10 ? "T12:00:00" : "")));

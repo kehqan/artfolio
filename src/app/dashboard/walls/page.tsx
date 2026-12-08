@@ -1,26 +1,33 @@
 "use client";
-// "Your walls": a venue's Studio. Everything about the walls in one place:
-//   On now      – what hangs today (from signed deals)
-//   Coming up   – signed, starting later
-//   Open calls  – your "Art for our walls" posts, with offers and a close button
-//   Wall history – every artist who has shown here
+// Walls: a venue's one page about its walls (handoff VE-WALLS).
+//   Your open call ("Art for our walls"), live, with Close it (Undo)
+//   Offers that need you, one row each
+//   On your walls now · Coming up · Wall history, one row each, one level down
 // Artists who land here by mistake get pointed to their works.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ImageIcon, Plus, QrCode, Store } from "lucide-react";
+import { ChevronRight, ImageIcon, Plus, QrCode } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { Alert, Badge, Button, ButtonLink, Card, EmptyState, PageHeader, Skeleton, cn } from "@/components/ui";
+import { ButtonLink, EmptyState, ListSection, NeverEmpty, Row, Sheet, Skeleton, cn } from "@/components/ui";
 import { PostFlow } from "../scene/PostFlow";
 import { wallTermsLine, type WallDetails } from "../scene/feed";
-import { type WallEntry, fmtRange, isVenueRole } from "@/lib/site";
-import { type VenueData, type WallPost, loadVenue, shortRange } from "@/lib/venue";
+import { type WallEntry, isVenueRole } from "@/lib/site";
+import { type VenueData, type WallPost, loadVenue } from "@/lib/venue";
+import { type DealView, dealLink, isClosed, needsMe } from "@/lib/deals";
+import { formatMoney, shortDay } from "@/lib/format";
+import { useT } from "@/lib/i18n";
+import { useJourney } from "@/components/journey/JourneyProvider";
+
+type Pane = null | "now" | "next" | "past";
 
 export default function WallsPage() {
+  const { t, tn, locale } = useT();
+  const { later } = useJourney();
   const [v, setV] = useState<VenueData | null>(null);
   const [role, setRole] = useState<string | null | undefined>(undefined);
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState<string | null>(null);
+  const [pane, setPane] = useState<Pane>(null);
 
   const load = useCallback(async () => {
     const sb = createClient();
@@ -28,209 +35,199 @@ export default function WallsPage() {
     if (!user) return;
     const data = await loadVenue(sb, user.id, { works: 0 });
     setRole(data?.profile.role ?? null);
-    if (data) setV(data); else setError("This didn't load. Please refresh the page.");
-  }, []);
+    if (data) setV(data); else setError(t("common.load_failed"));
+  }, [t]);
   useEffect(() => { load(); }, [load]);
 
-  async function setPostStatus(p: WallPost, status: "open" | "closed") {
-    setBusy(p.id); setError("");
-    const { error: err } = await createClient().from("pool_requests").update({ status, updated_at: new Date().toISOString() }).eq("id", p.id);
-    setBusy(null);
-    if (err) { setError("That didn't change. Please try again."); return; }
-    setV(prev => prev && { ...prev, posts: prev.posts.map(x => (x.id === p.id ? { ...x, status } : x)) });
+  // Close or reopen a call: the card changes now, the database after Undo.
+  function setPostStatus(p: WallPost, status: "open" | "closed") {
+    const flip = (s: string) => setV(prev => prev && { ...prev, posts: prev.posts.map(x => (x.id === p.id ? { ...x, status: s } : x)) });
+    const before = p.status || "open";
+    flip(status);
+    later({
+      title: status === "closed" ? t("walls.closed_toast", { title: p.title }) : t("walls.opened_toast", { title: p.title }),
+      commit: async () => { await createClient().from("pool_requests").update({ status, updated_at: new Date().toISOString() }).eq("id", p.id); },
+      undo: () => flip(before),
+    });
   }
 
   if (role !== undefined && role !== null && !isVenueRole(role)) {
     return (
-      <EmptyState icon={<ImageIcon size={22} aria-hidden />} title="This page is for venues"
-        description="Your works and where they can go live in Studio."
-        action={<ButtonLink href="/dashboard/works" variant="secondary">Go to your works</ButtonLink>} />
+      <EmptyState icon={<ImageIcon size={22} aria-hidden />} title={t("walls.not_venue")}
+        description={t("walls.not_venue_body")}
+        action={<ButtonLink href="/dashboard/works" variant="secondary">{t("walls.to_works")}</ButtonLink>} />
     );
   }
 
   const open = v?.posts.filter(p => (p.status || "open") === "open") || [];
   const closed = v?.posts.filter(p => (p.status || "open") !== "open") || [];
+  const toDo = v ? (v.deals || []).filter(d => !isClosed(d) && needsMe(d, v.me)) : [];
+  const nowWorks = v ? v.now.reduce((n, e) => n + e.works.length, 0) : 0;
+  const nextChange = v ? [...v.now.map(e => e.end_date), ...v.next.map(e => e.start_date)].filter(Boolean).sort()[0] : null;
+  const pastWorks = v ? v.past.reduce((n, e) => n + e.works.length, 0) : 0;
 
   return (
-    <div className="flex flex-col gap-10">
-      <PageHeader
-        title="Your walls"
-        description="What hangs now, what you're asking for, and every artist who has shown with you."
-        actions={<>
-          {!!v?.now.length && <ButtonLink href="/dashboard/labels/make?walls=1&back=/dashboard/walls" variant="secondary"><QrCode size={16} aria-hidden /> Print labels for your walls</ButtonLink>}
-          <Button variant="primary" onClick={() => setPosting(true)}><Plus size={16} aria-hidden /> Post your walls</Button>
-        </>}
-      />
-      {error && <Alert tone="bad">{error}</Alert>}
+    <div className="mx-auto flex w-full max-w-[640px] flex-col gap-6">
+      <header className="flex items-start justify-between gap-3 pt-2">
+        <h1 className="font-display text-display leading-none text-fg">{t("walls.title")}</h1>
+        <button type="button" onClick={() => setPosting(true)} aria-label={t("walls.post")}
+          className="am-press grid h-12 w-12 shrink-0 place-items-center rounded-control border-outline border-ink bg-surface shadow-hard-1 hover:bg-sunken">
+          <Plus size={20} aria-hidden />
+        </button>
+      </header>
+      {error && <p role="alert" className="font-ui text-body-sm text-bad">{error}</p>}
 
-      {/* ── On now ── */}
-      <Section title="On your walls now" count={v?.now.length}>
-        {!v ? <Skeleton className="h-56 w-full rounded-card" /> : v.now.length ? (
-          <div className="flex flex-col gap-4">{v.now.map(e => <ShowCard key={e.deal_id} e={e} live />)}</div>
-        ) : (
-          <Card padding="lg" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-col gap-1">
-              <h3 className="font-ui text-body font-semibold text-fg">Your walls are free</h3>
-              <p className="max-w-prose font-ui text-body-sm text-fg-2">When you and an artist both sign an agreement, the show appears here and on your public page.</p>
-            </div>
-            <ButtonLink href="/dashboard/looking" variant="secondary" className="shrink-0">Find artists <ArrowRight size={15} aria-hidden /></ButtonLink>
-          </Card>
-        )}
-      </Section>
-
-      {v && v.next.length > 0 && (
-        <Section title="Coming up" count={v.next.length}>
-          <div className="flex flex-col gap-4">{v.next.map(e => <ShowCard key={e.deal_id} e={e} />)}</div>
-        </Section>
+      {/* Your open call(s) */}
+      {!v ? <Skeleton className="h-32 w-full rounded-card" /> : open.length ? (
+        <ul className="flex flex-col gap-3">
+          {open.map(p => <CallCard key={p.id} p={p} onClose={() => setPostStatus(p, "closed")} />)}
+        </ul>
+      ) : (
+        <NeverEmpty exampleLabel={t("common.example")}
+          example={<div className="flex flex-col gap-1 pr-16"><span className="font-display text-h3 text-fg">{t("walls.example_title")}</span><span className="font-ui text-body-sm text-fg-3">{t("walls.example_terms")}</span></div>}
+          title={t("walls.no_call")} body={t("walls.no_call_body")}
+          action={<button type="button" onClick={() => setPosting(true)} className="am-press inline-flex h-12 items-center gap-2 rounded-control border-outline border-ink bg-mango px-5 font-ui text-control font-bold text-on-mango shadow-hard-1"><Plus size={16} aria-hidden /> {t("walls.post")}</button>} />
       )}
 
-      {/* ── Open calls ── */}
-      <Section title="Open calls" count={v ? open.length : undefined}
-        hint="Artists see these in Looking for art and on your page, and can offer work in one tap.">
-        {!v ? <Skeleton className="h-28 w-full rounded-card" /> : open.length ? (
-          <ul className="grid gap-4 md:grid-cols-2">
-            {open.map(p => <PostCard key={p.id} p={p} busy={busy === p.id} onClose={() => setPostStatus(p, "closed")} />)}
+      {/* Offers that need you */}
+      {v && toDo.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-ui text-h3 font-bold text-fg">{tn("walls.need", toDo.length)}</h2>
+          <ul className="am-stagger flex flex-col gap-3">
+            {toDo.map(d => <OfferRow key={d.id} d={d} />)}
           </ul>
-        ) : (
-          <EmptyState icon={<Store size={22} aria-hidden />} title="No open call right now"
-            description="Say how much wall you have, for how long, and if guests can buy. Artists near you can offer work straight away."
-            action={<Button variant="secondary" onClick={() => setPosting(true)}><Plus size={15} aria-hidden /> Post your walls</Button>} />
-        )}
-        {closed.length > 0 && (
-          <details className="group mt-2">
-            <summary className="cursor-pointer list-none font-ui text-body-sm font-semibold text-fg-2 hover:text-fg">
-              {closed.length} closed {closed.length === 1 ? "call" : "calls"} <span className="group-open:hidden">· show</span>
-            </summary>
-            <ul className="mt-3 flex flex-col divide-y divide-line rounded-card border-hair border-line bg-surface">
-              {closed.map(p => (
-                <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate font-ui text-body-sm font-semibold text-fg">{p.title}</span>
-                    <span className="font-ui text-caption text-fg-3">{p.status === "matched" ? "Filled" : "Closed"} · posted {new Date(p.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
-                  </span>
-                  <Button size="sm" variant="ghost" disabled={busy === p.id} onClick={() => setPostStatus(p, "open")}>Open again</Button>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-      </Section>
+        </section>
+      )}
 
-      {/* ── History ── */}
-      <Section title="Wall history" count={v?.past.length}>
-        {!v ? <Skeleton className="h-28 w-full rounded-card" /> : v.past.length ? (
-          <ol className="flex flex-col divide-y divide-line rounded-card border-hair border-line bg-surface">
-            {v.past.map(e => (
-              <li key={e.deal_id} className="flex items-center gap-4 px-4 py-3.5">
-                <Thumbs e={e} size="h-12 w-12" />
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <Artist e={e} className="font-ui text-body-sm font-semibold text-fg" />
-                  <span className="truncate font-ui text-caption text-fg-3">{e.works.map(w => w.title).join(", ")}</span>
-                </span>
-                <span className="hidden shrink-0 font-ui text-caption tabular-nums text-fg-3 sm:block">{fmtRange(e.start_date, e.end_date)}</span>
+      {/* What hangs, what's coming, what has hung */}
+      {v && (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-ui text-h3 font-bold text-fg">{t("walls.now")}</h2>
+          <ListSection>
+            <Row lead={<Stack works={v.now.flatMap(e => e.works)} />} onClick={nowWorks ? () => setPane("now") : undefined} href={nowWorks ? undefined : "/dashboard/artists"}
+              title={nowWorks ? [tn("walls.n_works", nowWorks), nextChange && t("walls.next_change", { date: shortDay(nextChange, locale) })].filter(Boolean).join(" · ") : t("walls.free")}
+              sub={nowWorks ? undefined : t("walls.free_sub")} />
+            {v.next.length > 0 && <Row lead={<Stack works={v.next.flatMap(e => e.works)} />} onClick={() => setPane("next")}
+              title={tn("walls.coming", v.next.length)} sub={v.next[0].start_date ? t("walls.from", { date: shortDay(v.next[0].start_date, locale) }) : undefined} />}
+            <Row onClick={v.past.length ? () => setPane("past") : undefined}
+              title={pastWorks ? tn("walls.history", pastWorks) : t("walls.history_none")}
+              sub={pastWorks ? undefined : t("walls.history_none_sub")} chevron={!!v.past.length} />
+            {nowWorks > 0 && <Row lead={<span className="grid h-10 w-10 place-items-center rounded-control bg-sunken"><QrCode size={18} aria-hidden /></span>}
+              href="/dashboard/labels/make?walls=1&back=/dashboard/walls" title={t("walls.labels")} sub={t("walls.labels_sub")} />}
+          </ListSection>
+        </section>
+      )}
+
+      {closed.length > 0 && (
+        <details className="group">
+          <summary className="cursor-pointer list-none font-ui text-label font-semibold text-fg-2 hover:text-fg">
+            {tn("walls.closed_n", closed.length)}
+          </summary>
+          <ul className="mt-3 flex flex-col divide-y divide-line rounded-card border-hair border-line bg-surface">
+            {closed.map(p => (
+              <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <span className="truncate font-ui text-body-sm font-semibold text-fg">{p.title}</span>
+                <button type="button" onClick={() => setPostStatus(p, "open")} className="am-press shrink-0 font-ui text-label font-semibold text-fg underline underline-offset-4">{t("walls.open_again")}</button>
               </li>
             ))}
-          </ol>
-        ) : (
-          <p className="font-ui text-body-sm text-fg-3">Every show you finish through Artomango is kept here, and on your public page as your wall history.</p>
-        )}
-      </Section>
+          </ul>
+        </details>
+      )}
 
+      <Sheet open={!!pane} onClose={() => setPane(null)} title={pane === "now" ? t("walls.now") : pane === "next" ? t("walls.coming_title") : t("walls.history_title")}>
+        {v && pane && (
+          <ul className="flex flex-col gap-4 pb-2">
+            {(pane === "now" ? v.now : pane === "next" ? v.next : v.past).map(e => <ShowRow key={e.deal_id} e={e} />)}
+          </ul>
+        )}
+      </Sheet>
       <PostFlow open={posting} start="walls" onClose={() => setPosting(false)} onPosted={load} />
     </div>
   );
 }
 
-function Section({ title, count, hint, children }: { title: string; count?: number; hint?: string; children: React.ReactNode }) {
+function CallCard({ p, onClose }: { p: WallPost; onClose: () => void }) {
+  const { t, tn } = useT();
+  const terms = wallTermsLine((p.details || {}) as WallDetails);
   return (
-    <section className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h2 className="flex items-baseline gap-2 font-display text-h2 leading-tight text-fg">
-          {title}{!!count && <span className="font-ui text-body font-semibold tabular-nums text-fg-3">{count}</span>}
-        </h2>
-        {hint && <p className="font-ui text-body-sm text-fg-3">{hint}</p>}
+    <li className="am-tab-in flex flex-col gap-2 rounded-card border-hair border-line bg-surface p-5">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="font-display text-h2 leading-tight text-fg">{p.title}</h2>
+        <span className="shrink-0 rounded-pill bg-ok-well px-2.5 py-0.5 font-ui text-caption font-bold text-ok">{t("walls.live")}</span>
       </div>
-      {children}
-    </section>
+      {terms && <p className="font-ui text-body-sm text-fg-2">{terms}</p>}
+      <div className="mt-1 flex items-center gap-5">
+        {p.offers > 0 && <Link href="/dashboard/inbox/deals" className="am-press font-ui text-label font-bold text-fg underline underline-offset-4">{tn("walls.see_offers", p.offers)}</Link>}
+        <button type="button" onClick={onClose} className="am-press font-ui text-label font-semibold text-fg underline underline-offset-4">{t("walls.close_it")}</button>
+      </div>
+    </li>
   );
 }
 
-function Artist({ e, className }: { e: WallEntry; className?: string }) {
-  const name = e.other_name || "An artist";
-  return e.other_username
-    ? <Link href={`/${e.other_username}`} className={cn("truncate hover:underline hover:underline-offset-4", className)}>{name}</Link>
-    : <span className={cn("truncate", className)}>{name}</span>;
+function OfferRow({ d }: { d: DealView }) {
+  const { t } = useT();
+  const w = d.works[0];
+  const title = [w?.title || t("works.untitled"), d.works.length > 1 ? `+ ${d.works.length - 1}` : ""].filter(Boolean).join(" ");
+  const line = [d.other?.full_name, w?.medium, w?.width_cm && w?.height_cm ? `${Number(w.width_cm)} × ${Number(w.height_cm)} cm` : null,
+    w?.wall_terms === "loan" ? null : formatMoney(w?.price, w?.currency)].filter(Boolean).join(" · ");
+  return (
+    <li>
+      <Link href={dealLink(d.id)} className="am-press flex items-center gap-4 rounded-card border-hair border-line bg-surface p-3 pr-4 hover:border-ink">
+        <span className="block h-20 w-[68px] shrink-0 overflow-hidden rounded-control bg-sunken">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {w?.images?.[0] && <img src={w.images[0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate font-ui text-body font-bold text-fg">{title}</span>
+          <span className="line-clamp-2 font-ui text-body-sm text-fg-3">{line}</span>
+        </span>
+        <ChevronRight size={18} aria-hidden className="shrink-0 text-fg-3" />
+      </Link>
+    </li>
+  );
 }
 
-function Thumbs({ e, size }: { e: WallEntry; size: string }) {
-  const list = e.works.length ? e.works : [{ id: "x", title: "", image: null }];
+function Stack({ works }: { works: WallEntry["works"] }) {
+  const list = works.length ? works : [{ id: "x", title: "", image: null }];
   return (
     <span className="flex shrink-0 -space-x-3">
       {list.slice(0, 3).map(w => (
-        <span key={w.id} className={cn("block overflow-hidden rounded-control border-2 border-surface bg-sunken", size)}>
+        <span key={w.id} className="block h-11 w-10 overflow-hidden rounded-chip bg-sunken ring-2 ring-surface">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {w.image && <img loading="lazy" decoding="async" src={w.image} alt="" className="h-full w-full object-cover" />}
+          {w.image && <img src={w.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
         </span>
       ))}
     </span>
   );
 }
 
-function ShowCard({ e, live }: { e: WallEntry; live?: boolean }) {
+function ShowRow({ e }: { e: WallEntry }) {
+  const { t, locale } = useT();
+  const when = [e.start_date && shortDay(e.start_date, locale), e.end_date && shortDay(e.end_date, locale)].filter(Boolean).join(" – ");
   return (
-    <article className="grid overflow-hidden rounded-card border-hair border-line bg-surface md:grid-cols-[1.3fr_1fr]">
-      <div className={cn("grid gap-px bg-line", e.works.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
-        {(e.works.length ? e.works : [{ id: "x", title: "", image: null }]).slice(0, 4).map(w => (
-          <Link key={w.id} href={w.id !== "x" ? `/artwork/${w.id}/passport` : "#"} className="relative block aspect-[4/3] bg-sunken">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {w.image && <img src={w.image} alt={w.title} loading="lazy" className="absolute inset-0 h-full w-full object-contain p-4" />}
-          </Link>
+    <li className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-3">
+        {e.other_username
+          ? <Link href={`/${e.other_username}`} className="truncate font-ui text-body font-bold text-fg hover:underline">{e.other_name || t("ve.an_artist")}</Link>
+          : <span className="truncate font-ui text-body font-bold text-fg">{e.other_name || t("ve.an_artist")}</span>}
+        <span className="shrink-0 font-ui text-caption tabular-nums text-fg-3">{when}</span>
+      </div>
+      <ul className="grid grid-cols-3 gap-2">
+        {e.works.map(w => (
+          <li key={w.id}>
+            <Link href={`/artwork/${w.id}/passport`} className="am-press flex flex-col gap-1">
+              <span className={cn("block aspect-[4/5] overflow-hidden rounded-control bg-sunken")}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {w.image && <img src={w.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+              </span>
+              <span className="truncate font-ui text-caption font-semibold text-fg">{w.title}</span>
+            </Link>
+          </li>
         ))}
-      </div>
-      <div className="flex flex-col gap-3 p-5 sm:p-6">
-        {live
-          ? <Badge tone="mango" className="self-start">On now</Badge>
-          : <Badge className="self-start">{shortRange(e)}</Badge>}
-        <Artist e={e} className="font-display text-h2 leading-tight text-fg" />
-        <p className="font-ui text-body-sm text-fg-2">{e.works.map(w => w.title).join(", ")}</p>
-        <p className="font-ui text-body-sm tabular-nums text-fg-3">{fmtRange(e.start_date, e.end_date)}</p>
-        <div className="mt-auto flex flex-wrap gap-x-5 gap-y-2">
-          <Link href={`/dashboard/labels/make?deal=${e.deal_id}&back=/dashboard/walls`} className="inline-flex items-center gap-1 font-ui text-label font-semibold text-fg-2 hover:text-fg">
-            <QrCode size={14} aria-hidden /> Wall labels
-          </Link>
-          <Link href={`/dashboard/inbox/deals?deal=${e.deal_id}`} className="inline-flex items-center gap-1 font-ui text-label font-semibold text-fg-2 hover:text-fg">
-            Deal and agreement <ArrowRight size={14} aria-hidden />
-          </Link>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function PostCard({ p, busy, onClose }: { p: WallPost; busy: boolean; onClose: () => void }) {
-  const terms = wallTermsLine((p.details || {}) as WallDetails);
-  return (
-    <li className="flex flex-col overflow-hidden rounded-card border-hair border-line bg-surface">
-      {p.cover_image && (
-        <span className="relative block aspect-[2/1] bg-sunken">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={p.cover_image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
-        </span>
-      )}
-      <div className="flex flex-1 flex-col gap-2 p-5">
-        <div className="flex items-center justify-between gap-2">
-          <Badge tone="mango">Art for our walls</Badge>
-          <span className="font-ui text-caption text-fg-3">Posted {new Date(p.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
-        </div>
-        <h3 className="font-display text-h3 leading-tight text-fg">{p.title}</h3>
-        {terms && <p className="font-ui text-body-sm text-fg-2">{terms}</p>}
-        {p.location && <p className="truncate font-ui text-caption text-fg-3">{p.location}</p>}
-        <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
-          {p.offers
-            ? <ButtonLink href="/dashboard/inbox/deals" size="sm" variant="primary">See {p.offers} {p.offers === 1 ? "offer" : "offers"}</ButtonLink>
-            : <span className="mr-auto font-ui text-body-sm text-fg-3">No offers yet</span>}
-          <Button size="sm" variant="ghost" disabled={busy} onClick={onClose}>Close it</Button>
-        </div>
+      </ul>
+      <div className="flex gap-5">
+        <Link href={`/dashboard/labels/make?deal=${e.deal_id}&back=/dashboard/walls`} className="am-press inline-flex items-center gap-1 font-ui text-label font-semibold text-fg-2 hover:text-fg"><QrCode size={14} aria-hidden /> {t("walls.labels")}</Link>
+        <Link href={dealLink(e.deal_id)} className="am-press font-ui text-label font-semibold text-fg-2 hover:text-fg">{t("walls.deal")}</Link>
       </div>
     </li>
   );

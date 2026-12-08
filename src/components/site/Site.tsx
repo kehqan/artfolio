@@ -252,6 +252,20 @@ function Featured({ works, site, onOpen }: { works: SiteWork[]; site: SiteConfig
   );
 }
 
+function Coming({ first, onMessage }: { first: string; onMessage: () => void }) {
+  return (
+    <div className="mt-10 flex flex-col gap-3 rounded-[20px] border-hair border-dashed border-ink p-5 sm:flex-row sm:items-center sm:justify-between">
+      <span className="flex flex-col gap-0.5">
+        <span className="font-ui text-body font-semibold text-fg">More works are coming</span>
+        <span className="font-ui text-body-sm text-fg-2">{first} is adding work. Ask about commissions or what&rsquo;s in the studio.</span>
+      </span>
+      <button type="button" onClick={onMessage} className={ghostBtn + " shrink-0 self-start sm:self-auto"}>
+        <MessageSquare size={16} aria-hidden /> Message {first}
+      </button>
+    </div>
+  );
+}
+
 type Filter = "all" | "available" | "sold";
 function WorkSection({ works, site, onOpen }: { works: SiteWork[]; site: SiteConfig; onOpen: (w: SiteWork) => void }) {
   const [filter, setFilter] = useState<Filter>("all");
@@ -398,7 +412,13 @@ export function Site({ data, site, onOpenWork, onMessage, preview, onBlock, bloc
   function render(k: SectionKey): ReactNode {
     switch (k) {
       case "featured": return <><SectionHead site={site} title="Featured" /><Featured works={featured} site={site} onOpen={onOpenWork} /></>;
-      case "work": return <WorkSection works={data.works} site={site} onOpen={onOpenWork} />;
+      case "work": return (
+        <>
+          <WorkSection works={data.works} site={site} onOpen={onOpenWork} />
+          {/* Never empty (Main P5): a young site says more is coming. */}
+          {!venue && data.works.length <= 3 && <Coming first={(p.full_name || "").split(" ")[0] || "the artist"} onMessage={onMessage} />}
+        </>
+      );
       case "onshow": return <><SectionHead site={site} title="On show now" /><OnShow entries={nowOn} site={site} /></>;
       case "about": return <><SectionHead site={site} title="About" /><About data={data} site={site} /></>;
       case "shows": return (
@@ -421,7 +441,13 @@ export function Site({ data, site, onOpenWork, onMessage, preview, onBlock, bloc
     <div style={siteStyle(site)} className="min-h-screen bg-page text-fg">
       <nav className={cn("z-nav border-b-hair border-line bg-page/90 backdrop-blur", !preview && "sticky top-0")}>
         <div className={cn(wrap, "flex h-16 items-center gap-6")}>
-          <a href="#top" className="min-w-0 truncate"><H site={site} as="h3" className="text-[22px] leading-none">{name}</H></a>
+          <a href="#top" className="flex min-w-0 items-center gap-2.5">
+            {p.avatar_url && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={p.avatar_url} alt="" className="h-8 w-8 shrink-0 rounded-pill object-cover" />
+            )}
+            <H site={site} as="h3" className="truncate text-[22px] leading-none">{name}</H>
+          </a>
           <ul className="ml-auto hidden items-center gap-1 md:flex">
             {navKeys.map(k => (
               <li key={k}><a href={`#${k}`} className="rounded-pill px-3 py-2 font-ui text-label font-semibold text-fg-2 hover:text-fg">{SECTION_LABEL[k]}</a></li>

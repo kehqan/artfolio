@@ -3,6 +3,7 @@
 // look they picked in "Your site". With ?preview=1 the editor sends the
 // look it is showing, so the owner sees changes before saving.
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import MessageModal from "@/components/MessageModal";
 import { BlockDialog } from "@/components/BlockDialog";
 import { ButtonLink, EmptyState, Skeleton, cn } from "@/components/ui";
@@ -23,6 +24,7 @@ export default function ProfileClient({ username, initial }: { username: string;
   const [selected, setSelected] = useState<SiteWork | null>(null);
   const [message, setMessage] = useState<MessageContext | null>(null);
   const [preview, setPreview] = useState(false);
+  const router = useRouter();
   // A signed-in visitor (not the owner) can block this person.
   const [canBlock, setCanBlock] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -100,7 +102,8 @@ export default function ProfileClient({ username, initial }: { username: string;
   return (
     <>
       <Site data={data} site={site} preview={preview}
-        onOpenWork={w => setSelected(w)}
+        // Visitors go to the work's own page (Main P2); the editor preview keeps the quick view.
+        onOpenWork={w => (preview ? setSelected(w) : router.push(`/${encodeURIComponent(data.profile.username || username)}/${w.id}`))}
         onMessage={() => !preview && setMessage({ kind: "direct" })}
         onBlock={canBlock && !preview ? () => setBlocking(true) : undefined} blocked={blocked} />
 

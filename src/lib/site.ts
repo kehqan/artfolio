@@ -168,7 +168,7 @@ export async function loadSiteData(sb: SupabaseClient, by: { username?: string; 
   const order = new Map(entries.map((e, i) => [e.artwork_id, i]));
   const star = new Map(entries.map(e => [e.artwork_id, !!e.featured]));
   const list = ((works || []) as SiteWork[])
-    .filter(w => (w.status || "").toLowerCase() !== "concept")
+    .filter(w => !["concept", "archived"].includes((w.status || "").toLowerCase()))
     .map(w => ({ ...w, featured: star.get(w.id) || false, forSale: order.has(w.id) }))
     .sort((a, b) => (order.has(a.id) ? order.get(a.id)! : 1e6) - (order.has(b.id) ? order.get(b.id)! : 1e6));
 

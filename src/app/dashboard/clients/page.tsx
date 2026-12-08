@@ -3,14 +3,16 @@
 // own, so you remember them by the art. Totals come from your recorded
 // sales, so they always match the Sales page.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Mail, Pencil, Phone, Plus, Star, Trash2, UserPlus } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Mail, Pencil, Phone, Plus, Send, Star, Trash2, UserPlus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
-  Alert, Avatar, Badge, Button, ButtonLink, Card, Chip, EmptyState, Field, Input, Modal, PageHeader,
+  Alert, Avatar, Badge, Button, ButtonLink, Card, Chip, EmptyState, Field, Input, Modal, NeverEmpty, PageHeader,
   SearchField, Select, Skeleton, Textarea, cn,
 } from "@/components/ui";
 import { Mat, formatPrice } from "@/components/public/PublicChrome";
 import { type Sale, fmtDay, isCompleted, mainCurrency } from "../sales/money";
+import { SalesHeader } from "../sales/SalesHeader";
+import { useT } from "@/lib/i18n";
 
 type Status = "active" | "vip" | "inactive";
 type Client = {
@@ -28,6 +30,7 @@ const matches = (c: { id?: string; name: string; email?: string | null }, s: Sal
     (!!s.buyer_name && s.buyer_name.trim().toLowerCase() === c.name.trim().toLowerCase())));
 
 export default function CollectorsPage() {
+  const { t, tn } = useT();
   const [userId, setUserId] = useState<string | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
@@ -105,85 +108,76 @@ export default function CollectorsPage() {
   const openRow = open ? enriched.find(c => c.id === open.id) : null;
   const add = () => setAdding(true);
 
+  const twice = enriched.filter(c => c.count >= 2).length;
+  const emails = enriched.map(c => c.email).filter(Boolean) as string[];
+  const lineOf = (c: (typeof enriched)[number]) => {
+    const firstWork = c.bought[0]?.artworks?.title;
+    return [firstWork, c.count > 1 ? tn("works.count", c.count) : null, c.count ? (c.last ? t("col.last", { date: fmtDay(c.last) }) : null) : t("col.not_yet"), c.email ? t("col.email") : null]
+      .filter(Boolean).join(" · ");
+  };
+
   return (
-    <div className="flex flex-col gap-8">
-      <PageHeader
-        title="Collectors"
-        description="The people who own your work."
-        actions={<Button variant="primary" onClick={add}><Plus size={16} aria-hidden /> Add a collector</Button>}
-      />
+    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-5">
+      <SalesHeader tab="collectors" line={loading ? "\u00a0" : clients.length ? [tn("col.n", clients.length), twice ? tn("col.twice", twice) : null].filter(Boolean).join(" · ") : t("col.none_line")} />
 
       {error && <p role="alert" className="font-ui text-body-sm text-bad">{error}</p>}
 
       {!loading && unsaved.length > 0 && (
-        <Card padding="md" className="flex flex-col gap-3 border-ink bg-mango-soft sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-card border-outline border-ink bg-mango-soft p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-0.5">
-            <span className="font-ui text-body font-semibold text-fg">
-              {unsaved.length} {unsaved.length === 1 ? "buyer" : "buyers"} from your sales {unsaved.length === 1 ? "isn't" : "aren't"} saved yet
-            </span>
-            <span className="font-ui text-body-sm text-fg-2">{unsaved.slice(0, 4).map(b => b.name).join(", ")}{unsaved.length > 4 ? ` and ${unsaved.length - 4} more` : ""}</span>
+            <span className="font-ui text-body font-semibold text-fg">{tn("col.unsaved", unsaved.length)}</span>
+            <span className="font-ui text-body-sm text-fg-2">{unsaved.slice(0, 4).map(b => b.name).join(", ")}{unsaved.length > 4 ? ` +${unsaved.length - 4}` : ""}</span>
           </div>
-          <Button variant="secondary" onClick={importAll} disabled={importing}><UserPlus size={15} aria-hidden /> {importing ? "Adding…" : unsaved.length === 1 ? "Save them" : "Save them all"}</Button>
-        </Card>
-      )}
-
-      {!loading && clients.length > 6 && (
-        <div className="flex gap-2">
-          <SearchField value={search} onChange={setSearch} placeholder="Search names or notes" className="flex-1 sm:max-w-80" />
-          <Select aria-label="Sort" value={sort} onChange={e => setSort(e.target.value as Sort)} className="!w-40">
-            <option value="spent">Most spent</option>
-            <option value="recent">Bought recently</option>
-            <option value="name">Name</option>
-          </Select>
+          <Button variant="secondary" onClick={importAll} disabled={importing}><UserPlus size={15} aria-hidden /> {importing ? t("common.one_moment") : t("col.save_all")}</Button>
         </div>
       )}
 
+      {!loading && clients.length > 8 && (
+        <SearchField value={search} onChange={setSearch} placeholder={t("col.search")} />
+      )}
+
       {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map(i => <Skeleton key={i} className="h-56 rounded-card" />)}</div>
+        <div className="flex flex-col gap-2">{[0, 1, 2].map(i => <Skeleton key={i} className="h-16 rounded-card" />)}</div>
+      ) : clients.length === 0 ? (
+        <NeverEmpty exampleLabel={t("common.example")}
+          example={<div className="flex items-center gap-3"><Avatar name="Petr K." size="md" /><div className="flex flex-col"><span className="font-ui text-body font-semibold text-fg">Petr K.</span><span className="font-ui text-body-sm text-fg-3">Red Room · 11 000 Kč</span></div></div>}
+          title={t("col.empty")} body={t("col.empty_line")}
+          action={<Button variant="primary" className="am-press" onClick={add}><Plus size={16} aria-hidden /> {t("col.add")}</Button>} />
       ) : list.length === 0 ? (
-        <EmptyState
-          title={clients.length === 0 ? "No collectors yet" : "No one matches that"}
-          description={clients.length === 0 ? "Everyone who buys your work lands here when you record a sale. You can also add someone yourself, like a person who's interested." : "Try another name."}
-          action={clients.length === 0 ? <Button variant="primary" onClick={add}><Plus size={15} aria-hidden /> Add a collector</Button> : undefined}
-        />
+        <p className="rounded-card bg-sunken px-4 py-6 text-center font-ui text-body-sm text-fg-2">{t("col.no_match")}</p>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {list.map(c => {
-            const imgs = c.bought.map(s => s.artworks?.images?.[0]).filter(Boolean) as string[];
-            return (
-              <li key={c.id}>
-                <button type="button" onClick={() => setOpen(c)}
-                  className="flex h-full w-full flex-col gap-4 rounded-card border-hair border-line bg-surface p-4 text-left transition hover:border-ink hover:shadow-hard-2">
-                  <span className="flex items-center gap-3">
-                    <Avatar name={c.name} size="md" />
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="flex items-center gap-1.5">
-                        <span className="truncate font-ui text-body font-semibold text-fg">{c.name}</span>
-                        {c.status === "vip" && <Star size={14} aria-label="VIP" className="shrink-0 fill-mango text-ink" />}
-                      </span>
-                      <span className="truncate font-ui text-caption text-fg-3">
-                        {c.count ? `${c.count} ${c.count === 1 ? "work" : "works"}${c.last ? `, last ${fmtDay(c.last)}` : ""}` : "Hasn't bought yet"}
-                      </span>
-                    </span>
-                    {c.spent > 0 && <span className="shrink-0 font-ui text-body font-semibold tabular-nums text-fg">{formatPrice(c.spent, currency)}</span>}
+        <ul className="am-stagger overflow-hidden rounded-card border-hair border-line bg-surface">
+          {list.map(c => (
+            <li key={c.id} className="border-b-hair border-line last:border-b-0">
+              <button type="button" onClick={() => setOpen(c)} className="am-press flex min-h-[68px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-sunken">
+                <Avatar name={c.name} size="md" className="border-outline border-ink" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate font-ui text-body font-semibold text-fg">{c.name}</span>
+                    {c.status === "vip" && <Star size={14} aria-label="VIP" className="shrink-0 fill-mango text-ink" />}
                   </span>
-                  {imgs.length > 0 ? (
-                    <span className="grid grid-cols-4 gap-2">
-                      {imgs.slice(0, 4).map((src, i) => (
-                        <span key={i} className="relative">
-                          <Mat src={src} alt="" className="aspect-square w-full rounded-control" pad="p-1" />
-                          {i === 3 && imgs.length > 4 && <span className="absolute inset-0 grid place-items-center rounded-control bg-[rgba(20,20,20,0.6)] font-ui text-label font-semibold text-white">+{imgs.length - 3}</span>}
-                        </span>
-                      ))}
-                    </span>
-                  ) : (
-                    <span className="line-clamp-2 min-h-[2.5rem] rounded-control bg-sunken px-3 py-2 font-ui text-body-sm text-fg-3">{c.notes || "No works yet."}</span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
+                  <span className="truncate font-ui text-body-sm text-fg-3">{lineOf(c)}</span>
+                </span>
+                <ChevronRight size={18} aria-hidden className="shrink-0 text-fg-3" />
+              </button>
+            </li>
+          ))}
         </ul>
+      )}
+
+      {!loading && clients.length > 0 && (
+        <>
+          <p className="rounded-card bg-mango-soft px-4 py-3 font-ui text-body-sm text-fg-2">{t("col.privacy")}</p>
+          <div className="grid grid-cols-2 gap-3">
+            <a href={emails.length ? `mailto:?bcc=${encodeURIComponent(emails.join(","))}` : undefined} aria-disabled={!emails.length}
+              className={cn("am-press inline-flex h-14 items-center justify-center gap-2 rounded-control border-outline border-ink bg-mango font-ui text-control font-bold text-on-mango shadow-hard-1", !emails.length && "pointer-events-none opacity-50")}>
+              <Send size={17} aria-hidden /> {t("col.write")}
+            </a>
+            <button type="button" onClick={add} className="am-press inline-flex h-14 items-center justify-center gap-2 rounded-control border-outline border-ink bg-surface font-ui text-control font-bold text-fg shadow-hard-1">
+              <Plus size={17} aria-hidden /> {t("col.add")}
+            </button>
+          </div>
+        </>
       )}
 
       {openRow && (

@@ -1,12 +1,14 @@
 "use client";
-// Papers: the agreements you make with venues, artists and buyers.
-// The list puts what needs your signature first.
+// Agreements (frame X-AGREEMENTS): every agreement, signed and open, what
+// needs your signature first. For artists it is the third Sales segment.
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, ChevronRight, Copy, Plus } from "lucide-react";
+import { Check, ChevronRight, Clock, Pencil, Plus, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { Badge, ButtonLink, Card, Chip, EmptyState, PageHeader, SearchField, Skeleton } from "@/components/ui";
-import type { BadgeTone } from "@/components/ui";
+import { ButtonLink, NeverEmpty, SearchField, Skeleton, cn } from "@/components/ui";
+import { useT } from "@/lib/i18n";
+import { shortDay } from "@/lib/format";
+import { SalesHeader } from "../sales/SalesHeader";
 
 type Contract = {
   id: string; contract_type: string; status: string; title: string; reference_number?: string | null;
@@ -17,35 +19,32 @@ type Contract = {
   initiator_signed_at?: string | null; counterparty_signed_at?: string | null; executed_at?: string | null; created_at: string;
 };
 
-type Filter = "all" | "todo" | "waiting" | "signed" | "draft" | "closed";
-
-const TYPE_LABEL: Record<string, string> = { exhibition: "Exhibition", collaboration: "Collaboration", commission: "Commission", general: "Partnership" };
-const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
-  draft: { label: "Draft", tone: "neutral" },
-  sent: { label: "Waiting for signature", tone: "warn" },
-  partially_signed: { label: "Partly signed", tone: "info" },
-  signed: { label: "Signed", tone: "ok" },
-  cancelled: { label: "Cancelled", tone: "neutral" },
-  expired: { label: "Expired", tone: "neutral" },
-};
-
-const fmt = (d?: string | null) => d ? new Date(d.length === 10 ? d + "T12:00:00" : d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
-
 function needsMe(c: Contract, me: string) {
   if (c.status === "draft" || c.status === "cancelled" || c.status === "expired" || c.executed_at) return false;
   return c.initiator_id === me ? !c.initiator_signed_at : !c.counterparty_signed_at;
 }
 
 function Row({ c, me }: { c: Contract; me: string }) {
+  const { t, locale } = useT();
   const [copied, setCopied] = useState(false);
   const mine = c.initiator_id === me;
   const them = mine ? c.counterparty_name : c.initiator_name;
-  const st = STATUS[c.status] || STATUS.draft;
   const todo = needsMe(c, me);
-  const canShare = mine && !c.executed_at && c.status !== "cancelled" && c.status !== "draft" && !c.counterparty_signed_at;
-  const when = c.start_date ? (c.end_date ? `${fmt(c.start_date)} – ${fmt(c.end_date)}` : fmt(c.start_date)) : `Created ${fmt(c.created_at)}`;
+  const signed = c.status === "signed" || !!c.executed_at;
+  const ended = signed && !!c.end_date && c.end_date < new Date().toISOString().slice(0, 10);
+  const closed = c.status === "cancelled" || c.status === "expired";
+  const canShare = mine && !c.executed_at && !closed && c.status !== "draft" && !c.counterparty_signed_at;
+  const day = (d: string) => shortDay(d, locale);
+  const line = todo ? t("agr.your_sign")
+    : ended ? t("agr.ended", { date: day(c.end_date!) })
+    : signed ? [t("agr.signed_on", { date: day((c.executed_at || c.counterparty_signed_at || c.created_at)!) }), c.end_date ? t("agr.until", { date: day(c.end_date) }) : null].filter(Boolean).join(" · ")
+    : closed ? t("agr.closed")
+    : c.status === "draft" ? t("agr.draft")
+    : t("agr.their_sign", { who: them || t("agr.them") });
+  const Icon = todo ? Pencil : signed ? Check : closed ? X : Clock;
 
-  function copyLink() {
+  function copyLink(e: React.MouseEvent) {
+    e.preventDefault();
     const url = `${window.location.origin}/contracts/sign/${c.id}${c.counterparty_token ? `?t=${encodeURIComponent(c.counterparty_token)}` : ""}`;
     navigator.clipboard?.writeText(url);
     setCopied(true);
@@ -53,25 +52,21 @@ function Row({ c, me }: { c: Contract; me: string }) {
   }
 
   return (
-    <li className="flex items-center gap-2 pr-2 hover:bg-sunken">
-      <Link href={`/dashboard/contracts/${c.id}`} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3">
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="truncate font-ui text-body font-semibold text-fg">{c.title}</span>
-            {todo ? <Badge tone="mango">Your signature</Badge> : <Badge tone={st.tone}>{st.label}</Badge>}
-          </span>
-          <span className="truncate font-ui text-body-sm text-fg-3">
-            {[TYPE_LABEL[c.contract_type] || "Agreement", `${mine ? "with" : "from"} ${them || "someone"}`, c.venue_name, when].filter(Boolean).join(" · ")}
-          </span>
+    <li className="border-b-hair border-line last:border-b-0">
+      <Link href={`/dashboard/contracts/${c.id}`} className={cn("am-press flex min-h-[64px] items-center gap-3 px-4 py-3 transition-colors hover:bg-sunken", closed && "opacity-60")}>
+        <Icon size={18} aria-hidden className={cn("shrink-0", todo ? "text-fg" : "text-fg-3")} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="line-clamp-2 font-ui text-body font-semibold text-fg">{[them, c.title].filter(Boolean).join(" · ")}</span>
+          <span className="truncate font-ui text-body-sm text-fg-3">{line}</span>
         </span>
-        <ChevronRight size={16} aria-hidden className="shrink-0 text-fg-3" />
+        {todo ? <span className="shrink-0 font-ui text-label font-bold text-fg">{t("agr.sign")}</span>
+          : canShare ? (
+            <button type="button" onClick={copyLink} aria-live="polite" className="shrink-0 rounded-control px-2 py-1.5 font-ui text-caption font-semibold text-fg-2 hover:bg-surface hover:text-fg">
+              {copied ? t("common.copied") : t("agr.link")}
+            </button>
+          ) : null}
+        <ChevronRight size={18} aria-hidden className="shrink-0 text-fg-3" />
       </Link>
-      {canShare && (
-        <button type="button" onClick={copyLink} aria-live="polite"
-          className="inline-flex shrink-0 items-center gap-1 rounded-control px-2 py-1.5 font-ui text-caption font-semibold text-fg-2 hover:bg-surface hover:text-fg">
-          {copied ? <><Check size={13} aria-hidden /> Copied</> : <><Copy size={13} aria-hidden /> Signing link</>}
-        </button>
-      )}
     </li>
   );
 }
@@ -81,8 +76,9 @@ export default function PapersPage() {
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
+  const [role, setRole] = useState("artist");
+  const { t } = useT();
 
   useEffect(() => {
     const sb = createClient();
@@ -92,75 +88,47 @@ export default function PapersPage() {
       const { data, error: err } = await sb.from("contracts").select("*")
         .or(`initiator_id.eq.${user.id},counterparty_id.eq.${user.id}`)
         .order("created_at", { ascending: false });
-      if (err) setError("Your papers didn't load. Please refresh the page.");
+      if (err) setError(t("agr.load_error"));
+      sb.from("profiles").select("role").eq("id", user.id).single().then(({ data: p }) => setRole(p?.role || "artist"));
       setContracts((data || []) as Contract[]);
       setLoading(false);
     });
   }, []);
 
-  const count = (f: Filter) => contracts.filter(c => inFilter(c, f)).length;
-  function inFilter(c: Contract, f: Filter) {
-    switch (f) {
-      case "todo": return needsMe(c, me);
-      case "waiting": return !needsMe(c, me) && (c.status === "sent" || c.status === "partially_signed");
-      case "signed": return c.status === "signed" || !!c.executed_at;
-      case "draft": return c.status === "draft";
-      case "closed": return c.status === "cancelled" || c.status === "expired";
-      default: return true;
-    }
-  }
-
   const q = search.toLowerCase().trim();
   const list = contracts
-    .filter(c => inFilter(c, filter))
     .filter(c => !q || [c.title, c.counterparty_name, c.initiator_name, c.venue_name, c.reference_number].some(v => (v || "").toLowerCase().includes(q)))
     .sort((a, b) => Number(needsMe(b, me)) - Number(needsMe(a, me)));
 
-  const FILTERS: { key: Filter; label: string }[] = [
-    { key: "all", label: "All" }, { key: "todo", label: "To sign" }, { key: "waiting", label: "Waiting on them" },
-    { key: "signed", label: "Signed" }, { key: "draft", label: "Drafts" }, { key: "closed", label: "Closed" },
-  ];
+  const isArtist = role !== "venue" && role !== "gallery" && role !== "curator";
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Papers"
-        description="Agreements with venues, artists and buyers. Write one, send a signing link, and keep the signed copy here."
-        actions={<ButtonLink href="/dashboard/contracts/new" variant="primary"><Plus size={16} aria-hidden /> New agreement</ButtonLink>}
-      />
+    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-5">
+      <SalesHeader tab="agreements" tabs={isArtist} line={t("agr.line")} />
 
       {error && <p role="alert" className="font-ui text-body-sm text-bad">{error}</p>}
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Show">
-          {FILTERS.filter(f => f.key === "all" || count(f.key) > 0 || filter === f.key).map(f => (
-            <Chip key={f.key} selected={filter === f.key} onClick={() => setFilter(f.key)} className="shrink-0">
-              {f.label}{f.key !== "all" && <span className="tabular-nums opacity-70"> {count(f.key)}</span>}
-            </Chip>
-          ))}
-        </div>
-        <SearchField value={search} onChange={setSearch} placeholder="Search titles, names, venues" className="lg:w-80" />
-      </div>
+      {contracts.length > 8 && <SearchField value={search} onChange={setSearch} placeholder={t("agr.search")} />}
 
       {loading ? (
         <div className="flex flex-col gap-2">{[0, 1, 2].map(i => <Skeleton key={i} className="h-16 rounded-card" />)}</div>
+      ) : contracts.length === 0 ? (
+        <NeverEmpty exampleLabel={t("common.example")}
+          example={<div className="flex items-center gap-3"><Check size={18} aria-hidden className="text-fg-3" /><div className="flex flex-col"><span className="font-ui text-body font-semibold text-fg">Kavárna Mlýnek · Evening Water</span><span className="font-ui text-body-sm text-fg-3">{t("agr.example_line")}</span></div></div>}
+          title={t("agr.empty")} body={t("agr.empty_line")}
+          action={<ButtonLink href="/dashboard/inbox/deals" variant="primary">{t("agr.see_deals")}</ButtonLink>}
+          secondary={<ButtonLink href="/dashboard/contracts/new" variant="secondary"><Plus size={15} aria-hidden /> {t("agr.new")}</ButtonLink>} />
       ) : list.length === 0 ? (
-        <EmptyState
-          title={contracts.length === 0 ? "No agreements yet" : "Nothing here"}
-          description={contracts.length === 0
-            ? "When a place says yes to your work in Deals, the agreement is made for you there. For anything else, a commission or a collab, write one here."
-            : "Try another filter or search."}
-          action={contracts.length === 0 ? (
-            <span className="flex flex-wrap justify-center gap-2">
-              <ButtonLink href="/dashboard/inbox/deals" variant="primary">See your deals</ButtonLink>
-              <ButtonLink href="/dashboard/contracts/new" variant="secondary"><Plus size={15} aria-hidden /> New agreement</ButtonLink>
-            </span>
-          ) : undefined}
-        />
+        <p className="rounded-card bg-sunken px-4 py-6 text-center font-ui text-body-sm text-fg-2">{t("col.no_match")}</p>
       ) : (
-        <Card padding="none" className="overflow-hidden">
-          <ul className="divide-y divide-line">{list.map(c => <Row key={c.id} c={c} me={me} />)}</ul>
-        </Card>
+        <ul className="am-stagger overflow-hidden rounded-card border-hair border-line bg-surface">{list.map(c => <Row key={c.id} c={c} me={me} />)}</ul>
+      )}
+
+      {!loading && contracts.length > 0 && (
+        <>
+          <p className="rounded-card bg-sunken px-4 py-3 font-ui text-body-sm text-fg-2">{t("agr.note")}</p>
+          <ButtonLink href="/dashboard/contracts/new" variant="secondary" className="am-press self-start"><Plus size={15} aria-hidden /> {t("agr.new")}</ButtonLink>
+        </>
       )}
     </div>
   );

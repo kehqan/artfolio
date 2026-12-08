@@ -110,7 +110,7 @@ export default function ArtistsTab() {
     if (!x.artist) return;
     setHanding(true);
     setPick(x.details?.works || []);
-    setOffer({ mode: "request", recipientId: x.artist.id, name: x.artist.full_name || t("ve.an_artist"), avatar: x.artist.avatar_url, contextId: x.id, contextTitle: x.title });
+    setOffer({ mode: "request", recipientId: x.artist.id, name: x.artist.full_name || t("ve.an_artist"), avatar: x.artist.avatar_url, contextId: x.id, contextTitle: x.title , projectId: new URLSearchParams(window.location.search).get("project") });
     setAskOpen(null);
   }
   const askItem = askOpen || lastAsk.current;
@@ -120,7 +120,7 @@ export default function ArtistsTab() {
     if (!w.artist) return;
     setHanding(true);
     setPick([w.id]);
-    setOffer({ mode: "request", recipientId: w.artist.id, name: w.artist.full_name || t("ve.an_artist"), avatar: w.artist.avatar_url, contextId: w.id, contextTitle: w.title });
+    setOffer({ mode: "request", recipientId: w.artist.id, name: w.artist.full_name || t("ve.an_artist"), avatar: w.artist.avatar_url, contextId: w.id, contextTitle: w.title , projectId: new URLSearchParams(window.location.search).get("project") });
     setOpen(null);
   }
 

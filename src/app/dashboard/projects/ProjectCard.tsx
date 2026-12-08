@@ -1,41 +1,65 @@
 "use client";
-// A project as a card: cover (or the first gathered works), name, dates and
-// one status line. Used on Projects and on a curator's Home.
+// A project as a card (handoff CU-PROJECTS): new offers, name, one line,
+// the first gathered works with who made them, and one button.
 import Link from "next/link";
-import { FolderOpen } from "lucide-react";
-import { Badge, cn } from "@/components/ui";
-import { type ProjectView, KIND_SHORT, dateLine, projectHref, statusLine } from "@/lib/projects";
+import { useRouter } from "next/navigation";
+import { cn } from "@/components/ui";
+import { type ProjectView, projectHref } from "@/lib/projects";
+import { useT } from "@/lib/i18n";
+import { shortDay } from "@/lib/format";
+import { offersOf } from "../home/CuratorHome";
+
+const short = (n?: string | null) => {
+  const p = (n || "").trim().split(/\s+/);
+  return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : p[0] || "";
+};
 
 export function ProjectCard({ p }: { p: ProjectView }) {
-  const thumbs = p.works.map(w => w.images?.[0]).filter(Boolean).slice(0, 3) as string[];
+  const { t, tn, locale } = useT();
+  const router = useRouter();
+  const offers = offersOf(p).length;
+  const kind = t(`cu.kind.${p.kind}` as Parameters<typeof t>[0]);
+  const where = p.online ? t("cu.online") : p.place ? p.place.split(",")[0] : null;
+  const opens = p.starts_on ? t("cu.opens_on", { date: shortDay(p.starts_on, locale) }) : null;
+  const want = p.looking_for?.count;
+  const line = [kind, where, opens, want ? tn("cu.picked", p.works.length, { want }) : null].filter(Boolean).join(" · ");
+  const tiles = p.works.filter(w => w.images?.length).slice(0, 3);
+  const draft = p.works.length === 0 && offers === 0;
+
+  if (draft) {
+    return (
+      <Link href={projectHref(p.id)} className={cn("am-press flex flex-col gap-1 rounded-card border-hair border-line bg-surface p-5 hover:border-ink", p.status === "done" && "opacity-70")}>
+        <span className="font-display text-h2 leading-tight text-fg">{p.title}</span>
+        <span className="font-ui text-body-sm text-fg-2">{[kind, p.status === "done" ? t("cu.finished") : t("cu.draft_line")].join(" · ")}</span>
+      </Link>
+    );
+  }
   return (
-    <Link href={projectHref(p.id)}
-      className={cn("group flex h-full flex-col overflow-hidden rounded-card border-hair border-line bg-surface transition",
-        "hover:-translate-x-0.5 hover:-translate-y-0.5 hover:border-ink hover:shadow-hard-2 focus-visible:border-ink focus-visible:shadow-hard-2 focus-visible:outline-none",
-        p.status === "done" && "opacity-70")}>
-      <span className="relative block aspect-[16/9] border-b-hair border-line bg-sunken">
-        {p.cover_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img loading="lazy" decoding="async" src={p.cover_url} alt="" className="absolute inset-0 h-full w-full object-cover" />
-        ) : thumbs.length ? (
-          <span className="absolute inset-0 grid grid-cols-3 gap-2 p-3">
-            {thumbs.map(t => (
-              <span key={t} className="relative overflow-hidden rounded-control bg-surface">
+    <div className={cn("flex flex-col gap-3 rounded-card bg-surface p-5", offers ? "border-outline border-ink shadow-hard-2" : "border-hair border-line", p.status === "done" && "opacity-70")}>
+      <Link href={projectHref(p.id)} className="am-press flex flex-col gap-1">
+        {offers > 0 && <span className="w-fit rounded-pill bg-mango px-2.5 py-0.5 font-ui text-caption font-bold text-on-mango">{tn("cu.new_offers", offers)}</span>}
+        <span className="font-display text-h2 leading-tight text-fg">{p.title}</span>
+        <span className="font-ui text-body-sm text-fg-2">{line}</span>
+      </Link>
+      {tiles.length > 0 && (
+        <ul className="grid grid-cols-3 gap-2">
+          {tiles.map(w => (
+            <li key={w.deal.id + w.id} className="flex flex-col gap-1">
+              <span className="block aspect-square overflow-hidden rounded-control bg-sunken">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img loading="lazy" decoding="async" src={t} alt="" className="absolute inset-0 h-full w-full object-contain p-1" />
+                <img src={w.images![0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
               </span>
-            ))}
-          </span>
-        ) : (
-          <FolderOpen size={28} aria-hidden className="absolute inset-0 m-auto text-fg-3" />
-        )}
-        {p.toSign > 0 && <Badge tone="mango" className="absolute left-3 top-3">{p.toSign} to sign</Badge>}
-      </span>
-      <span className="flex flex-1 flex-col gap-1 p-4">
-        <span className="font-ui text-caption font-semibold uppercase tracking-eyebrow text-fg-3">{KIND_SHORT[p.kind]} · {dateLine(p)}</span>
-        <span className="font-display text-h3 leading-tight text-fg">{p.title}</span>
-        <span className="mt-auto pt-2 font-ui text-body-sm text-fg-2">{statusLine(p)}</span>
-      </span>
-    </Link>
+              <span className="truncate font-ui text-caption font-semibold text-fg">{short(w.deal.other?.full_name)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {p.status !== "done" && (
+        <button type="button" onClick={() => router.push(projectHref(p.id))}
+          className={cn("am-press h-12 w-full rounded-control border-outline border-ink font-ui text-control font-bold", offers ? "bg-mango text-on-mango shadow-hard-1" : "bg-surface text-fg")}>
+          {offers ? t("cu.pick") : t("cu.open")}
+        </button>
+      )}
+    </div>
   );
 }

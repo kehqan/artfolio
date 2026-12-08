@@ -12,6 +12,8 @@ export type Reach = {
   /** Scans in the last 30 days, and the place with the most. */
   scans30: number; top: { place: string; title: string; n: number } | null;
   taps30: number; links: number;
+  /** The last 7 days, for Home's "This week" row. */
+  scans7: number; taps7: number; top7: string | null;
 };
 
 export function useReach(me: string | null) {
@@ -28,16 +30,26 @@ export function useReach(me: string | null) {
       const labels = (ls || []) as { id: string; place_name: string | null; artwork_id: string }[];
       const rows = await loadStats(sb, labels.map(l => l.id));
       const since = Date.now() - 30 * 864e5;
+      const week = Date.now() - 7 * 864e5;
       const per: Record<string, number> = {};
-      let scans30 = 0;
-      rows.forEach(x => { if (x.action === "scan" && new Date(x.hour).getTime() > since) { scans30 += x.n; per[x.label_id] = (per[x.label_id] || 0) + x.n; } });
+      const perPlace7: Record<string, number> = {};
+      const placeOf = new Map(labels.map(l => [l.id, l.place_name]));
+      let scans30 = 0, scans7 = 0;
+      rows.forEach(x => {
+        if (x.action !== "scan") return;
+        const at = new Date(x.hour).getTime();
+        if (at > since) { scans30 += x.n; per[x.label_id] = (per[x.label_id] || 0) + x.n; }
+        if (at > week) { scans7 += x.n; const p = placeOf.get(x.label_id); if (p) perPlace7[p] = (perPlace7[p] || 0) + x.n; }
+      });
+      const top7 = Object.entries(perPlace7).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
       const best = labels.filter(l => per[l.id] && l.place_name).sort((a, b) => per[b.id] - per[a.id])[0];
       let top: Reach["top"] = null;
       if (best) {
         const { data: w } = await sb.from("artworks").select("title").eq("id", best.artwork_id).maybeSingle();
         top = { place: best.place_name!, title: (w as { title?: string } | null)?.title || "your work", n: per[best.id] };
       }
-      setR({ labels: labels.length, scans30, top, taps30: taps.filter(t => new Date(t.hour).getTime() > since).length, links: links || 0 });
+      setR({ labels: labels.length, scans30, top, taps30: taps.filter(t => new Date(t.hour).getTime() > since).length, links: links || 0,
+        scans7, taps7: taps.filter(t => new Date(t.hour).getTime() > week).length, top7 });
     })();
   }, [me]);
   return r;

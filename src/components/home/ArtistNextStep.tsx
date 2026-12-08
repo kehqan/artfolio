@@ -1,40 +1,38 @@
 "use client";
-// Home's first card for artists: the one thing worth doing now.
-// In order of what matters most:
-//   1. A venue is waiting on you (answer a request, sign an agreement).
+// Home's "your turn" card for artists (handoff AR-HOME): the one thing worth
+// doing now. In order of what matters most:
+//   1. A venue is waiting on you (sign an agreement, answer a request).
 //   2. Get a first work in, and get it ready to place.
 //   3. Open a ready work to a wall (one tap, right here).
 //   4. Give your site a look.
 //   5. Places near you are looking for art: offer a work.
 //   6. All done: share your site.
-// Underneath, a quiet "x of 4 done" line until the basics are in place.
+// useArtistHome() loads everything once; Home's rows read the same state.
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, FileSignature, Hand, ImagePlus, MapPin, Palette, Send, Share2 } from "lucide-react";
+import { CheckCircle2, Hand, ImagePlus, MapPin, Palette, Share2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { type FeedItem, isLive, isPast, loadFeed, wantsArt } from "@/app/dashboard/scene/feed";
-import { type PlaceArtwork, cityOf, isSold, missingForWall, sameCity, wallReady } from "@/lib/places";
+import { type PlaceArtwork, cityOf, isSold, sameCity, wallReady } from "@/lib/places";
 import { type DealView, dealLink, isClosed, loadDeals } from "@/lib/deals";
 import { useJourney } from "@/components/journey/JourneyProvider";
+import { useT } from "@/lib/i18n";
 import { NextStepCard, type Progress } from "./NextStepCard";
 
-type State = {
-  me: string; city: string; username: string | null;
+export type ArtistHomeState = {
+  me: string; name: string; city: string; username: string | null;
   works: PlaceArtwork[]; near: FeedItem[]; deals: DealView[];
   unsigned: Set<string>;  // contract ids still waiting for my signature
   hasSite: boolean;
 };
 
-export function ArtistNextStep() {
-  const [s, setS] = useState<State | null>(null);
-  const [busy, setBusy] = useState(false);
-  const { toast, celebrate } = useJourney();
-
+export function useArtistHome() {
+  const [s, setS] = useState<ArtistHomeState | null>(null);
   const load = useCallback(async () => {
     const sb = createClient();
     const { data: { user } } = await sb.auth.getUser();
     if (!user) return;
     const [{ data: prof }, { data: works }, feed, deals, { data: site }] = await Promise.all([
-      sb.from("profiles").select("location, username").eq("id", user.id).single(),
+      sb.from("profiles").select("full_name, location, username").eq("id", user.id).single(),
       sb.from("artworks").select("id,title,images,medium,width_cm,height_cm,depth_cm,price,currency,status,wall_terms,user_id,created_at").eq("user_id", user.id).order("created_at", { ascending: false }),
       loadFeed(sb, user.id).catch(() => [] as FeedItem[]),
       loadDeals(sb, user.id).catch(() => null),
@@ -53,140 +51,141 @@ export function ArtistNextStep() {
       });
     }
     setS({
-      me: user.id, city, username: prof?.username || null,
-      works: ((works || []) as PlaceArtwork[]).filter(a => !isSold(a)),
+      me: user.id, name: (prof?.full_name || "").trim().split(/\s+/)[0] || "", city, username: prof?.username || null,
+      works: ((works || []) as PlaceArtwork[]).filter(a => !isSold(a) && (a.status || "") !== "archived"),
       near: feed.filter(i => i.userId !== user.id && isLive(i) && !isPast(i) && wantsArt(i) && !!city && sameCity(i.where, city)),
       deals: list, unsigned, hasSite: !!site,
     });
   }, []);
-
   useEffect(() => { load(); }, [load]);
+  return { s, reload: load };
+}
 
-  if (!s) return <div aria-hidden className="h-[132px] rounded-card border-hair border-line bg-surface" />;
+/** Deals where the next move is mine: an agreement to sign, a request to answer. */
+export function myTurn(s: ArtistHomeState) {
+  const live = s.deals.filter(d => !isClosed(d));
+  const toSign = live.filter(d => d.status === "agreement_sent" && d.contract_id && s.unsigned.has(d.contract_id));
+  const asked = live.filter(d => d.status === "sent" && d.started_by !== s.me);
+  return { toSign, asked, count: toSign.length + asked.length };
+}
+
+export function ArtistNextStep({ s, reload }: { s: ArtistHomeState | null; reload: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const { toast } = useJourney();
+  const { t } = useT();
+
+  if (!s) return <div aria-hidden className="h-[220px] animate-pulse rounded-card border-hair border-line bg-surface" />;
+
+  const missing = (w: PlaceArtwork) => {
+    const out: string[] = [];
+    if (!w.images?.length) out.push(t("next.missing_photo"));
+    if (!(w.width_cm && w.height_cm)) out.push(t("next.missing_size"));
+    if (w.wall_terms !== "loan" && w.price == null) out.push(t("next.missing_price"));
+    return out.join(t("next.and"));
+  };
 
   const ready = s.works.filter(wallReady);
   const open = ready.filter(w => !!w.wall_terms);
   const progress: Progress = [
-    { label: "Add a work", done: s.works.length > 0 },
-    { label: "Ready to place", done: ready.length > 0 },
-    { label: "Open to a wall", done: open.length > 0 },
-    { label: "Your site", done: s.hasSite },
+    { label: t("next.first_cta"), done: s.works.length > 0 },
+    { label: t("works.g.available"), done: ready.length > 0 },
+    { label: t("next.opened"), done: open.length > 0 },
+    { label: t("you.site"), done: s.hasSite },
   ];
-  const basicsDone = progress.every(p => p.done);
-  const showProgress = basicsDone ? undefined : progress;
+  const showProgress = progress.every(p => p.done) ? undefined : progress;
 
   async function openToWall(ids: string[]) {
     setBusy(true);
-    const sb = createClient();
-    const { error } = await sb.from("artworks").update({ wall_terms: "either" }).in("id", ids).eq("user_id", s!.me);
+    const { error } = await createClient().from("artworks").update({ wall_terms: "either" }).in("id", ids).eq("user_id", s!.me);
     setBusy(false);
-    if (error) { toast({ title: "That didn't save", body: "Please try again.", tone: "plain" }); return; }
-    const shown = await celebrate("open_to_wall", {
-      title: ids.length === 1 ? "It's open to a wall" : `${ids.length} works are open to a wall`,
-      body: `Places looking for art can now see ${ids.length === 1 ? "it" : "them"} and ask for ${ids.length === 1 ? "it" : "them"}. You say yes or no to every request.`,
-      primary: { label: "See who's looking", href: "/dashboard/looking" },
-    });
-    if (!shown) toast({ title: ids.length === 1 ? "Open to a wall" : `${ids.length} works open to a wall`, body: "Places looking for art can see them now. You decide on every request.", action: { label: "See who's looking", href: "/dashboard/looking" } });
-    load();
+    if (error) { toast({ title: t("common.try_again"), tone: "plain" }); return; }
+    toast({ title: t("next.opened"), body: t("next.opened_body"), action: { label: t("next.who"), href: "/dashboard/places" } });
+    reload();
   }
 
   async function share() {
     if (!s?.username) return;
     const url = `${window.location.origin}/${s.username}`;
     try {
-      if (navigator.share) { await navigator.share({ title: "My work", url }); return; }
+      if (navigator.share) { await navigator.share({ url }); return; }
       await navigator.clipboard.writeText(url);
-      toast({ title: "Link copied", body: "Paste it in your bio, an email or a message." });
+      toast({ title: t("common.copied"), body: url.replace(/^https?:\/\//, "") });
     } catch { /* closed the share sheet */ }
   }
 
   // ── 1. Someone is waiting on you ──
-  const live = s.deals.filter(d => !isClosed(d));
-  const toSign = live.find(d => d.status === "agreement_sent" && d.contract_id && s.unsigned.has(d.contract_id));
+  const turn = myTurn(s);
+  const tag = turn.count > 1 ? `${t("next.your_turn")} · ${t("next.of", { i: 1, n: turn.count })}` : t("next.your_turn");
+  const toSign = turn.toSign[0];
   if (toSign) {
-    const who = toSign.other?.full_name || "The venue";
-    return <NextStepCard tone="mango" eyebrow="Your turn" icon={<FileSignature size={20} aria-hidden />} image={toSign.works[0]?.images?.[0] ?? null}
-      title={`Sign your agreement with ${who}`}
-      line="It's filled in from your deal. Read it, type your name, and the show is on."
-      primary={{ label: "Review and sign", href: `/dashboard/contracts/${toSign.contract_id}` }} />;
+    const terms = toSign.terms?.duration ? ` · ${toSign.terms.duration}` : "";
+    return <NextStepCard tone="mango" eyebrow={tag} image={toSign.works[0]?.images?.[0] ?? null}
+      title={t("next.sign_title", { name: toSign.other?.full_name || "—" })}
+      line={toSign.works[0] ? `${toSign.works[0].title}${terms}` : t("next.sign_line")}
+      primary={{ label: t("next.sign_cta"), href: `/dashboard/contracts/${toSign.contract_id}` }} />;
   }
-  const asked = live.find(d => d.status === "sent" && d.started_by !== s.me);
+  const asked = turn.asked[0];
   if (asked) {
-    const who = asked.other?.full_name || "A venue";
     const n = asked.artwork_ids.length;
-    return <NextStepCard tone="mango" eyebrow="Your turn" image={asked.works[0]?.images?.[0] ?? null}
-      title={`${who} would like to show ${n === 1 ? "your work" : `${n} of your works`}`}
-      line="Say you're interested and they'll send an agreement. Saying no is fine too."
-      primary={{ label: "Answer", href: dealLink(asked.id) }} />;
+    return <NextStepCard tone="mango" eyebrow={tag} image={asked.works[0]?.images?.[0] ?? null}
+      title={t("next.ask_title", { name: asked.other?.full_name || "—", work: n === 1 ? (asked.works[0]?.title || "") : t("next.ask_many", { n }) })}
+      line={t("next.ask_line")}
+      primary={{ label: t("next.ask_cta"), href: dealLink(asked.id) }} />;
   }
 
   // ── 2. A first work, ready to place ──
   if (s.works.length === 0) {
-    return <NextStepCard icon={<ImagePlus size={20} aria-hidden />} progress={showProgress}
-      title="Add your first work"
-      line="A photo, a name and a size. About a minute, and everything else can wait."
-      primary={{ label: "Add a work", href: "/dashboard/artworks/new" }} />;
+    return <NextStepCard icon={<ImagePlus size={24} aria-hidden />} progress={showProgress}
+      title={t("next.first_title")} line={t("next.first_line")}
+      primary={{ label: t("next.first_cta"), href: "/dashboard/artworks/new" }} />;
   }
   if (ready.length === 0) {
     const w = s.works[0];
     return <NextStepCard image={w.images?.[0] ?? null} progress={showProgress}
-      title={`Finish ${w.title || "your work"}`}
-      line={`It needs ${missingForWall(w).join(" and ")}. That's all a café or venue needs to say yes.`}
-      primary={{ label: "Finish it", href: `/dashboard/artworks/new?finish=${w.id}` }} />;
+      title={t("next.finish_title", { work: w.title || t("works.untitled") })}
+      line={t("next.finish_line", { what: missing(w) })}
+      primary={{ label: t("next.finish_cta"), href: `/dashboard/artworks/new?finish=${w.id}` }} />;
   }
 
   // ── 3. Open to a wall, in one tap ──
   if (open.length === 0) {
     const ids = ready.slice(0, 6).map(w => w.id);
     return <NextStepCard image={ready[0].images?.[0] ?? null} progress={showProgress}
-      title={ready.length === 1 ? `Open ${ready[0].title} to a wall` : `Open your ${ready.length} ready works to a wall`}
-      line="Cafés and venues looking for art will see them and can ask for them. You decide on every request."
-      primary={{ label: "Turn it on", onClick: () => openToWall(ids), busy }}
-      secondary={{ label: "Choose works", href: "/dashboard/works" }} />;
+      title={ready.length === 1 ? t("next.open_one", { work: ready[0].title }) : t("next.open_many", { n: ready.length })}
+      line={t("next.open_line")}
+      primary={{ label: t("next.open_cta"), onClick: () => openToWall(ids), busy }}
+      secondary={{ label: t("next.choose"), href: "/dashboard/works" }} />;
   }
 
   // ── 4. Your site ──
   if (!s.hasSite) {
-    return <NextStepCard icon={<Palette size={20} aria-hidden />} progress={showProgress}
-      title="Give your site a look"
-      line="Pick one of three looks and your works are on your own page. You can change it anytime."
-      primary={{ label: "Pick a look", href: "/dashboard/site" }} />;
+    return <NextStepCard icon={<Palette size={24} aria-hidden />} progress={showProgress}
+      title={t("next.site_title")} line={t("next.site_line")}
+      primary={{ label: t("next.site_cta"), href: "/dashboard/site" }} />;
   }
 
   // ── 5. Places looking for art ──
-  if (s.near.length > 0) {
-    const offered = new Set(s.deals.filter(d => d.started_by === s.me && !isClosed(d)).map(d => d.venue_id));
-    const fresh = s.near.filter(i => !offered.has(i.userId));
-    if (fresh.length > 0) {
-      return <NextStepCard tone="mango" icon={<MapPin size={20} aria-hidden />}
-        title={`${fresh.length} ${fresh.length === 1 ? "place" : "places"} in ${s.city} ${fresh.length === 1 ? "is" : "are"} looking for art`}
-        line={`${fresh.slice(0, 2).map(i => i.poster?.full_name).filter(Boolean).join(", ")}${fresh.length > 2 ? " and more" : ""}. Your ${open.length === 1 ? "work is" : `${open.length} works are`} ready to offer.`}
-        primary={{ label: "Offer a work", href: "/dashboard/looking" }} />;
-    }
+  const offered = new Set(s.deals.filter(d => d.started_by === s.me && !isClosed(d)).map(d => d.venue_id));
+  const fresh = s.near.filter(i => !offered.has(i.userId));
+  if (fresh.length > 0) {
+    return <NextStepCard tone="mango" icon={<MapPin size={24} aria-hidden />}
+      title={t("next.near_title", { n: fresh.length, city: s.city })}
+      line={`${fresh.slice(0, 2).map(i => i.poster?.full_name).filter(Boolean).join(", ")}. ${t("next.near_line")}`}
+      primary={{ label: t("next.near_cta"), href: "/dashboard/places" }} />;
   }
 
   // ── Waiting on others ──
-  const mine = live.filter(d => d.started_by === s.me && d.status === "sent");
+  const mine = s.deals.filter(d => !isClosed(d) && d.started_by === s.me && d.status === "sent");
   if (mine.length > 0) {
-    const d = mine[0];
-    return <NextStepCard eyebrow="Waiting" icon={<Hand size={20} aria-hidden />}
-      title={mine.length === 1 ? `${d.other?.full_name || "The venue"} has your offer` : `${mine.length} offers are out`}
-      line="We'll tell you the moment they answer, here and by email. Nothing to do for now."
-      primary={{ label: "See your deals", href: "/dashboard/inbox?tab=deals" }} />;
+    return <NextStepCard eyebrow={t("next.waiting")} icon={<Hand size={24} aria-hidden />}
+      title={mine.length === 1 ? t("next.out_one", { name: mine[0].other?.full_name || "—" }) : t("next.out_many", { n: mine.length })}
+      line={t("next.out_line")}
+      primary={{ label: t("next.out_cta"), href: "/dashboard/inbox/deals" }} />;
   }
 
   // ── 6. All set ──
-  if (s.username) {
-    return <NextStepCard icon={s.near.length ? <Send size={20} aria-hidden /> : <CheckCircle2 size={20} aria-hidden />}
-      title="You're ready to place"
-      line={s.city
-        ? `No new places are asking in ${s.city} right now. We'll tell you the moment one does. Meanwhile, share your site.`
-        : "We'll tell you the moment a place asks for art. Meanwhile, share your site."}
-      primary={{ label: "Share your site", onClick: share }}
-      secondary={{ label: "Who's looking", href: "/dashboard/looking" }} />;
-  }
-  return <NextStepCard icon={<Share2 size={20} aria-hidden />}
-    title="You're ready to place"
-    line="We'll tell you the moment a place near you asks for art."
-    primary={{ label: "Who's looking", href: "/dashboard/looking" }} />;
+  return <NextStepCard icon={s.username ? <CheckCircle2 size={24} aria-hidden /> : <Share2 size={24} aria-hidden />}
+    title={t("next.ready_title")} line={t("next.ready_line")}
+    primary={s.username ? { label: t("next.ready_cta"), onClick: share } : { label: t("next.who"), href: "/dashboard/places" }}
+    secondary={s.username ? { label: t("next.who"), href: "/dashboard/places" } : undefined} />;
 }

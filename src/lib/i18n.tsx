@@ -39,12 +39,24 @@ export function translate(locale: Locale, key: MessageKey, vars?: Record<string,
   return vars ? raw.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? String(vars[k]) : `{${k}}`)) : raw;
 }
 
+/** Keys that come in plural forms: "<base>_one", "<base>_few" (Czech 2-4), "<base>_other". */
+export type PluralBase = { [K in MessageKey]: K extends `${infer B}_other` ? B : never }[MessageKey];
+
+export function translatePlural(locale: Locale, base: PluralBase, n: number, vars?: Record<string, string | number>): string {
+  const cat = new Intl.PluralRules(locale === "cs" ? "cs-CZ" : "en-GB").select(n);
+  const pick = (cat === "one" ? "_one" : cat === "few" ? "_few" : "_other");
+  const key = (`${base}${pick}` in en ? `${base}${pick}` : `${base}_other`) as MessageKey;
+  return translate(locale, key, { n, ...vars });
+}
+
 type Ctx = {
   locale: Locale;
   /** null until the person has picked one (then the phone decides). */
   chosen: Locale | null;
   setLocale: (l: Locale | null) => void;
   t: (key: MessageKey, vars?: Record<string, string | number>) => string;
+  /** Plural: tn("works.count", 3) reads works.count_one / _few / _other, with {n}. */
+  tn: (base: PluralBase, n: number, vars?: Record<string, string | number>) => string;
 };
 
 const I18nCtx = createContext<Ctx | null>(null);
@@ -72,6 +84,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Ctx>(() => ({
     locale, chosen, setLocale,
     t: (key, vars) => translate(locale, key, vars),
+    tn: (base, n, vars) => translatePlural(locale, base, n, vars),
   }), [locale, chosen, setLocale]);
 
   return <I18nCtx.Provider value={value}>{children}</I18nCtx.Provider>;
@@ -79,5 +92,5 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
 /** Outside the provider (public pages for now) it answers in English. */
 export function useT(): Ctx {
-  return useContext(I18nCtx) || { locale: "en", chosen: null, setLocale: () => {}, t: (k, v) => translate("en", k, v) };
+  return useContext(I18nCtx) || { locale: "en", chosen: null, setLocale: () => {}, t: (k, v) => translate("en", k, v), tn: (b, n, v) => translatePlural("en", b, n, v) };
 }

@@ -239,7 +239,7 @@ export default function LookingPage() {
                       <span className="font-ui text-body-sm text-fg-2">{pr.owner?.full_name || "A curator"} · {placeLine(pr)}</span>
                       <div className="mt-3 flex items-center gap-2">
                         {pr.offered ? (
-                          <ButtonLink size="sm" variant="secondary" href="/dashboard/inbox?tab=deals"><Check size={14} aria-hidden /> Offered</ButtonLink>
+                          <ButtonLink size="sm" variant="secondary" href="/dashboard/inbox/deals"><Check size={14} aria-hidden /> Offered</ButtonLink>
                         ) : (
                           <Button size="sm" variant="primary" onClick={() => setOffer({ recipientId: pr.owner_id, name: pr.owner?.full_name || "the curator", avatar: pr.owner?.avatar_url, projectId: pr.id, contextTitle: pr.title })}>
                             Offer your work

@@ -5,6 +5,7 @@
 // menu: Inbox holds conversations, You holds your page, business and
 // account. Pages a level below a tab show a small Back to that tab.
 "use client";
+import { useDealPins } from "@/components/inbox/DealPins";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -34,7 +35,7 @@ type Tab = {
 };
 
 const HOME: Tab = { key: "home", label: "tab.home", icon: Home, href: "/dashboard", match: ["/dashboard/home"] };
-const INBOX: Tab = { key: "inbox", label: "tab.inbox", icon: Inbox, href: "/dashboard/inbox", match: ["/dashboard/messages"] };
+const INBOX: Tab = { key: "inbox", label: "tab.inbox", icon: Inbox, href: "/dashboard/inbox", match: ["/dashboard/messages"], below: ["/dashboard/inbox/deals"] };
 // You: your page, your business and your account. Everything that used to
 // sit in Studio's site tabs, Sales, Planner and the avatar menu.
 const YOU_BELOW = [
@@ -48,7 +49,7 @@ const PLACES_BELOW = ["/dashboard/calls", "/dashboard/scene", "/dashboard/discov
 
 const ARTIST_TABS: Tab[] = [
   HOME,
-  { key: "works", label: "tab.works", icon: ImageIcon, href: "/dashboard/works", match: ["/dashboard/artworks", "/dashboard/moodboard"] },
+  { key: "works", label: "tab.works", icon: ImageIcon, href: "/dashboard/works", match: ["/dashboard/artworks", "/dashboard/moodboard"], below: ["/dashboard/artworks"] },
   { key: "places", label: "tab.places", icon: MapPin, href: "/dashboard/places", match: ["/dashboard/looking", ...PLACES_BELOW], below: PLACES_BELOW },
   INBOX,
   YOU,
@@ -223,6 +224,9 @@ function Shell({ children }: { children: React.ReactNode }) {
   const { t } = useT();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [unread, setUnread] = useState(0);
+  // Deals waiting on me count on the Inbox badge too (they sit on top of Inbox).
+  const pins = useDealPins();
+  const badge = unread + (pins?.mine.length ?? 0);
   // The phone keyboard is up: hide the tab bar so it doesn't ride on top of it.
   const [typing, setTyping] = useState(false);
 
@@ -282,7 +286,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         <div className="flex h-16 shrink-0 items-center border-b-hair border-line px-6">
           <BrandWordmark href="/dashboard" />
         </div>
-        <RailNav tabs={tabs} active={active} username={role === "curator" ? undefined : profile?.username} badge={unread} />
+        <RailNav tabs={tabs} active={active} username={role === "curator" ? undefined : profile?.username} badge={badge} />
       </aside>
 
       <div className="lg:pl-rail">
@@ -302,7 +306,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* ── TAB BAR (phones) ── */}
-      <TabBar tabs={tabs} active={active} pathname={pathname} hidden={typing} badge={unread} />
+      <TabBar tabs={tabs} active={active} pathname={pathname} hidden={typing} badge={badge} />
     </div>
   );
 }

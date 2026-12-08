@@ -78,7 +78,7 @@ function CuratorNextStep({ live }: { live: ProjectView[] }) {
     if (d) return <NextStepCard tone="mango" eyebrow={`Your turn · ${p.title}`} image={d.works[0]?.images?.[0] ?? null}
       title={`${d.other?.full_name || "An artist"} would like to join`}
       line="They offered their work to your project. Have a look, then say yes or no thanks."
-      primary={{ label: "Have a look", href: `/dashboard/inbox?tab=deals&deal=${d.id}` }} />;
+      primary={{ label: "Have a look", href: `/dashboard/inbox/deals?deal=${d.id}` }} />;
   }
   // An artist said yes: the agreement is the next move.
   for (const p of live) {

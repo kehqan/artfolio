@@ -376,7 +376,7 @@ export default function LookingPage() {
 
       <SuggestModal open={suggesting} onClose={() => setSuggesting(false)} city={city} />
 
-      <PostFlow open={posting} start="walls" onClose={() => setPosting(false)}
+      <PostFlow open={posting} start={venue ? "walls" : "place"} onClose={() => setPosting(false)}
         onPosted={() => userId && loadFeed(createClient(), userId).then(setItems).catch(() => {})} />
     </div>
   );

@@ -663,6 +663,9 @@ export const en = {
   "art.clear_filters": "Show all works",
   "art.ask": "Ask to hang it",
   "art.see_page": "See their page",
+  "art.asking": "Artists looking for a wall",
+  "art.asking_tag": "Looking for a wall",
+  "art.ask_post": "Ask to hang their work",
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -133,7 +133,7 @@ export function PostFlow({ open, onClose, onPosted, start }: Props) {
         sb.from("artworks").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
       ]);
       setMe(prof ? { ...prof, id: user.id } : { id: user.id });
-      setWorks(((ws || []) as PlaceArtwork[]).filter(w => !isSold(w) && w.images?.length));
+      setWorks(((ws || []) as PlaceArtwork[]).filter(w => !isSold(w) && w.status !== "archived" && w.images?.length));
     });
   }, [open]);
 

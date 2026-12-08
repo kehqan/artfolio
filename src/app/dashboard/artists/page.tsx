@@ -18,6 +18,9 @@ import { useT } from "@/lib/i18n";
 type Artist = { id: string; full_name?: string | null; avatar_url?: string | null; location?: string | null; username?: string | null };
 type Work = PlaceArtwork & { artist?: Artist; near: boolean; description?: string | null; year?: number | null };
 type Filter = "near" | "large" | "sells" | "lend";
+/** An artist's "I'm looking for a wall" post (PostFlow kind "place"). */
+type Ask = { id: string; title: string; description?: string | null; location?: string | null; created_at: string; user_id: string;
+  images?: string[] | null; details?: { works?: string[]; terms?: string } | null; artist?: Artist; near: boolean };
 
 const short = (n?: string | null) => {
   const p = (n || "").trim().split(/\s+/);
@@ -38,6 +41,10 @@ export default function ArtistsTab() {
   const [handing, setHanding] = useState(false);
   const [offer, setOffer] = useState<OfferTarget | null>(null);
   const [pick, setPick] = useState<string[]>([]);
+  const [asks, setAsks] = useState<Ask[]>([]);
+  const [askOpen, setAskOpen] = useState<Ask | null>(null);
+  const lastAsk = useRef<Ask | null>(null);
+  if (askOpen) lastAsk.current = askOpen;
 
   useEffect(() => {
     (async () => {
@@ -50,15 +57,26 @@ export default function ArtistsTab() {
       setCurator(role === "curator");
       let qy = sb.from("artworks").select("id, title, images, medium, width_cm, height_cm, depth_cm, price, currency, status, wall_terms, user_id, description, year").neq("user_id", user.id);
       if (role !== "curator") qy = qy.not("wall_terms", "is", null);
-      const { data } = await qy.order("created_at", { ascending: false }).limit(120);
+      const [{ data }, { data: posts }] = await Promise.all([
+        qy.order("created_at", { ascending: false }).limit(120),
+        // Artists offering themselves and their work to places.
+        sb.from("pool_requests").select("id, title, description, location, created_at, user_id, images, details")
+          .in("request_type", ["showcase", "lend"]).eq("status", "open").neq("user_id", user.id)
+          .order("created_at", { ascending: false }).limit(20),
+      ]);
       const list = ((data || []) as Work[]).filter(a => !isSold(a) && a.images?.length && a.status !== "archived");
-      const ids = Array.from(new Set(list.map(a => a.user_id).filter(Boolean))) as string[];
+      const postList = (posts || []) as Ask[];
+      const ids = Array.from(new Set([...list.map(a => a.user_id), ...postList.map(x => x.user_id)].filter(Boolean))) as string[];
       const people = new Map<string, Artist>();
       if (ids.length) {
         const { data: ps } = await sb.from("profiles").select("id, full_name, avatar_url, location, username").in("id", ids);
         (ps || []).forEach((p: Artist) => people.set(p.id, p));
       }
       const parts = (prof?.location || "").split(",").map((x: string) => x.trim()).filter(Boolean);
+      setAsks(postList.map(x => {
+        const artist = people.get(x.user_id);
+        return { ...x, artist, near: parts.some((c: string) => sameCity(artist?.location || x.location, c)) };
+      }).sort((a, b) => Number(b.near) - Number(a.near)));
       setWorks(list.map(a => {
         const artist = people.get(a.user_id || "");
         return { ...a, artist, near: parts.some((c: string) => sameCity(artist?.location, c)) };
@@ -88,6 +106,16 @@ export default function ArtistsTab() {
   const near = works?.filter(w => w.near).length ?? 0;
   const item = open || last.current;
 
+  function askFromPost(x: Ask) {
+    if (!x.artist) return;
+    setHanding(true);
+    setPick(x.details?.works || []);
+    setOffer({ mode: "request", recipientId: x.artist.id, name: x.artist.full_name || t("ve.an_artist"), avatar: x.artist.avatar_url, contextId: x.id, contextTitle: x.title });
+    setAskOpen(null);
+  }
+  const askItem = askOpen || lastAsk.current;
+  const postWorks = (x: Ask) => (x.details?.works || []).map(id => works?.find(w => w.id === id)).filter(Boolean) as Work[];
+
   function ask(w: Work) {
     if (!w.artist) return;
     setHanding(true);
@@ -110,6 +138,35 @@ export default function ArtistsTab() {
       </header>
 
       {searching && <div className="am-tab-in"><SearchField value={q} onChange={setQ} placeholder={t("art.search_ph")} /></div>}
+
+      {!q && on.size === 0 && asks.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="font-ui text-h3 font-bold text-fg">{t("art.asking")}</h2>
+          <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] scroll-px-4 sm:mx-0 sm:px-0">
+            {asks.map(x => {
+              const pics = (x.images?.length ? x.images : postWorks(x).map(w => w.images?.[0] || "")).filter(Boolean).slice(0, 3);
+              return (
+                <li key={x.id} className="w-[264px] shrink-0 snap-start">
+                  <button type="button" onClick={() => { setHanding(false); setAskOpen(x); }}
+                    className="am-press flex h-full w-full flex-col gap-3 rounded-card border-hair border-line bg-surface p-3 text-left hover:border-ink">
+                    <span className="grid h-24 grid-cols-3 gap-1 overflow-hidden rounded-control bg-sunken">
+                      {pics.map((src, i) => (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img key={i} src={src} alt="" loading="lazy" decoding="async" className={cn("h-full w-full object-cover", pics.length === 1 && "col-span-3", pics.length === 2 && i === 0 && "col-span-2")} />
+                      ))}
+                    </span>
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="truncate font-ui text-label font-bold text-fg">{x.artist?.full_name || t("ve.an_artist")}</span>
+                      <span className="line-clamp-2 font-ui text-body-sm text-fg-2">{x.description || x.title}</span>
+                      <span className="truncate font-ui text-caption text-fg-3">{[x.near && t("art.near"), x.location, x.details?.terms === "loan" ? t("art.lends") : t("art.either")].filter(Boolean).join(" · ")}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
         {near > 0 && <Chip selected={on.has("near")} onClick={() => toggle("near")} className="shrink-0">{t("art.f.near")}</Chip>}
@@ -174,6 +231,40 @@ export default function ArtistsTab() {
                   <span className="font-ui text-caption text-fg-3">{[item.artist.location, t("art.see_page")].filter(Boolean).join(" · ")}</span>
                 </span>
               </Link>
+            )}
+          </div>
+        )}
+      </Sheet>
+      <Sheet open={!!askOpen} onClose={() => setAskOpen(null)} leave={handing ? "none" : "slide"}
+        footer={askItem?.artist ? (
+          <button type="button" onClick={() => askItem && askFromPost(askItem)}
+            className="am-press h-14 w-full rounded-control border-outline border-ink bg-mango font-ui text-body font-bold text-on-mango shadow-hard-1">
+            {t("art.ask_post")}
+          </button>
+        ) : undefined}>
+        {askItem && (
+          <div className="flex flex-col gap-4 pb-2">
+            <div className="flex flex-col gap-1">
+              <span className="w-fit rounded-pill bg-mango px-2.5 py-0.5 font-ui text-caption font-bold text-on-mango">{t("art.asking_tag")}</span>
+              <h2 className="font-display text-h1 leading-tight text-fg">{askItem.artist?.full_name || askItem.title}</h2>
+              <p className="font-ui text-body-sm text-fg-2">{[askItem.location, askItem.details?.terms === "loan" ? t("art.lends") : t("art.either")].filter(Boolean).join(" · ")}</p>
+            </div>
+            {askItem.description && <p className="font-ui text-body text-fg-2">{askItem.description}</p>}
+            {postWorks(askItem).length > 0 && (
+              <ul className="grid grid-cols-3 gap-2">
+                {postWorks(askItem).map(w => (
+                  <li key={w.id} className="flex flex-col gap-1">
+                    <span className="block aspect-[4/5] overflow-hidden rounded-control bg-sunken">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={w.images?.[0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                    </span>
+                    <span className="truncate font-ui text-caption font-semibold text-fg">{w.title}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {askItem.artist?.username && (
+              <Link href={`/${askItem.artist.username}`} target="_blank" className="am-press font-ui text-label font-semibold text-fg underline underline-offset-4">{t("art.see_page")}</Link>
             )}
           </div>
         )}

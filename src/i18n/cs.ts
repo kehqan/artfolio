@@ -663,4 +663,7 @@ export const cs: Record<MessageKey, string> = {
   "art.clear_filters": "Ukázat všechna díla",
   "art.ask": "Chci ho u nás pověsit",
   "art.see_page": "Jejich stránka",
+  "art.asking": "Umělci hledají stěnu",
+  "art.asking_tag": "Hledá stěnu",
+  "art.ask_post": "Chci jejich díla u nás pověsit",
 };

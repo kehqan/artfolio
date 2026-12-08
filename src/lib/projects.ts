@@ -20,7 +20,9 @@ export const DEAL_LABEL: Record<ProjectDeal, string> = {
   loan: "Loan for the show", sale: "For sale through us", buy: "We buy the work", unsure: "Not sure yet",
 };
 
-export type LookingFor = { mediums?: string[]; count?: number | null; deal?: ProjectDeal | null; commission?: number | null };
+export type LookingFor = { mediums?: string[]; count?: number | null; deal?: ProjectDeal | null; commission?: number | null; format?: "cafe" | null };
+// Kind as the curator picked it (New project sheet chips): "cafe" is an exhibition on café walls.
+export const kindKey = (p: Pick<Project, "kind" | "looking_for">): ProjectKind | "cafe" => (p.looking_for?.format === "cafe" ? "cafe" : p.kind);
 
 export type Project = {
   id: string; owner_id: string; kind: ProjectKind; title: string;

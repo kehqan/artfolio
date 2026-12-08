@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { cn } from "@/components/ui";
-import { type ProjectView, projectHref } from "@/lib/projects";
+import { type ProjectView, kindKey, projectHref } from "@/lib/projects";
 import { useT } from "@/lib/i18n";
 import { shortDay } from "@/lib/format";
 import { offersOf } from "../home/CuratorHome";
@@ -18,11 +18,11 @@ export function ProjectCard({ p }: { p: ProjectView }) {
   const { t, tn, locale } = useT();
   const router = useRouter();
   const offers = offersOf(p).length;
-  const kind = t(`cu.kind.${p.kind}` as Parameters<typeof t>[0]);
+  const kind = t(`cu.kind.${kindKey(p)}` as Parameters<typeof t>[0]);
   const where = p.online ? t("cu.online") : p.place ? p.place.split(",")[0] : null;
   const opens = p.starts_on ? t("cu.opens_on", { date: shortDay(p.starts_on, locale) }) : null;
   const want = p.looking_for?.count;
-  const line = [kind, where, opens, want ? tn("cu.picked", p.works.length, { want }) : null].filter(Boolean).join(" · ");
+  const line = [kind, where, opens, want ? tn("cu.picked", p.works.filter(w => w.step !== "offered").length, { want }) : null].filter(Boolean).join(" · ");
   const tiles = p.works.filter(w => w.images?.length).slice(0, 3);
   const draft = p.works.length === 0 && offers === 0;
 

@@ -66,7 +66,7 @@ const VENUE_TABS: Tab[] = [
 
 const CURATOR_TABS: Tab[] = [
   HOME,
-  { key: "projects", label: "tab.projects", icon: FolderOpen, href: "/dashboard/projects", match: ["/dashboard/exhibitions"] },
+  { key: "projects", label: "tab.projects", icon: FolderOpen, href: "/dashboard/projects", match: ["/dashboard/exhibitions"], below: ["/dashboard/projects"] },
   { key: "artists", label: "tab.artists", icon: Users, href: "/dashboard/artists", match: ["/dashboard/looking", "/dashboard/discover", "/dashboard/calls", "/dashboard/scene", "/dashboard/pool", "/dashboard/map"], below: ["/dashboard/discover", "/dashboard/calls", "/dashboard/scene", "/dashboard/pool", "/dashboard/map"] },
   INBOX,
   { ...YOU, match: [...YOU_BELOW, "/dashboard/artworks"], below: [...YOU_BELOW, "/dashboard/artworks"] },
@@ -89,7 +89,7 @@ function tabFor(tabs: Tab[], path: string): Tab | null {
 /** A page one level below a tab hub (You › Sales): show "‹ You". */
 function backFor(tab: Tab | null, path: string): Tab | null {
   if (!tab?.below) return null;
-  return tab.below.some(h => startsWith(path, h)) ? tab : null;
+  return path !== tab.href && tab.below.some(h => startsWith(path, h)) ? tab : null;
 }
 
 const focusRing = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";

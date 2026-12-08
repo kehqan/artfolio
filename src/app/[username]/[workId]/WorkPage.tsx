@@ -7,6 +7,7 @@ import { ChevronLeft } from "lucide-react";
 import { Avatar } from "@/components/ui";
 import { Mat } from "@/components/public/PublicChrome";
 import { BuyBar, LangSwitch } from "@/components/public/BuyBar";
+import { ShelfChip } from "@/components/public/ShelfChip";
 import { Gallery } from "@/components/public/Gallery";
 import { I18nProvider, useT } from "@/lib/i18n";
 import { formatMoney } from "@/lib/format";
@@ -91,6 +92,7 @@ function View({ data, work: w }: { data: SiteData; work: SiteWork }) {
         </div>
       </main>
 
+      <ShelfChip />
       {!isVenueRole(p.role) && (
         <BuyBar
           work={{ id: w.id, title: w.title, image: w.images?.[0] || null, href: `${site}/${w.id}` }}

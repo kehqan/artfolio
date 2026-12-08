@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Check, Copy, ExternalLink, ShieldCheck } from "lucide-react";
 import { Wordmark } from "@/components/brand/Wordmark";
-import { LangSwitch } from "@/components/public/BuyBar";
+import { LangSwitch, rememberHold } from "@/components/public/BuyBar";
 import { QrCode } from "@/components/labels/QrCode";
 import { ButtonLink, NeverEmpty, cn } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
@@ -48,7 +48,9 @@ function Pay() {
 
   const load = useCallback(async () => {
     const { data } = await createClient().rpc("reservation", { p_code: code });
-    setR(((Array.isArray(data) ? data[0] : data) as Reservation) || null);
+    const row = ((Array.isArray(data) ? data[0] : data) as Reservation) || null;
+    if (row) { rememberHold(code, row.title); window.dispatchEvent(new Event("am-shelf")); }
+    setR(row);
   }, [code]);
   useEffect(() => { load(); }, [load]);
   // Watch for the artist's "It arrived" while the page is open.

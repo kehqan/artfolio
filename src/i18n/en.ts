@@ -1029,6 +1029,22 @@ export const en = {
   "next.held_title": "Someone reserved {work}",
   "next.held_line": "It's held for 48 hours while they pay you directly.",
   "next.held_cta": "See the reservation",
+  "my.chip": "Your art · {n}",
+  "my.title": "Your art",
+  "my.line": "What you kept and reserved, saved in this browser. No account.",
+  "my.empty": "Nothing kept yet",
+  "my.empty_line": "Tap ♡ on any work and it waits for you here.",
+  "my.explore": "See art in Prague",
+  "my.reserved": "Reserved",
+  "my.kept": "Kept",
+  "my.remove": "Remove {title}",
+  "my.removed": "{title} removed",
+  "my.private": "Only you see this. Artists don't see who kept their work.",
+  "my.install": "Add to Home Screen",
+  "my.st_held": "held, pay to keep it",
+  "my.st_claimed": "paid, waiting for the artist",
+  "my.st_yours": "yours, certificate ready",
+  "my.st_ended": "reservation ended",
 } as const;
 
 export type MessageKey = keyof typeof en;

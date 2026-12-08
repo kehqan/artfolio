@@ -15,8 +15,8 @@ import { AskSheet, type AskKind } from "./AskSheet";
 
 // ── "Your art" shelf: hearts kept in this browser, no account (Y1, Y2) ──
 const SHELF = "am_shelf";
-type ShelfItem = { id: string; title: string; image?: string | null; href: string };
-function readShelf(): ShelfItem[] {
+export type ShelfItem = { id: string; title: string; image?: string | null; href: string };
+export function readShelf(): ShelfItem[] {
   try { return JSON.parse(localStorage.getItem(SHELF) || "[]"); } catch { return []; }
 }
 export function useShelf(item: ShelfItem) {
@@ -27,6 +27,7 @@ export function useShelf(item: ShelfItem) {
     const next = kept ? all : [item, ...all].slice(0, 100);
     try { localStorage.setItem(SHELF, JSON.stringify(next)); } catch { /* private mode: still flips */ }
     setKept(!kept);
+    window.dispatchEvent(new Event("am-shelf"));
   };
   return { kept, toggle };
 }
@@ -50,6 +51,10 @@ export function LangSwitch({ className }: { className?: string }) {
 const PAY_ICON: Record<PayKind, typeof QrCode> = { bank_qr: QrCode, revolut: Wallet, paypal: CreditCard, stripe: CreditCard, bar: Coffee, cash: Banknote };
 const HOLDS = "am_holds";
 /** Reservations made in this browser, so My art can find them again. */
+export type Hold = { code: string; title: string; at: number };
+export function readHolds(): Hold[] {
+  try { return JSON.parse(localStorage.getItem(HOLDS) || "[]"); } catch { return []; }
+}
 export function rememberHold(code: string, title: string) {
   try {
     const all = JSON.parse(localStorage.getItem(HOLDS) || "[]") as { code: string; title: string; at: number }[];

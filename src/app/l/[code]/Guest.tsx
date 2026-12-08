@@ -9,6 +9,7 @@ import { Avatar } from "@/components/ui";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { Mat } from "@/components/public/PublicChrome";
 import { BuyBar, LangSwitch } from "@/components/public/BuyBar";
+import { ShelfChip } from "@/components/public/ShelfChip";
 import { Gallery, rangeLocal } from "@/components/public/Gallery";
 import { I18nProvider, useT } from "@/lib/i18n";
 import { printedPrice } from "@/lib/labels";
@@ -137,6 +138,7 @@ function GuestView({ p }: { p: Page }) {
         </div>
       </main>
 
+      <ShelfChip />
       {a && l.sales !== "off" && (
         <BuyBar
           work={{ id: w.id, title: w.title, image: w.images?.[0] || null, href: `/l/${l.code}` }}

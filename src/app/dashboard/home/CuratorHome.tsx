@@ -75,7 +75,7 @@ function CuratorNextStep({ live }: { live: ProjectView[] }) {
       const where = p.place ? p.place.split(",")[0] : null;
       return <NextStepCard tone="mango" eyebrow={t("ve.turn")} image={o[0].works[0]?.images?.[0] ?? null}
         title={tn("cu.card_offers", o.length, { title: p.title })}
-        line={[tn("cu.picked", p.works.length, { want: p.looking_for?.count || p.works.length }), p.starts_on && t("cu.opens_on", { date: shortDay(p.starts_on, locale) }), where].filter(Boolean).join(" · ")}
+        line={[tn("cu.picked", p.works.filter(w => w.step !== "offered").length, { want: p.looking_for?.count || p.works.length }), p.starts_on && t("cu.opens_on", { date: shortDay(p.starts_on, locale) }), where].filter(Boolean).join(" · ")}
         primary={{ label: t("cu.see_offers"), href: o.length === 1 ? dealLink(o[0].id) : projectHref(p.id) }} />;
     }
   }
@@ -87,7 +87,7 @@ function CuratorNextStep({ live }: { live: ProjectView[] }) {
       primary={{ label: t("deal.send_agreement"), href: dealLink(d.id) }} />;
   }
   if (live.length === 0) return <NextStepCard eyebrow={t("next.next")} title={t("cu.first")} line={t("cu.first_line")}
-    primary={{ label: t("cu.first_cta"), href: "/dashboard/projects/new" }}
+    primary={{ label: t("cu.first_cta"), href: "/dashboard/projects?sheet=new" }}
     progress={[
       { label: t("cu.p.account"), done: true },
       { label: t("cu.p.project"), done: false },

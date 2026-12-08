@@ -2,10 +2,10 @@
 // Projects (handoff CU-PROJECTS): every show, event and collection a curator
 // is gathering art for, one card each, newest offers first.
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { NeverEmpty, Skeleton } from "@/components/ui";
+import { NeverEmpty, Skeleton, useSheet } from "@/components/ui";
+import { NewProjectSheet } from "./NewProjectSheet";
 import { type ProjectView, loadProjects } from "@/lib/projects";
 import { ProjectCard } from "./ProjectCard";
 import { offersOf } from "../home/CuratorHome";
@@ -15,6 +15,7 @@ export default function ProjectsPage() {
   const { t } = useT();
   const [projects, setProjects] = useState<ProjectView[] | null>(null);
   const [off, setOff] = useState(false);
+  const sheet = useSheet("new");
 
   useEffect(() => {
     const sb = createClient();
@@ -33,9 +34,9 @@ export default function ProjectsPage() {
     <div className="mx-auto flex w-full max-w-[640px] flex-col gap-5">
       <header className="flex items-start justify-between gap-3 pt-2">
         <h1 className="font-display text-display leading-none text-fg">{t("cu.title")}</h1>
-        <Link href="/dashboard/projects/new" className="am-press inline-flex h-12 shrink-0 items-center gap-2 rounded-control border-outline border-ink bg-surface px-4 font-ui text-control font-bold text-fg shadow-hard-1 hover:bg-sunken">
+        <button type="button" onClick={sheet.show} className="am-press inline-flex h-12 shrink-0 items-center gap-2 rounded-control border-outline border-ink bg-surface px-4 font-ui text-control font-bold text-fg shadow-hard-1 hover:bg-sunken">
           <Plus size={18} aria-hidden /> {t("cu.new")}
-        </Link>
+        </button>
       </header>
 
       {off && <p role="alert" className="font-ui text-body-sm text-warn">{t("cu.off")}</p>}
@@ -46,7 +47,7 @@ export default function ProjectsPage() {
         <NeverEmpty exampleLabel={t("common.example")}
           example={<div className="flex flex-col gap-1 pr-16"><span className="font-display text-h3 text-fg">Paper and Light</span><span className="font-ui text-body-sm text-fg-3">{t("cu.example_line")}</span></div>}
           title={t("cu.first")} body={t("cu.first_line")}
-          action={<Link href="/dashboard/projects/new" className="am-press inline-flex h-12 items-center gap-2 rounded-control border-outline border-ink bg-mango px-5 font-ui text-control font-bold text-on-mango shadow-hard-1"><Plus size={16} aria-hidden /> {t("cu.first_cta")}</Link>} />
+          action={<button type="button" onClick={sheet.show} className="am-press inline-flex h-12 items-center gap-2 rounded-control border-outline border-ink bg-mango px-5 font-ui text-control font-bold text-on-mango shadow-hard-1"><Plus size={16} aria-hidden /> {t("cu.first_cta")}</button>} />
       ) : (
         <>
           <ul className="am-stagger flex flex-col gap-4">
@@ -60,6 +61,7 @@ export default function ProjectsPage() {
           )}
         </>
       )}
+      <NewProjectSheet open={sheet.open} onClose={sheet.hide} />
     </div>
   );
 }

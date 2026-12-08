@@ -297,7 +297,7 @@ export function OfferWorkModal({ open, onClose, target, preselect = [], morph = 
         )}
 
         {curator && projects.length === 0 && !loading && (
-          <Alert tone="info">{t("offer.start_project")} <Link href="/dashboard/projects/new" className="font-semibold underline underline-offset-2">{t("offer.start_project_link")}</Link></Alert>
+          <Alert tone="info">{t("offer.start_project")} <Link href="/dashboard/projects?sheet=new" className="font-semibold underline underline-offset-2">{t("offer.start_project_link")}</Link></Alert>
         )}
         {curator && projects.length > 0 && (
           <Field label={t("offer.which_project")}>

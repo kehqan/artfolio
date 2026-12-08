@@ -1,35 +1,30 @@
 "use client";
-// Home for a venue (a café, bar, gallery, hotel…). One job: get good art on
-// the walls. So Home answers, in this order:
-//   1. Is the place ready for artists? (only until it is)
-//   2. What needs me? Offers to answer, agreements to send or sign.
-//   3. What's on my walls, and what am I asking for?
-//   4. Which works could hang here?
-// At launch there are many artists and few deals, so every part reads well
-// empty and points to the one next thing to do.
+// Home for a venue (handoff VE-HOME). One screen: the one thing that needs
+// you, what hangs on your walls now, and two rows that lead on (works you
+// could hang, your open call). Every part reads well empty.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Clock, ImageOff, MapPin, Plus, Store } from "lucide-react";
+import { Check, ImageIcon, Images, Store } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { Badge, Button, ButtonLink, Card, Eyebrow, Heading, Skeleton, cn } from "@/components/ui";
-import { OfferWorkModal, type OfferTarget } from "@/components/OfferWorkModal";
+import { ListSection, NeverEmpty, Row, RowIcon, Skeleton, cn } from "@/components/ui";
 import { PostFlow } from "../scene/PostFlow";
-import { wallTermsLine, type WallDetails } from "../scene/feed";
-import { type DealView, dealLink, headline, isClosed, needsMe } from "@/lib/deals";
-import { workLine } from "@/lib/places";
-import { type OpenWork, type SetupStep, type VenueData, loadVenue, openPosts, placeName, setupDone, shortRange } from "@/lib/venue";
+import { type DealView, dealLink, isClosed, needsMe } from "@/lib/deals";
+import { type SetupStep, type VenueData, loadVenue, openPosts, placeName, setupDone } from "@/lib/venue";
 import { VenueSetup } from "./VenueSetup";
 import { NextStepCard } from "@/components/home/NextStepCard";
+import { useT } from "@/lib/i18n";
+import { pragueHour, shortDay } from "@/lib/format";
+import { useGlow } from "@/components/home/useGlow";
 
 const SEEN_KEY = "artomango.venue-setup-seen";
 
+
 export function VenueHome() {
+  const { t, tn, locale } = useT();
   const [v, setV] = useState<VenueData | null>(null);
   const [failed, setFailed] = useState(false);
   const [setup, setSetup] = useState<null | "name" | "photos">(null);
   const [posting, setPosting] = useState(false);
-  const [offer, setOffer] = useState<OfferTarget | null>(null);
-  const [pick, setPick] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     const sb = createClient();
@@ -55,313 +50,127 @@ export function VenueHome() {
     });
   }, [load]);
 
-  if (failed) return <p className="font-ui text-body text-fg-2">This didn&rsquo;t load. Please refresh the page.</p>;
-
-  const name = v ? placeName(v.profile) || "there" : "";
-  const hour = new Date().getHours();
-  const timeWord = hour < 12 ? "Morning" : hour < 18 ? "Afternoon" : "Evening";
-  const todayFmt = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-
   const deals = v?.deals || [];
   const toDo = v ? deals.filter(d => !isClosed(d) && needsMe(d, v.me)) : [];
   const open = v ? openPosts(v) : [];
   const done = v ? setupDone(v) : null;
   const ready = done ? Object.values(done).every(Boolean) : true;
+  const near = v ? v.works.filter(w => w.near).length : 0;
+  const glowNeed = useGlow("v_need", v ? toDo.length : null);
+  const glowWorks = useGlow("v_works", v ? v.works.length : null);
 
-  const sub = !v ? " " : [
-    toDo.length ? `${toDo.length} ${toDo.length === 1 ? "thing needs" : "things need"} you` : null,
-    v.now.length ? `${v.now.length === 1 ? "1 artist" : `${v.now.length} artists`} on your walls` : null,
-    open.length ? `${open.length} open ${open.length === 1 ? "call" : "calls"}` : null,
-  ].filter(Boolean).join(" · ") || (ready ? "A quiet day. Have a look at what artists are offering." : "Let's get your walls ready for artists.");
+  if (failed) return <p className="font-ui text-body text-fg-2">{t("common.load_failed")}</p>;
 
-  function request(w: OpenWork) {
-    if (!w.artist) return;
-    setPick([w.id]);
-    setOffer({ mode: "request", recipientId: w.artist.id, name: w.artist.full_name || "this artist", avatar: w.artist.avatar_url });
-  }
+  const place = v ? placeName(v.profile) : "";
+  const person = v?.profile.venue_name && v.profile.full_name && v.profile.full_name !== v.profile.venue_name
+    ? v.profile.full_name.split(" ")[0] : place;
+  const hour = pragueHour();
+  const hello = hour < 12 ? "home.morning" : hour < 18 ? "home.afternoon" : "home.evening";
+  const need = toDo.length ? tn("ve.need", toDo.length) : t("home.need_none");
+  const lit = (on: boolean, text: string) => (on ? <span className="am-glow">{text}</span> : text);
+
+  // Works hanging now, one tile each.
+  const hanging = (v?.now || []).flatMap(e => e.works.map(w => ({ ...w, artist: e.other_name, until: e.end_date })));
 
   return (
-    <div className="flex flex-col gap-8">
-      {/* ── Greeting ── */}
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-2">
-          <Eyebrow suppressHydrationWarning>{todayFmt}</Eyebrow>
-          {v ? <Heading level={1} size="h1" suppressHydrationWarning>{timeWord}, {name}.</Heading> : <Skeleton className="h-10 w-72" />}
-          <p className="font-ui text-body text-fg-2">{sub}</p>
-        </div>
-        <Button variant={toDo.length || !ready ? "secondary" : "primary"} onClick={() => setPosting(true)}><Plus size={16} aria-hidden /> Post your walls</Button>
+    <div className="mx-auto flex w-full max-w-[640px] flex-col gap-6">
+      <header className="flex flex-col gap-1 pt-2">
+        {v ? <h1 className="font-display text-display leading-none text-fg">{t(hello, { name: person || "👋" })}</h1> : <Skeleton className="h-12 w-3/4" />}
+        <p className="font-ui text-body text-fg-2">{v ? <>{place && place !== person ? `${place} · ` : ""}{lit(glowNeed && toDo.length > 0, need)}</> : "\u00a0"}</p>
       </header>
 
-      {/* ── 1. The one next step: an artist waiting on you comes first ── */}
-      {v && toDo.length > 0 && <VenueNextDeal d={toDo[0]} more={toDo.length - 1} />}
+      {/* The one card: an artist waiting on you, else the next setup step, else find art. */}
+      {!v ? <Skeleton className="h-48 w-full rounded-card" />
+        : toDo.length ? <VenueNextDeal d={toDo[0]} more={toDo.length - 1} />
+        : done && !ready ? <SetupNext done={done} onStep={s => {
+            if (s === "place") setSetup("name");
+            else if (s === "photos") setSetup("photos");
+            else if (s === "walls") setPosting(true);
+          }} />
+        : <NextStepCard eyebrow={t("next.next")} icon={<Images size={22} aria-hidden />}
+            title={near ? tn("ve.card_near", near, { city: v.city }) : t("ve.card_browse")} line={t("ve.card_browse_line")}
+            primary={{ label: t("ve.card_browse_cta"), href: "/dashboard/artists" }} />}
 
-      {/* ── 2. Ready for artists? ── */}
-      {v && done && !ready && toDo.length === 0 && <SetupCard done={done} onStep={s => {
-        if (s === "place") setSetup("name");
-        else if (s === "photos") setSetup("photos");
-        else if (s === "walls") setPosting(true);
-      }} />}
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* ── 2. Needs you ── */}
-        <Panel title={toDo.length ? `${toDo.length} ${toDo.length === 1 ? "thing needs" : "things need"} you` : "Needs you"} eyebrow="Offers and deals"
-          action={<PanelLink href="/dashboard/inbox/deals">All deals</PanelLink>} className="lg:col-span-2">
-          {!v ? <Rows /> : toDo.length ? (
-            <ul className="divide-y divide-line">
-              {toDo.slice(0, 4).map(d => <DealRow key={d.id} d={d} me={v.me} />)}
-            </ul>
-          ) : (
-            <Quiet>
-              {deals.length
-                ? "Nothing is waiting on you. We'll tell you the moment an artist answers."
-                : "When an artist offers you work, or answers your request, it lands here."}
-            </Quiet>
-          )}
-        </Panel>
-
-        {/* ── 3. Your walls ── */}
-        <Panel title="Your walls" eyebrow="Studio" action={<PanelLink href="/dashboard/walls">Open</PanelLink>}>
-          {!v ? <Rows /> : <WallsSummary v={v} onPost={() => setPosting(true)} />}
-        </Panel>
-      </div>
-
-      {/* ── 4. Works you could hang ── */}
-      <section aria-labelledby="works-head" className="flex flex-col gap-4">
-        <div className="flex items-end justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <Eyebrow>Open to a wall</Eyebrow>
-            <h2 id="works-head" className="font-display text-h2 leading-tight text-fg">
-              {v && v.city && v.works.some(w => w.near) ? `Works you could hang, from ${v.city}` : "Works you could hang"}
-            </h2>
-          </div>
-          <PanelLink href="/dashboard/looking">See all</PanelLink>
+      {/* On your walls */}
+      <section className="flex flex-col gap-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="font-display text-h2 leading-tight text-fg">{t("ve.on_walls")}</h2>
+          <Link href="/dashboard/walls" className="am-press font-ui text-label font-semibold text-fg-2 hover:text-fg">{t("ve.walls")}</Link>
         </div>
         {!v ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">{[0, 1, 2, 3, 4, 5].map(i => <Skeleton key={i} className="aspect-[3/4] w-full rounded-card" />)}</div>
-        ) : v.works.length === 0 ? (
-          <Card padding="lg" className="flex flex-col gap-2">
-            <h3 className="font-ui text-body font-semibold text-fg">Artists are adding their works now</h3>
-            <p className="max-w-prose font-ui text-body-sm text-fg-2">
-              When an artist marks a work open to a wall, it shows up here. Post your walls and artists near you can offer theirs to you directly.
-            </p>
-          </Card>
+          <div className="grid grid-cols-2 gap-3">{[0, 1].map(i => <Skeleton key={i} className="aspect-[4/5] w-full rounded-control" />)}</div>
+        ) : hanging.length ? (
+          <ul className="am-stagger grid grid-cols-2 gap-3">
+            {hanging.slice(0, 4).map(w => (
+              <li key={w.id}>
+                <Link href={`/artwork/${w.id}/passport`} className="am-press flex flex-col gap-1.5">
+                  <span className="block aspect-[4/5] overflow-hidden rounded-control border-hair border-line bg-sunken">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {w.image ? <img src={w.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                      : <span className="grid h-full place-items-center text-fg-3"><ImageIcon size={20} aria-hidden /></span>}
+                  </span>
+                  <span className="truncate font-ui text-label font-semibold text-fg">{w.title}</span>
+                  <span className="truncate font-ui text-caption text-fg-3">
+                    {[w.artist, w.until && t("ve.until", { date: shortDay(w.until, locale) })].filter(Boolean).join(" · ")}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         ) : (
-          <>
-            {v.city && !v.works.some(w => w.near) && (
-              <p className="font-ui text-body-sm text-fg-3">No works from {v.city} yet, so here are works from everywhere. Artists happily travel for a good wall.</p>
-            )}
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              {v.works.slice(0, 6).map(w => <WorkTile key={w.id} w={w} onRequest={() => request(w)} />)}
-            </ul>
-          </>
+          <NeverEmpty exampleLabel={t("common.example")}
+            example={<div className="flex items-center gap-3 pr-16"><span className="h-16 w-14 rounded-control bg-mango-soft" /><span className="flex flex-col"><span className="font-ui text-label font-semibold text-fg">Letná, Sunday</span><span className="font-ui text-caption text-fg-3">Lena N. · {t("ve.until", { date: "20. 12." })}</span></span></div>}
+            title={t("ve.walls_free")} body={t("ve.walls_free_body")} />
         )}
       </section>
+
+      <ListSection>
+        {v ? <>
+          <Row lead={<RowIcon tone="mango"><Images size={18} aria-hidden /></RowIcon>} href="/dashboard/artists"
+            title={lit(glowWorks && v.works.length > 0, v.works.length ? tn("ve.row_works", v.works.length) : t("ve.row_works_none"))}
+            sub={near ? tn("ve.row_works_near", near, { city: v.city }) : t("ve.row_works_sub")} />
+          <Row lead={<RowIcon tone="mango"><Store size={18} aria-hidden /></RowIcon>}
+            {...(open.length ? { href: "/dashboard/walls" } : { onClick: () => setPosting(true) })}
+            title={open.length ? open[0].title : t("ve.row_call_none")}
+            sub={open.length ? tn("ve.row_call_offers", open[0].offers) : t("ve.row_call_none_sub")} />
+        </> : <li className="p-4"><Skeleton className="h-10 w-full" /></li>}
+      </ListSection>
 
       {v && (
         <VenueSetup open={!!setup} data={v} start={setup || "name"} onClose={() => setSetup(null)} onSaved={load}
           onPostWalls={() => { setSetup(null); setPosting(true); }}
-          onBrowse={() => { setSetup(null); document.getElementById("works-head")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />
+          onBrowse={() => { setSetup(null); window.location.href = "/dashboard/artists"; }} />
       )}
       <PostFlow open={posting} start="walls" onClose={() => setPosting(false)} onPosted={load} />
-      <OfferWorkModal open={!!offer} target={offer} onClose={() => { setOffer(null); load(); }} preselect={pick} />
     </div>
   );
 }
 
 // ── Next step ───────────────────────────────────────────────────────
 function VenueNextDeal({ d, more }: { d: DealView; more: number }) {
-  const who = d.other?.full_name || "An artist";
+  const { t, tn } = useT();
+  const who = d.other?.full_name || t("ve.an_artist");
   const n = d.artwork_ids.length;
-  const works = n === 1 ? (d.works[0]?.title ? `“${d.works[0].title}”` : "a work") : `${n} works`;
-  const title = d.status === "sent"
-    ? `${who} offered you ${works}`
-    : d.status === "interested" ? `Send ${who} the agreement` : `Your agreement with ${who}`;
+  const title = d.status === "sent" ? tn("ve.offered", n, { who })
+    : d.status === "interested" ? t("ve.send_agreement", { who }) : t("ve.your_agreement", { who });
+  const w = d.works[0];
   const line = d.status === "sent"
-    ? "Have a look. Saying you're interested costs nothing: next you send a simple agreement."
-    : d.status === "interested"
-      ? `${who} is in. We've filled in the agreement from your post, so it's mostly one tap.`
-      : "Add your signature if you haven't yet. Once you've both signed, the show is on.";
-  const label = d.status === "sent" ? "Have a look" : d.status === "interested" ? "Send agreement" : "Open the agreement";
-  return <NextStepCard tone="mango" eyebrow={more > 0 ? `Your turn · ${more} more after this` : "Your turn"}
-    image={d.works[0]?.images?.[0] ?? null} title={title} line={line} primary={{ label, href: dealLink(d.id) }} />;
+    ? [d.post?.title && t("ve.for_post", { post: d.post.title }), w?.width_cm && w?.height_cm ? `${Number(w.width_cm)} × ${Number(w.height_cm)} cm` : null].filter(Boolean).join(" · ") || t("ve.offered_line")
+    : d.status === "interested" ? t("ve.interested_line", { who }) : t("ve.sign_line");
+  const label = d.status === "sent" ? t("ve.see_offer") : d.status === "interested" ? t("ve.send_agreement_cta") : t("ve.open_agreement");
+  return <NextStepCard tone="mango" eyebrow={more > 0 ? t("ve.turn_more", { n: more }) : t("ve.turn")}
+    image={w?.images?.[0] ?? null} title={title} line={line} primary={{ label, href: dealLink(d.id) }} />;
 }
 
-// ── Setup ───────────────────────────────────────────────────────────
-const SETUP: { key: SetupStep; title: string; line: string; cta?: string }[] = [
-  { key: "place", title: "Tell artists about your place", line: "Its name, what kind of place it is, and where.", cta: "Start" },
-  { key: "photos", title: "Add photos of your walls", line: "What artists most want to see.", cta: "Add photos" },
-  { key: "walls", title: "Post your walls", line: "How much space, for how long, and if guests can buy.", cta: "Post" },
-  { key: "first", title: "Get your first offer", line: "Request a work below, or wait for artists to offer." },
-];
-
-function SetupCard({ done, onStep }: { done: Record<SetupStep, boolean>; onStep: (s: SetupStep) => void }) {
-  const count = SETUP.filter(s => done[s.key]).length;
-  const nextKey = SETUP.find(s => !done[s.key])?.key;
-  return (
-    <section aria-labelledby="setup-head" className="flex flex-col gap-5 rounded-card border-outline border-ink bg-surface p-5 shadow-hard-1 sm:p-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <span className="font-ui text-caption font-semibold text-fg-3">{count} of {SETUP.length} done</span>
-          <h2 id="setup-head" className="font-display text-h2 leading-tight text-fg">Get your walls ready for artists</h2>
-        </div>
-        <div className="flex w-full max-w-[220px] gap-1" aria-hidden>
-          {SETUP.map(s => <span key={s.key} className={cn("h-1.5 flex-1 rounded-pill", done[s.key] ? "bg-ink" : s.key === nextKey ? "bg-mango" : "bg-line")} />)}
-        </div>
-      </div>
-      <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        {SETUP.map((s, i) => {
-          const ok = done[s.key];
-          const isNext = s.key === nextKey;
-          const clickable = !ok && !!s.cta;
-          const inner = (
-            <>
-              <span aria-hidden className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-pill border-outline font-ui text-caption font-bold",
-                ok ? "border-ink bg-ink text-on-inverse" : isNext ? "border-ink bg-mango text-on-mango" : "border-line-strong text-fg-3")}>
-                {ok ? <Check size={14} strokeWidth={3} /> : i + 1}
-              </span>
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className={cn("font-ui text-body-sm font-semibold", ok ? "text-fg-3 line-through decoration-1" : "text-fg")}>{s.title}</span>
-                <span className="font-ui text-caption text-fg-3">{s.line}</span>
-                {clickable && isNext && <span className="mt-1 inline-flex items-center gap-1 font-ui text-label font-semibold text-fg">{s.cta} <ArrowRight size={13} aria-hidden /></span>}
-              </span>
-            </>
-          );
-          const cls = cn("flex h-full items-start gap-3 rounded-control border-hair p-3.5 text-left",
-            isNext ? "border-ink bg-mango-soft" : "border-line bg-surface", clickable && "transition-colors hover:border-ink");
-          return (
-            <li key={s.key}>
-              {clickable ? <button type="button" onClick={() => onStep(s.key)} className={cn(cls, "w-full")}>{inner}</button> : <div className={cls}>{inner}</div>}
-            </li>
-          );
-        })}
-      </ol>
-    </section>
-  );
+/** Not ready yet: the next of the four setup steps, with the rest as progress. */
+function SetupNext({ done, onStep }: { done: Record<SetupStep, boolean>; onStep: (s: SetupStep) => void }) {
+  const { t } = useT();
+  const order: SetupStep[] = ["place", "photos", "walls", "first"];
+  const next = order.find(s => !done[s]) || "first";
+  const k = (s: SetupStep, part: string) => t(`ve.setup.${s}.${part}` as Parameters<typeof t>[0]);
+  return <NextStepCard eyebrow={t("ve.setup.tag")} icon={next === "photos" ? <ImageIcon size={22} aria-hidden /> : next === "first" ? <Check size={22} aria-hidden /> : <Store size={22} aria-hidden />}
+    title={k(next, "title")} line={k(next, "line")}
+    primary={next === "first" ? { label: k(next, "cta"), href: "/dashboard/artists" } : { label: k(next, "cta"), onClick: () => onStep(next) }}
+    progress={order.map(s => ({ label: k(s, "short"), done: done[s] }))} />;
 }
 
-// ── Pieces ──────────────────────────────────────────────────────────
-function Panel({ title, eyebrow, action, children, className }: {
-  title: string; eyebrow?: string; action?: React.ReactNode; children: React.ReactNode; className?: string;
-}) {
-  return (
-    <Card padding="none" className={cn("flex flex-col", className)}>
-      <div className="flex items-end justify-between gap-3 border-b-hair border-line px-5 py-4">
-        <div className="flex flex-col gap-1">
-          {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-          <Heading level={2} size="h3">{title}</Heading>
-        </div>
-        {action}
-      </div>
-      <div className="flex flex-1 flex-col">{children}</div>
-    </Card>
-  );
-}
-function PanelLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <Link href={href} className="inline-flex shrink-0 items-center gap-1 font-ui text-label font-semibold text-fg-2 hover:text-fg">
-      {children} <ArrowRight size={14} aria-hidden />
-    </Link>
-  );
-}
-function Quiet({ children }: { children: React.ReactNode }) {
-  return <p className="px-5 py-8 font-ui text-body-sm text-fg-3">{children}</p>;
-}
-function Rows() {
-  return <div className="flex flex-col gap-3 p-5">{[0, 1].map(i => <Skeleton key={i} className="h-14 w-full rounded-control" />)}</div>;
-}
-
-function DealRow({ d, me }: { d: DealView; me: string }) {
-  const cover = d.works[0]?.images?.[0];
-  const what = d.status === "sent" ? "Answer" : d.status === "interested" ? "Send agreement" : "Sign";
-  return (
-    <li>
-      <Link href={dealLink(d.id)} className="flex items-center gap-4 px-5 py-3.5 hover:bg-sunken">
-        <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-control border-hair border-line bg-sunken">
-          {cover
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img loading="lazy" decoding="async" src={cover} alt="" className="h-full w-full object-contain p-1" />
-            : <ImageOff size={16} aria-hidden className="text-fg-3" />}
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate font-ui text-body-sm font-semibold text-fg">{headline(d, me)}</span>
-          <span className="truncate font-ui text-caption text-fg-3">
-            {d.works.map(w => w.title).join(", ")}{d.post ? ` · for “${d.post.title}”` : ""}
-          </span>
-        </span>
-        <Badge tone="mango" className="shrink-0">{what}</Badge>
-      </Link>
-    </li>
-  );
-}
-
-function WallsSummary({ v, onPost }: { v: VenueData; onPost: () => void }) {
-  const open = openPosts(v);
-  const show = v.now[0] || v.next[0];
-  return (
-    <div className="flex flex-1 flex-col">
-      {show ? (
-        <Link href="/dashboard/walls" className="flex items-center gap-3 border-b-hair border-line px-5 py-4 hover:bg-sunken">
-          <span className="flex shrink-0 -space-x-3">
-            {(show.works.length ? show.works : [{ id: "x", title: "", image: null }]).slice(0, 2).map(w => (
-              <span key={w.id} className="block h-12 w-12 overflow-hidden rounded-control border-2 border-surface bg-sunken">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {w.image && <img loading="lazy" decoding="async" src={w.image} alt="" className="h-full w-full object-cover" />}
-              </span>
-            ))}
-          </span>
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="font-ui text-caption font-semibold text-fg-3">{v.now[0] ? "On your walls now" : "Coming up"}</span>
-            <span className="truncate font-ui text-body-sm font-semibold text-fg">{show.other_name || "An artist"}</span>
-            <span className="font-ui text-caption tabular-nums text-fg-3">{shortRange(show)}</span>
-          </span>
-        </Link>
-      ) : (
-        <p className="border-b-hair border-line px-5 py-4 font-ui text-body-sm text-fg-3">Nothing on your walls through Artomango yet.</p>
-      )}
-      {open.length ? (
-        <ul className="divide-y divide-line">
-          {open.slice(0, 2).map(p => {
-            const terms = wallTermsLine((p.details || {}) as WallDetails);
-            return (
-              <li key={p.id} className="flex flex-col gap-0.5 px-5 py-3">
-                <span className="flex items-center justify-between gap-2">
-                  <span className="truncate font-ui text-body-sm font-semibold text-fg">{p.title}</span>
-                  <span className="shrink-0 font-ui text-caption font-semibold tabular-nums text-fg-2">{p.offers} {p.offers === 1 ? "offer" : "offers"}</span>
-                </span>
-                {terms && <span className="truncate font-ui text-caption text-fg-3">{terms}</span>}
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <div className="flex flex-col gap-3 px-5 py-4">
-          <p className="font-ui text-body-sm text-fg-2">No open call right now. Post your walls and artists can offer work straight away.</p>
-          <Button variant="secondary" size="sm" className="self-start" onClick={onPost}><Store size={14} aria-hidden /> Post your walls</Button>
-        </div>
-      )}
-      {v.past.length > 0 && (
-        <p className="mt-auto flex items-center gap-1.5 border-t-hair border-line px-5 py-3 font-ui text-caption text-fg-3">
-          <Clock size={12} aria-hidden /> {v.past.length} {v.past.length === 1 ? "show" : "shows"} in your wall history
-        </p>
-      )}
-    </div>
-  );
-}
-
-function WorkTile({ w, onRequest }: { w: OpenWork; onRequest: () => void }) {
-  return (
-    <li className="flex flex-col overflow-hidden rounded-card border-hair border-line bg-surface">
-      <Link href={`/artwork/${w.id}/passport`} className="relative block aspect-square bg-sunken">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={w.images![0]} alt={w.title} loading="lazy" className="absolute inset-0 h-full w-full object-contain p-2" />
-      </Link>
-      <div className="flex flex-1 flex-col gap-1 p-3">
-        <span className="truncate font-ui text-body-sm font-semibold text-fg">{w.title}</span>
-        <span className="truncate font-ui text-caption font-semibold text-fg-2">{w.artist?.full_name || "Artist"}</span>
-        <span className="truncate font-ui text-caption text-fg-3">{workLine(w)}</span>
-        {w.near && <span className="flex items-center gap-1 font-ui text-caption text-fg-3"><MapPin size={11} aria-hidden /> Near you</span>}
-        {w.artist && <Button size="sm" variant="secondary" className="mt-auto" onClick={onRequest}>Request</Button>}
-      </div>
-    </li>
-  );
-}

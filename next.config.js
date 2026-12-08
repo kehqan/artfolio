@@ -27,6 +27,9 @@ const nextConfig = {
     return [
       { source: "/dashboard/artworks", destination: "/dashboard/works", permanent: false },
       { source: "/dashboard/messages", destination: "/dashboard/inbox", permanent: false },
+      // First 60 seconds: sign up with Apple, Google or an email code. The old
+      // password form stays at /register?classic=1. Query (?ref=, ?role=) is kept.
+      { source: "/register", destination: "/start", permanent: false, missing: [{ type: "query", key: "classic" }] },
     ];
   },
   async headers() {

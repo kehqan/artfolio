@@ -6,7 +6,7 @@ import { ImageIcon } from "lucide-react";
 import { cn } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
-export function Gallery({ images, alt, className, onOpen }: { images: string[]; alt: string; className?: string; onOpen?: (i: number) => void }) {
+export function Gallery({ images, alt, className, onOpen, grow }: { images: string[]; alt: string; className?: string; onOpen?: (i: number) => void; /** target of a thumbnail growing into this page */ grow?: boolean }) {
   const { t } = useT();
   const strip = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
@@ -25,7 +25,7 @@ export function Gallery({ images, alt, className, onOpen }: { images: string[]; 
       <div ref={strip} onScroll={e => { const el = e.currentTarget; setAt(Math.round(el.scrollLeft / Math.max(1, el.clientWidth))); }}
         className={cn("flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain bg-sunken [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)}>
         {list.map((src, i) => (
-          <div key={src + i} className={cn("relative h-full w-full shrink-0 snap-center", onOpen && "cursor-zoom-in")} onClick={onOpen ? () => onOpen(i) : undefined}>
+          <div key={src + i} className={cn("relative h-full w-full shrink-0 snap-center", onOpen && "cursor-zoom-in")} onClick={onOpen ? () => onOpen(i) : undefined} data-grow={grow && i === 0 ? "" : undefined}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={src} alt={i ? t("pub.photo_n", { n: i + 1, total: list.length }) : alt} loading={i ? "lazy" : "eager"}
               className="absolute inset-0 h-full w-full object-contain p-4" />

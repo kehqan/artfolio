@@ -206,7 +206,7 @@ export default function ArtworkDetailPage() {
       <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-8">
         <div className="-mx-4 sm:mx-0 lg:sticky lg:top-8">
           {images.length ? (
-            <Gallery images={images} alt={artwork.title} onOpen={i => setLightbox(i)} className="aspect-[4/3] sm:rounded-card" />
+            <Gallery grow images={images} alt={artwork.title} onOpen={i => setLightbox(i)} className="aspect-[4/3] sm:rounded-card" />
           ) : (
             <Link href={`/dashboard/artworks/new?finish=${id}`} className="am-press grid aspect-[4/3] w-full place-items-center bg-sunken text-fg-2 sm:rounded-card">
               <span className="flex flex-col items-center gap-2 font-ui text-label font-semibold"><ImageIcon size={36} aria-hidden /> {t("aw.add_photos")}</span>

@@ -4,13 +4,15 @@
 // every offer and request between artists and venues.
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { DealPins, useDealPins } from "./DealPins";
+import { SwipeRow } from "./SwipeRow";
+import { useJourney } from "@/components/journey/JourneyProvider";
 import { useT } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import { fetchJson, forget, timeoutSignal } from "@/lib/fetch-json";
-import { ArrowLeft, Ban, Check, CheckCheck, ChevronRight, Flag, MessageSquare, Send, Sparkles } from "lucide-react";
+import { ArrowLeft, Archive, ArchiveRestore, Ban, Check, CheckCheck, ChevronRight, Flag, MessageSquare, Send, Sparkles } from "lucide-react";
 import { BlockDialog, reportPersonHref } from "@/components/BlockDialog";
 import Link from "next/link";
-import { Avatar, Badge, Button, ButtonLink, Chip, EmptyState, Menu, SearchField, Skeleton, Tabs, cn } from "@/components/ui";
+import { Avatar, Badge, Button, ButtonLink, Chip, EmptyState, Menu, NeverEmpty, SearchField, Skeleton, Tabs, cn } from "@/components/ui";
 import type { BadgeTone } from "@/components/ui";
 
 type OtherProfile = { id: string; full_name: string; username?: string; avatar_url?: string; role?: string };
@@ -21,6 +23,7 @@ type Conversation = {
   last_message_at: string; last_message_preview: string | null; unread_count: number;
   other_profile: OtherProfile | null;
   blocked_by_me?: boolean;
+  archived_by_a?: boolean | null; archived_by_b?: boolean | null;
 };
 type Message = {
   id: string; conversation_id: string; sender_id: string | null; guest_name: string | null;
@@ -112,6 +115,10 @@ export default function InboxPage() {
 }
 
 function ChatsView({ top }: { top?: React.ReactNode }) {
+  const { t, tn } = useT();
+  const { later } = useJourney();
+  const [showArchived, setShowArchived] = useState(false);
+  const [back, setBack] = useState(false);
   const [myId, setMyId] = useState("");
   const [convos, setConvos] = useState<Conversation[]>([]);
   const [active, setActive] = useState<Conversation | null>(null);
@@ -190,7 +197,7 @@ function ChatsView({ top }: { top?: React.ReactNode }) {
   }, [messages]);
 
   function openConvo(c: Conversation) {
-    setActive(c); setShowQuick(false); setMessages([]); setSendError("");
+    setBack(false); setActive(c); setShowQuick(false); setMessages([]); setSendError("");
     loadMessages(c.id);
   }
 
@@ -221,33 +228,65 @@ function ChatsView({ top }: { top?: React.ReactNode }) {
   }
 
   const q = search.toLowerCase().trim();
-  const list = convos.filter(c => !q || [nameOf(c), c.context_title, c.last_message_preview].some(v => (v || "").toLowerCase().includes(q)));
+  const isArchived = (c: Conversation) => !!(c.participant_a === myId ? c.archived_by_a : c.archived_by_b);
+  const archivedCount = convos.filter(isArchived).length;
+  const list = convos.filter(c => isArchived(c) === showArchived)
+    .filter(c => !q || [nameOf(c), c.context_title, c.last_message_preview].some(v => (v || "").toLowerCase().includes(q)));
+
+  // Swipe left: put it away now, write it down after the Undo window.
+  function setArchived(c: Conversation, on: boolean) {
+    const col = c.participant_a === myId ? "archived_by_a" : "archived_by_b";
+    const flip = (v: boolean) => setConvos(p => p.map(x => (x.id === c.id ? { ...x, [col]: v } : x)));
+    flip(on);
+    if (active?.id === c.id) setActive(null);
+    later({
+      title: on ? t("inbox.archived_one", { name: nameOf(c) }) : t("inbox.restored_one", { name: nameOf(c) }),
+      body: on ? t("inbox.archived_body") : undefined,
+      commit: async () => { await createClient().from("conversations").update({ [col]: on }).eq("id", c.id); forget("/api/conversations"); },
+      undo: () => flip(!on),
+    });
+  }
   const totalUnread = convos.reduce((n, c) => n + (c.unread_count || 0), 0);
 
   return (
     <div className="-mx-4 sm:-mx-6 flex h-[calc(100dvh-var(--shell-header)-2rem-var(--tabbar-space,0px))] min-h-[420px] overflow-hidden md:mx-0 md:h-[calc(100dvh-var(--shell-header)-6rem)] md:rounded-card md:border-outline md:border-ink md:bg-surface md:shadow-hard-2">
       {/* ── List ── */}
-      <section aria-label="Conversations" className={cn("flex w-full flex-col overflow-y-auto md:w-[400px] md:shrink-0 md:border-r-hair md:border-line", active && "hidden md:flex")}>
+      <section aria-label="Conversations" className={cn("flex w-full flex-col overflow-y-auto md:w-[400px] md:shrink-0 md:border-r-hair md:border-line", active && "hidden md:flex", back && !active && "am-push-back md:animate-none")}>
         {top && <div className="px-2 pt-2 md:px-2">{top}</div>}
         <div className="flex flex-col gap-3 px-4 pb-2 pt-3">
-          <SearchField value={search} onChange={setSearch} placeholder="Search people and posts" />
-          {totalUnread > 0 && <p className="font-ui text-caption font-semibold text-fg-2">{totalUnread === 1 ? "1 unread message" : `${totalUnread} unread messages`}</p>}
+          <SearchField value={search} onChange={setSearch} placeholder={t("inbox.search")} />
+          {showArchived ? (
+            <button type="button" onClick={() => setShowArchived(false)} className="am-press inline-flex w-fit items-center gap-1.5 font-ui text-label font-semibold text-fg">
+              <ArrowLeft size={15} aria-hidden /> {t("inbox.archived_title")}
+            </button>
+          ) : totalUnread > 0 && <p className="font-ui text-caption font-semibold text-fg-2">{tn("inbox.unread", totalUnread)}</p>}
         </div>
         {error && <p role="alert" className="px-4 pt-3 font-ui text-body-sm text-bad">{error}</p>}
         <ul className="flex-1 px-2 pb-4">
           {loading ? [0, 1, 2, 3].map(i => <li key={i} className="p-2"><Skeleton className="h-14 rounded-control" /></li>)
             : list.length === 0 ? (
-              <li className="px-4 py-10 text-center">
-                <p className="font-ui text-label font-semibold text-fg">{q ? "No one by that name" : "No messages yet"}</p>
-                <p className="mt-1 font-ui text-body-sm text-fg-3">{q ? "Try another search." : "When collectors, venues or artists write to you, it shows up here."}</p>
-                {!q && <Link href="/dashboard/looking" className="mt-3 inline-block font-ui text-label font-semibold text-fg underline underline-offset-4">Find someone to talk to</Link>}
+              <li className="px-2 py-6">
+                {q ? (
+                  <NeverEmpty title={t("inbox.none_q", { q: search.trim() })} body={t("inbox.none_q_body")}
+                    widen={<Chip onClick={() => setSearch("")}>{t("inbox.clear_search")}</Chip>} />
+                ) : showArchived ? (
+                  <NeverEmpty title={t("inbox.archived_none")} body={t("inbox.archived_none_body")}
+                    action={<Button size="sm" variant="secondary" onClick={() => setShowArchived(false)}>{t("inbox.back_to_inbox")}</Button>} />
+                ) : (
+                  <NeverEmpty exampleLabel={t("common.example")}
+                    example={<div className="flex items-start gap-3 pr-16"><Avatar name="Kavárna Mlýnek" /><span className="flex flex-col gap-0.5"><span className="font-ui text-label font-semibold text-fg">Kavárna Mlýnek</span><span className="font-ui text-body-sm text-fg-3">{t("inbox.example_line")}</span></span></div>}
+                    title={t("inbox.empty_title")} body={t("inbox.empty_body")}
+                    action={<ButtonLink href="/dashboard/places" size="sm">{t("inbox.empty_cta")}</ButtonLink>} />
+                )}
               </li>
             ) : list.map(c => {
               const on = active?.id === c.id;
               const unread = c.unread_count > 0;
               const ctx = hasContext(c) ? CONTEXT[c.context_type] || CONTEXT.direct : null;
               return (
-                <li key={c.id}>
+                <SwipeRow key={c.id} label={showArchived ? t("inbox.restore") : t("inbox.archive")}
+                  icon={showArchived ? <ArchiveRestore size={18} aria-hidden /> : <Archive size={18} aria-hidden />}
+                  onSwipe={() => setArchived(c, !showArchived)} className="group/row">
                   <button type="button" onClick={() => openConvo(c)} aria-current={on ? "true" : undefined}
                     className={cn("flex w-full items-start gap-3 rounded-control border-outline px-3 py-2.5 text-left transition-colors duration-fast",
                       on ? "border-ink bg-mango-soft" : "border-transparent hover:bg-sunken")}>
@@ -270,14 +309,28 @@ function ChatsView({ top }: { top?: React.ReactNode }) {
                       </span>
                     </span>
                   </button>
-                </li>
+                  <button type="button" onClick={() => setArchived(c, !showArchived)}
+                    aria-label={`${showArchived ? t("inbox.restore") : t("inbox.archive")}: ${nameOf(c)}`}
+                    className="absolute right-2 top-1/2 hidden h-8 w-8 -translate-y-1/2 place-items-center rounded-pill border-hair border-line bg-surface text-fg-2 opacity-0 transition-opacity duration-fast hover:text-fg focus-visible:opacity-100 group-hover/row:opacity-100 md:grid">
+                    {showArchived ? <ArchiveRestore size={15} aria-hidden /> : <Archive size={15} aria-hidden />}
+                  </button>
+                </SwipeRow>
               );
             })}
+          {!loading && !showArchived && archivedCount > 0 && (
+            <li className="px-2 pt-3">
+              <button type="button" onClick={() => setShowArchived(true)}
+                className="am-press flex w-full items-center gap-3 rounded-control px-3 py-2.5 text-left font-ui text-label font-semibold text-fg-2 hover:bg-sunken">
+                <Archive size={16} aria-hidden /> <span className="flex-1">{t("inbox.archived_title")}</span>
+                <span className="tabular-nums text-fg-3">{archivedCount}</span> <ChevronRight size={15} aria-hidden className="text-fg-3" />
+              </button>
+            </li>
+          )}
         </ul>
       </section>
 
       {/* ── Chat ── */}
-      <section aria-label="Conversation" className={cn("min-w-0 flex-1 flex-col bg-page", active ? "flex" : "hidden md:flex")}>
+      <section key={active?.id ?? "none"} aria-label="Conversation" className={cn("min-w-0 flex-1 flex-col bg-page", active ? "flex am-push-in md:animate-none" : "hidden md:flex")}>
         {!active ? (
           <div className="grid flex-1 place-items-center p-6">
             <EmptyState icon={<MessageSquare size={20} aria-hidden />} title="Pick a conversation"
@@ -286,7 +339,7 @@ function ChatsView({ top }: { top?: React.ReactNode }) {
         ) : (
           <>
             <header className="flex items-center gap-3 border-b-hair border-line bg-surface px-4 py-3">
-              <button type="button" aria-label="Back to conversations" onClick={() => setActive(null)}
+              <button type="button" aria-label="Back to conversations" onClick={() => { setBack(true); setActive(null); }}
                 className="-ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-pill text-fg-2 hover:bg-sunken hover:text-fg md:hidden">
                 <ArrowLeft size={18} aria-hidden />
               </button>

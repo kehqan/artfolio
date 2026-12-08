@@ -23,6 +23,8 @@ export type ArtistHomeState = {
   works: PlaceArtwork[]; near: FeedItem[]; deals: DealView[];
   unsigned: Set<string>;  // contract ids still waiting for my signature
   hasSite: boolean;
+  /** Buyers holding a work (Getting paid); claimed first. */
+  holds: { id: string; claimed: boolean; title: string; image: string | null }[];
 };
 
 export function useArtistHome() {
@@ -38,6 +40,10 @@ export function useArtistHome() {
       loadDeals(sb, user.id).catch(() => null),
       sb.from("store_settings").select("user_id").eq("user_id", user.id).maybeSingle(),
     ]);
+    const hr = await sb.from("sales").select("id,buyer_claimed_at,artworks(title,images)").eq("user_id", user.id).eq("status", "Pending").not("public_code", "is", null);
+    const holds = hr.error ? [] : ((hr.data || []) as any[])
+      .map(h => ({ id: h.id as string, claimed: !!h.buyer_claimed_at, title: h.artworks?.title || "", image: h.artworks?.images?.[0] ?? null }))
+      .sort((a, b) => Number(b.claimed) - Number(a.claimed));
     const city = cityOf(prof?.location);
     const list = deals || [];
     const contracts = list.filter(d => d.status === "agreement_sent" && d.contract_id).map(d => d.contract_id!) as string[];
@@ -54,7 +60,7 @@ export function useArtistHome() {
       me: user.id, name: (prof?.full_name || "").trim().split(/\s+/)[0] || "", city, username: prof?.username || null,
       works: ((works || []) as PlaceArtwork[]).filter(a => !isSold(a) && (a.status || "") !== "archived"),
       near: feed.filter(i => i.userId !== user.id && isLive(i) && !isPast(i) && wantsArt(i) && !!city && sameCity(i.where, city)),
-      deals: list, unsigned, hasSite: !!site,
+      deals: list, unsigned, hasSite: !!site, holds,
     });
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -111,6 +117,15 @@ export function ArtistNextStep({ s, reload }: { s: ArtistHomeState | null; reloa
       await navigator.clipboard.writeText(url);
       toast({ title: t("common.copied"), body: url.replace(/^https?:\/\//, "") });
     } catch { /* closed the share sheet */ }
+  }
+
+  // ── 0. A buyer says they paid, or is holding a work ──
+  const hold = s.holds?.[0];
+  if (hold) {
+    return <NextStepCard tone="mango" eyebrow={t("next.your_turn")} image={hold.image}
+      title={hold.claimed ? t("next.paid_title", { work: hold.title }) : t("next.held_title", { work: hold.title })}
+      line={hold.claimed ? t("next.paid_line") : t("next.held_line")}
+      primary={{ label: hold.claimed ? t("next.paid_cta") : t("next.held_cta"), href: "/dashboard/sales" }} />;
   }
 
   // ── 1. Someone is waiting on you ──

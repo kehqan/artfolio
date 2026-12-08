@@ -3,11 +3,11 @@ import { cn } from "./cn";
 export interface AvatarProps {
   name: string;
   src?: string | null;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
   className?: string;
 }
 
-const sizes = { sm: "h-8 w-8 text-label", md: "h-10 w-10 text-body", lg: "h-16 w-16 text-h3" } as const;
+const sizes = { sm: "h-8 w-8 text-label", md: "h-10 w-10 text-body", lg: "h-16 w-16 text-h3", xl: "h-20 w-20 text-h2" } as const;
 
 function initials(name: string) {
   return name

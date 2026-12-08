@@ -1,13 +1,15 @@
 "use client";
-// Settings and help (canvas frame X-SETTINGS). One page for every role:
-// language, guides (was Learn), legal, delete account, sign out.
-import { BookOpen, FileText, Flag, LogOut, ShieldCheck, Trash2 } from "lucide-react";
+// Settings and help (canvas frame X-SETTINGS). One page for every role,
+// three headed groups: You, Help, The small print. Language is a sheet.
+import { useState } from "react";
+import { Bell, BookOpen, Check, Flag, Languages, LogOut, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useT, type Locale } from "@/lib/i18n";
-import { Button, ListSection, Row, RowIcon, Segmented } from "@/components/ui";
+import { ListSection, Row, RowIcon, Segmented, Sheet } from "@/components/ui";
 
 export default function SettingsPage() {
-  const { t, chosen, setLocale } = useT();
+  const { t, chosen, locale, setLocale } = useT();
+  const [lang, setLang] = useState(false);
   const icon = (I: typeof BookOpen) => <RowIcon><I size={18} aria-hidden /></RowIcon>;
 
   async function signOut() {
@@ -16,33 +18,38 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[640px] flex-col gap-7">
-      <h1 className="font-display text-h1 text-fg">{t("settings.title")}</h1>
+    <div className="mx-auto flex w-full max-w-[640px] flex-col gap-5">
+      <h1 className="font-display text-h1 leading-tight text-fg">{t("settings.title")}</h1>
 
-      <section className="flex flex-col gap-3 rounded-card border-hair border-line bg-surface p-4">
-        <div className="flex flex-col gap-0.5">
-          <h2 className="font-ui text-body font-semibold text-fg">{t("settings.language")}</h2>
-          <p className="font-ui text-body-sm text-fg-3">{t("settings.language_sub")}</p>
-        </div>
+      <ListSection title={t("me.s.you")}>
+        <Row lead={icon(Languages)} title={t("settings.language")} onClick={() => setLang(true)}
+          trail={chosen ? (locale === "cs" ? "Čeština" : "English") : t("settings.language_auto")} />
+        <Row lead={icon(Bell)} title={t("me.n.title")} sub={t("me.s.notif_sub")} href="/dashboard/you/notifications" />
+      </ListSection>
+
+      <ListSection title={t("me.s.help")}>
+        <Row lead={icon(BookOpen)} title={t("settings.guides")} sub={t("settings.guides_sub")} href="/dashboard/education" />
+        <Row lead={icon(Flag)} title={t("settings.report")} sub={t("me.s.report_sub")} href="/report" />
+      </ListSection>
+
+      <ListSection title={t("me.s.print")}>
+        <Row lead={icon(Check)} title={t("settings.privacy")} href="/privacy" />
+        <Row lead={icon(Check)} title={t("settings.terms")} href="/terms" />
+        <Row lead={icon(X)} title={t("settings.delete")} href="/dashboard/you/delete" />
+      </ListSection>
+
+      <button type="button" onClick={signOut} className="am-press inline-flex h-12 items-center justify-center gap-2 self-start rounded-control border-hair border-line bg-surface px-4 font-ui text-control font-semibold text-fg hover:border-ink">
+        <LogOut size={16} aria-hidden /> {t("settings.signout")}
+      </button>
+
+      <Sheet open={lang} onClose={() => setLang(false)} title={t("settings.language")} description={t("settings.language_sub")}>
         <Segmented<"auto" | Locale>
           label={t("settings.language")}
           value={chosen ?? "auto"}
-          onChange={v => setLocale(v === "auto" ? null : v)}
+          onChange={v => { setLocale(v === "auto" ? null : v); setTimeout(() => setLang(false), 250); }}
           options={[{ value: "auto", label: t("settings.language_auto") }, { value: "cs", label: "Čeština" }, { value: "en", label: "English" }]}
         />
-      </section>
-
-      <ListSection>
-        <Row lead={icon(BookOpen)} title={t("settings.guides")} sub={t("settings.guides_sub")} href="/dashboard/education" />
-        <Row lead={icon(ShieldCheck)} title={t("settings.privacy")} href="/privacy" />
-        <Row lead={icon(FileText)} title={t("settings.terms")} href="/terms" />
-        <Row lead={icon(Flag)} title={t("settings.report")} href="/report" />
-        <Row lead={icon(Trash2)} title={t("settings.delete")} sub={t("settings.delete_sub")} href="/dashboard/profile" />
-      </ListSection>
-
-      <Button variant="secondary" className="am-press self-start" onClick={signOut}>
-        <LogOut size={16} aria-hidden /> {t("settings.signout")}
-      </Button>
+      </Sheet>
     </div>
   );
 }

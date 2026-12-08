@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 
 const WORD = "DELETE";
 
-export function DeleteAccount() {
+export function DeleteAccount({ big = false }: { big?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -52,7 +52,9 @@ export function DeleteAccount() {
   return (
     <>
       <button type="button" onClick={() => { setOpen(true); setTyped(""); setError(""); }}
-        className="self-start font-ui text-body-sm font-semibold text-bad underline decoration-transparent underline-offset-4 hover:decoration-current">
+        className={big
+          ? "am-press h-14 w-full rounded-control border-outline border-bad bg-bad-well font-ui text-control font-bold text-bad"
+          : "self-start font-ui text-body-sm font-semibold text-bad underline decoration-transparent underline-offset-4 hover:decoration-current"}>
         Delete my account
       </button>
       <Modal open={open} onClose={() => !busy && setOpen(false)} title="Delete your account?"

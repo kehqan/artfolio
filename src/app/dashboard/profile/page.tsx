@@ -10,12 +10,10 @@ import {
 import {
   Alert, Avatar, Button, ButtonLink, Card, Field, Input, Label, PageHeader, Select, Skeleton, Switch, Tabs, Textarea, cn,
 } from "@/components/ui";
+import { RESERVED } from "@/lib/usernames";
 import { IMAGE_CACHE_SECONDS, isPicture, photoProblem, prepareImage, uploadable } from "@/lib/image";
 
 // Names that are pages of the app, so they can't be someone's address.
-const RESERVED = new Set(["admin", "api", "artwork", "artworks", "auth", "available", "contracts", "dashboard", "explore",
-  "forgot-password", "login", "logout", "register", "reset-password", "settings", "about", "help", "terms", "privacy", "report", "artomango"]);
-
 type Tab = "profile" | "links" | "invite";
 
 const VENUE_TYPES = ["Gallery", "Café", "Restaurant", "Hotel", "Office", "Cultural center", "Studio", "Pop-up space", "Museum", "Theater"];

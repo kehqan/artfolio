@@ -39,7 +39,7 @@ const INBOX: Tab = { key: "inbox", label: "tab.inbox", icon: Inbox, href: "/dash
 // You: your page, your business and your account. Everything that used to
 // sit in Studio's site tabs, Sales, Planner and the avatar menu.
 const YOU_BELOW = [
-  "/dashboard/you/settings", "/dashboard/you/updates", "/dashboard/site", "/dashboard/mystore", "/dashboard/labels", "/dashboard/sales", "/dashboard/clients",
+  "/dashboard/you/settings", "/dashboard/you/updates", "/dashboard/you/profile", "/dashboard/you/invite", "/dashboard/you/notifications", "/dashboard/you/delete", "/dashboard/site", "/dashboard/mystore", "/dashboard/labels", "/dashboard/sales", "/dashboard/clients",
   "/dashboard/contracts", "/dashboard/calendar", "/dashboard/tasks", "/dashboard/profile", "/dashboard/education",
   "/dashboard/analytics", "/dashboard/design-system",
 ];

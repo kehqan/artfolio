@@ -363,7 +363,7 @@ export default function AddWorkPage() {
     );
   }
 
-  const closeHref = work ? `/dashboard/artworks/${work.id}` : "/dashboard/artworks";
+  const closeHref = work ? `/dashboard/artworks/${work.id}` : "/dashboard/works";
 
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-var(--shell-header)-4rem-var(--tabbar-space,0px))] w-full max-w-[560px] flex-col gap-8">

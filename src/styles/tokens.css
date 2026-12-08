@@ -104,6 +104,21 @@
   --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
   --duration-fast: 120ms;
   --duration-base: 200ms;
+  /* Motion system (docs/ux handoff, section 5). Taps answer at once;
+     motion explains where you went. */
+  --motion-press: 90ms;      /* every button, card and row: scale to .97 */
+  --motion-micro: 150ms;     /* chips, toggles, badges, ticks */
+  --motion-small: 200ms;     /* folding groups, tab crossfade, toasts */
+  --motion-push: 280ms;      /* going deeper, Back */
+  --motion-leave: 200ms;     /* dismiss, archive (ease-in) */
+  --motion-stagger: 30ms;    /* per item, max 6 items */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* Sheet spring (stiffness 380, damping 34) and Grow spring (300 / 30),
+     sampled into linear() curves so plain CSS can play them. */
+  --motion-sheet: 340ms;
+  --ease-sheet: linear(0, 0.2 6%, 0.53 14%, 0.78 23%, 0.92 32%, 0.98 41%, 1.005 52%, 1.004 64%, 1);
+  --motion-grow: 360ms;
+  --ease-grow: linear(0, 0.17 7%, 0.48 16%, 0.75 26%, 0.91 36%, 0.99 46%, 1.012 56%, 1.006 68%, 1);
 
   /* ── App shell ─────────────────────────────────────────────────
      Main navigation is the left rail; the pages inside the current
@@ -124,6 +139,11 @@
   :root {
     --duration-fast: 0ms;
     --duration-base: 0ms;
+    /* Slides and grows become short fades (see globals.css .am-motion-*). */
+    --motion-push: 150ms;
+    --motion-sheet: 150ms;
+    --motion-grow: 150ms;
+    --motion-stagger: 0ms;
   }
 }
 
@@ -132,5 +152,8 @@
    action bars, full-height panes) adds var(--tabbar-space) so the tab
    bar never covers it. It is 0 on desktop and while the keyboard is up. */
 .am-shell { --tabbar-space: calc(var(--shell-tabbar) + env(safe-area-inset-bottom, 0px)); }
+/* The app has no top bar any more (one navigation only): pages that size
+   themselves against it only keep a little breathing room. */
+.am-shell { --shell-header: 16px; }
 .am-shell[data-typing="true"] { --tabbar-space: 0px; }
 @media (min-width: 1024px) { .am-shell { --tabbar-space: 0px; } }

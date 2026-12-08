@@ -152,7 +152,7 @@ export default function PapersPage() {
             : "Try another filter or search."}
           action={contracts.length === 0 ? (
             <span className="flex flex-wrap justify-center gap-2">
-              <ButtonLink href="/dashboard/messages?tab=deals" variant="primary">See your deals</ButtonLink>
+              <ButtonLink href="/dashboard/inbox?tab=deals" variant="primary">See your deals</ButtonLink>
               <ButtonLink href="/dashboard/contracts/new" variant="secondary"><Plus size={15} aria-hidden /> New agreement</ButtonLink>
             </span>
           ) : undefined}

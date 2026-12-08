@@ -133,3 +133,39 @@
     contain-intrinsic-size: auto 360px;
   }
 }
+
+/* ── Motion system (tokens in styles/tokens.css) ──────────────────────
+   am-tab-in   a tab's page crossfades in
+   am-push-in  a deeper page arrives from the right
+   am-sheet-*  bottom sheet and its scrim
+   am-press    the 90 ms press on anything you can tap
+   am-stagger  children appear one after another (max 6)
+   With reduced motion every slide becomes a short fade. */
+@keyframes am-fade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes am-push { from { opacity: 0; transform: translateX(24px) } to { opacity: 1; transform: none } }
+@keyframes am-rise { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+@keyframes am-sheet-up { from { transform: translateY(100%) } to { transform: none } }
+@keyframes am-sheet-pop { from { opacity: 0; transform: translateY(16px) scale(.98) } to { opacity: 1; transform: none } }
+
+@layer utilities {
+  .am-tab-in { animation: am-fade var(--motion-small) ease-out both; }
+  .am-push-in { animation: am-push var(--motion-push) var(--ease-standard) both; }
+  .am-sheet-scrim { animation: am-fade var(--motion-small) ease-out both; }
+  .am-sheet-panel { animation: am-sheet-up var(--motion-sheet) var(--ease-sheet) both; }
+  @media (min-width: 1024px) {
+    .am-sheet-panel { animation: am-sheet-pop var(--motion-small) var(--ease-standard) both; }
+  }
+  .am-press { transition: transform var(--motion-press) ease-out; }
+  .am-press:active { transform: scale(.97); }
+  .am-stagger > * { animation: am-rise var(--motion-small) var(--ease-standard) both; }
+  .am-stagger > *:nth-child(2) { animation-delay: calc(var(--motion-stagger) * 1); }
+  .am-stagger > *:nth-child(3) { animation-delay: calc(var(--motion-stagger) * 2); }
+  .am-stagger > *:nth-child(4) { animation-delay: calc(var(--motion-stagger) * 3); }
+  .am-stagger > *:nth-child(5) { animation-delay: calc(var(--motion-stagger) * 4); }
+  .am-stagger > *:nth-child(n+6) { animation-delay: calc(var(--motion-stagger) * 5); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .am-push-in, .am-sheet-panel, .am-stagger > * { animation-name: am-fade; }
+  .am-press:active { transform: none; }
+}

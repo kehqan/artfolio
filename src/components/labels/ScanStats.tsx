@@ -191,7 +191,7 @@ export function ScanStats({ artworkId, labelIds, showPeople, makeHref, title = "
               </li>
             ))}
           </ul>
-          <Link href="/dashboard/messages" className="self-start font-ui text-caption font-semibold text-fg-2 underline underline-offset-2 hover:text-fg">Answer them in Messages</Link>
+          <Link href="/dashboard/inbox" className="self-start font-ui text-caption font-semibold text-fg-2 underline underline-offset-2 hover:text-fg">Answer them in Messages</Link>
         </div>
       )}
 

@@ -67,7 +67,7 @@ export default function PublicProjectPage() {
   const cta = !canOffer ? null : offered ? (
     <div className="flex flex-col gap-2">
       <p className="font-ui text-body font-semibold text-fg">You&rsquo;ve offered work to this project.</p>
-      <ButtonLink variant="secondary" href="/dashboard/messages?tab=deals" className="self-start">See it in Deals</ButtonLink>
+      <ButtonLink variant="secondary" href="/dashboard/inbox?tab=deals" className="self-start">See it in Deals</ButtonLink>
     </div>
   ) : me ? (
     asArtist ? (

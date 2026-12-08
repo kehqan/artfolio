@@ -218,7 +218,7 @@ export default function ProjectPage() {
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {d.status === "interested" && <Button size="sm" variant="primary" onClick={() => setAgreeing(d)}><FileSignature size={14} aria-hidden /> Send agreement</Button>}
-                      {d.conversation_id && <ButtonLink size="sm" variant="ghost" href={`/dashboard/messages?c=${d.conversation_id}`}><MessageSquare size={14} aria-hidden /> Message</ButtonLink>}
+                      {d.conversation_id && <ButtonLink size="sm" variant="ghost" href={`/dashboard/inbox?c=${d.conversation_id}`}><MessageSquare size={14} aria-hidden /> Message</ButtonLink>}
                       <ButtonLink size="sm" variant="ghost" href={dealLink(d.id)}>Deal</ButtonLink>
                     </div>
                   </li>
@@ -341,7 +341,7 @@ function ProjectNextStep({ p, me, invite, papers, onAgree }: {
   if (p.deals.every(d => d.status === "sent")) {
     return <NextStepCard eyebrow="Out with artists" title={`${p.deals.length === 1 ? "1 invitation" : `${p.deals.length} invitations`} waiting for an answer`}
       line="Artists get an email and answer in a tap. We'll tell you the moment someone says yes. Meanwhile, invite a few more."
-      secondary={{ label: "See the deals", href: "/dashboard/messages?tab=deals" }} primary={{ label: "Invite more artists", href: invite }} />;
+      secondary={{ label: "See the deals", href: "/dashboard/inbox?tab=deals" }} primary={{ label: "Invite more artists", href: invite }} />;
   }
   if (o != null && o <= 14 && p.signed > 0) {
     return <NextStepCard eyebrow="Coming up" title={o === 0 ? "It opens today" : `It opens in ${o} ${o === 1 ? "day" : "days"}`}

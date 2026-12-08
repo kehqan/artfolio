@@ -148,7 +148,7 @@ export default function LabelsPage() {
         </div>
       )}
       <p className="font-ui text-caption text-fg-3">
-        Scans are counted without cookies or personal data. <Link href="/dashboard/messages" className="underline underline-offset-2">People who write</Link> from a label show up in Messages.
+        Scans are counted without cookies or personal data. <Link href="/dashboard/inbox" className="underline underline-offset-2">People who write</Link> from a label show up in Messages.
       </p>
     </div>
   );

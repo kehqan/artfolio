@@ -239,7 +239,7 @@ export default function LookingPage() {
                       <span className="font-ui text-body-sm text-fg-2">{pr.owner?.full_name || "A curator"} · {placeLine(pr)}</span>
                       <div className="mt-3 flex items-center gap-2">
                         {pr.offered ? (
-                          <ButtonLink size="sm" variant="secondary" href="/dashboard/messages?tab=deals"><Check size={14} aria-hidden /> Offered</ButtonLink>
+                          <ButtonLink size="sm" variant="secondary" href="/dashboard/inbox?tab=deals"><Check size={14} aria-hidden /> Offered</ButtonLink>
                         ) : (
                           <Button size="sm" variant="primary" onClick={() => setOffer({ recipientId: pr.owner_id, name: pr.owner?.full_name || "the curator", avatar: pr.owner?.avatar_url, projectId: pr.id, contextTitle: pr.title })}>
                             Offer your work
@@ -426,7 +426,7 @@ function QuietHere({ city, placeName, elsewhere, onEverywhere, onSuggest, ready,
         you add helps us bring them in. Get yours ready and you&rsquo;ll be first in line when they post.
       </p>
       <div className="flex flex-wrap gap-2">
-        <ButtonLink variant="primary" href={total === 0 ? "/dashboard/artworks/new" : "/dashboard/artworks"}>
+        <ButtonLink variant="primary" href={total === 0 ? "/dashboard/artworks/new" : "/dashboard/works"}>
           {total === 0 ? "Add your first work" : ready < total ? "Get more works ready" : "See your works"} <ArrowRight size={15} aria-hidden />
         </ButtonLink>
         <Button variant="secondary" onClick={onSuggest}><Store size={15} aria-hidden /> Suggest a café we should invite</Button>
@@ -448,7 +448,7 @@ function ReadyCard({ works, ready, open, loading }: { works: PlaceArtwork[]; rea
     <Card padding="md" className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="font-ui text-body font-semibold text-fg">Your works</h2>
-        <Link href="/dashboard/artworks" className="font-ui text-caption font-semibold text-fg-2 hover:text-fg">All works</Link>
+        <Link href="/dashboard/works" className="font-ui text-caption font-semibold text-fg-2 hover:text-fg">All works</Link>
       </div>
       {loading ? <Skeleton className="h-16 w-full rounded-control" /> : works.length === 0 ? (
         <p className="font-ui text-body-sm text-fg-2">Add a work with a photo, its size and a price. That&rsquo;s all a venue needs to say yes.</p>

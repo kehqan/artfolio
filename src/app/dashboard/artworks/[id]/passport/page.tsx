@@ -216,7 +216,7 @@ export default function PassportManagePage() {
     <EmptyState
       title="Artwork not found"
       description="It may have been deleted, or the link is wrong."
-      action={<Link href="/dashboard/artworks" className={buttonClasses("secondary", "sm")}><ArrowLeft size={15} aria-hidden /> Back to artworks</Link>}
+      action={<Link href="/dashboard/works" className={buttonClasses("secondary", "sm")}><ArrowLeft size={15} aria-hidden /> Back to artworks</Link>}
     />
   );
 

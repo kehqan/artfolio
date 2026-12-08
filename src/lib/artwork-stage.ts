@@ -1,4 +1,5 @@
 import type { BadgeTone } from "@/components/ui";
+import { formatKc } from "@/lib/format";
 
 /** Artwork lifecycle stages, shared by the list, detail and forms. */
 export const STAGES: Array<{ key: string; label: string; tone: BadgeTone }> = [
@@ -26,6 +27,8 @@ export function formatPrice(price: number | string | null | undefined, currency?
   const n = Number(price);
   if (Number.isNaN(n)) return null;
   const code = (currency || "EUR").trim();
+  // Prague first: korunas always read "12 500 Kč".
+  if (code.toUpperCase() === "CZK") return formatKc(n);
   if (/^[A-Za-z]{3}$/.test(code)) {
     try {
       return new Intl.NumberFormat("en-US", { style: "currency", currency: code.toUpperCase(), maximumFractionDigits: 0 }).format(n);

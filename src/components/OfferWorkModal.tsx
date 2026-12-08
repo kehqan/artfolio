@@ -201,7 +201,7 @@ export function OfferWorkModal({ open, onClose, target, preselect = [] }: Props)
     track("offer_sent", { kind: project ? "project" : request ? "request" : "offer", works: chosen.length });
     // Say what happens next, and celebrate the very first one.
     const n = chosen.length;
-    const href = deal ? dealLink(deal.id) : convo ? `/dashboard/messages?c=${convo}` : "/dashboard/messages";
+    const href = deal ? dealLink(deal.id) : convo ? `/dashboard/inbox?c=${convo}` : "/dashboard/inbox";
     const { count: started } = await sb.from("deals").select("id", { count: "exact", head: true }).eq("started_by", me.id);
     const shown = await celebrate(request ? "first_request" : "first_offer", request ? {
       title: "Your first request is out",
@@ -322,7 +322,7 @@ export function OfferWorkModal({ open, onClose, target, preselect = [] }: Props)
 
         <div className="flex items-center gap-2 font-ui text-caption text-fg-3">
           <Avatar name={name} src={target.avatar} size="sm" />
-          <span>{name} sees your note, the works you pick and a link to each one. <Link href="/dashboard/messages" className="underline underline-offset-2">Messages</Link> keeps the chat.</span>
+          <span>{name} sees your note, the works you pick and a link to each one. <Link href="/dashboard/inbox" className="underline underline-offset-2">Messages</Link> keeps the chat.</span>
         </div>
       </div>
     </Modal>

@@ -1,0 +1,83 @@
+"use client";
+// Czech and English, Prague first (docs/ux handoff, section 9).
+// Locale order: the am_lang cookie (set by the CZ | EN switch), then the
+// phone's language, then Czech. No library: two typed dictionaries.
+//
+//   const { t, locale, setLocale } = useT();
+//   t("you.title")                 → "You" / "Vy"
+//   t("nav.inbox_unread", { n: 3 }) → "Inbox, 3 unread"
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { en, type MessageKey } from "@/i18n/en";
+import { cs } from "@/i18n/cs";
+
+export type Locale = "cs" | "en";
+const DICTS: Record<Locale, Record<MessageKey, string>> = { en, cs };
+const COOKIE = "am_lang";
+
+export function readLocaleCookie(): Locale | null {
+  if (typeof document === "undefined") return null;
+  const m = document.cookie.match(/(?:^|;\s*)am_lang=(cs|en)\b/);
+  return (m?.[1] as Locale) || null;
+}
+
+/** The phone's language decides until the person picks one; Czech by default. */
+export function detectLocale(): Locale {
+  const saved = readLocaleCookie();
+  if (saved) return saved;
+  if (typeof navigator === "undefined") return "cs";
+  const langs = navigator.languages?.length ? navigator.languages : [navigator.language];
+  for (const l of langs) {
+    const base = (l || "").toLowerCase().slice(0, 2);
+    if (base === "cs" || base === "sk") return "cs";
+    if (base) return "en";
+  }
+  return "cs";
+}
+
+export function translate(locale: Locale, key: MessageKey, vars?: Record<string, string | number>): string {
+  const raw = DICTS[locale][key] ?? en[key] ?? key;
+  return vars ? raw.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? String(vars[k]) : `{${k}}`)) : raw;
+}
+
+type Ctx = {
+  locale: Locale;
+  /** null until the person has picked one (then the phone decides). */
+  chosen: Locale | null;
+  setLocale: (l: Locale | null) => void;
+  t: (key: MessageKey, vars?: Record<string, string | number>) => string;
+};
+
+const I18nCtx = createContext<Ctx | null>(null);
+
+export function I18nProvider({ children }: { children: ReactNode }) {
+  // English on the server render (dashboard pages are client pages behind
+  // sign-in), then the real locale right after mount.
+  const [locale, setLoc] = useState<Locale>("en");
+  const [chosen, setChosen] = useState<Locale | null>(null);
+
+  useEffect(() => {
+    setChosen(readLocaleCookie());
+    setLoc(detectLocale());
+  }, []);
+
+  useEffect(() => { document.documentElement.lang = locale; }, [locale]);
+
+  const setLocale = useCallback((l: Locale | null) => {
+    const year = 60 * 60 * 24 * 365;
+    document.cookie = l ? `${COOKIE}=${l}; path=/; max-age=${year}; samesite=lax` : `${COOKIE}=; path=/; max-age=0; samesite=lax`;
+    setChosen(l);
+    setLoc(l ?? detectLocale());
+  }, []);
+
+  const value = useMemo<Ctx>(() => ({
+    locale, chosen, setLocale,
+    t: (key, vars) => translate(locale, key, vars),
+  }), [locale, chosen, setLocale]);
+
+  return <I18nCtx.Provider value={value}>{children}</I18nCtx.Provider>;
+}
+
+/** Outside the provider (public pages for now) it answers in English. */
+export function useT(): Ctx {
+  return useContext(I18nCtx) || { locale: "en", chosen: null, setLocale: () => {}, t: (k, v) => translate("en", k, v) };
+}

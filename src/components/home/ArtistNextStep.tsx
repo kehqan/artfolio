@@ -142,7 +142,7 @@ export function ArtistNextStep() {
       title={ready.length === 1 ? `Open ${ready[0].title} to a wall` : `Open your ${ready.length} ready works to a wall`}
       line="Cafés and venues looking for art will see them and can ask for them. You decide on every request."
       primary={{ label: "Turn it on", onClick: () => openToWall(ids), busy }}
-      secondary={{ label: "Choose works", href: "/dashboard/artworks" }} />;
+      secondary={{ label: "Choose works", href: "/dashboard/works" }} />;
   }
 
   // ── 4. Your site ──
@@ -172,7 +172,7 @@ export function ArtistNextStep() {
     return <NextStepCard eyebrow="Waiting" icon={<Hand size={20} aria-hidden />}
       title={mine.length === 1 ? `${d.other?.full_name || "The venue"} has your offer` : `${mine.length} offers are out`}
       line="We'll tell you the moment they answer, here and by email. Nothing to do for now."
-      primary={{ label: "See your deals", href: "/dashboard/messages?tab=deals" }} />;
+      primary={{ label: "See your deals", href: "/dashboard/inbox?tab=deals" }} />;
   }
 
   // ── 6. All set ──

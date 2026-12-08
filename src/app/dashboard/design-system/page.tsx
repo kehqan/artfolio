@@ -23,7 +23,17 @@ import {
   Tabs,
   Tag,
   Textarea,
+  ListSection,
+  Row,
+  RowIcon,
+  Segmented,
+  Sheet,
+  NeverEmpty,
+  Chip,
 } from "@/components/ui";
+import { CalendarDays, Globe, Wallet } from "lucide-react";
+import { formatKc, formatDate } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 
 const swatches: Array<[string, string]> = [
   ["ink", "bg-ink"],
@@ -57,6 +67,9 @@ export default function DesignSystemPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState(false);
   const [year, setYear] = useState("20255");
+  const [view, setView] = useState<"grid" | "list">("grid");
+  const [sheet, setSheet] = useState(false);
+  const { t, locale } = useT();
   const yearError = /^\d{4}$/.test(year) ? undefined : "Enter a four-digit year, like 2025.";
 
   return (
@@ -75,6 +88,34 @@ export default function DesignSystemPage() {
             </>
           }
         />
+
+        {/* Journey redesign parts (docs/ux handoff, sections 4 and 5) */}
+        <section className="flex flex-col gap-5">
+          <Heading level={2}>Journey parts</Heading>
+          <p className="max-w-[60ch] text-body-sm text-fg-2">
+            One list split by headings, a view switch that never navigates, sheets for quick jobs, never-empty states.
+            Words follow the app language ({locale === "cs" ? "Čeština" : "English"}): {t("tab.home")} · {t("tab.works")} · {t("tab.places")} · {t("tab.inbox")} · {t("tab.you")}.
+            Money and dates: {formatKc(12500)} · {formatDate("2026-12-12", locale)}.
+          </p>
+          <div className="grid gap-6 md:grid-cols-2">
+            <ListSection title="Your page">
+              <Row lead={<RowIcon><Globe size={18} aria-hidden /></RowIcon>} title="Your site" sub="How your page looks" href="/dashboard/site" />
+              <Row lead={<RowIcon><CalendarDays size={18} aria-hidden /></RowIcon>} title="Calendar" sub="Dates from deals and shows" href="/dashboard/calendar" />
+              <Row lead={<RowIcon tone="mango"><Wallet size={18} aria-hidden /></RowIcon>} title="Sales" trail={formatKc(35000)} onClick={() => setSheet(true)} />
+            </ListSection>
+            <div className="flex flex-col gap-4">
+              <Segmented label="View" value={view} onChange={setView} options={[{ value: "grid", label: "Grid" }, { value: "list", label: "List" }]} />
+              <div className="flex gap-2 overflow-x-auto">{["All", "Cafés", "Shows", "Open calls"].map((c, i) => <Chip key={c} selected={i === 0}>{c}</Chip>)}</div>
+              <Button variant="primary" className="am-press self-start" onClick={() => setSheet(true)}>Open a sheet</Button>
+            </div>
+          </div>
+          <NeverEmpty
+            example={<div className="flex items-center gap-3"><div className="h-14 w-14 rounded-control bg-mango-soft" /><div className="flex flex-col"><b>Blue Hour</b><span className="text-body-sm text-fg-3">80 × 100 cm · {formatKc(35000)}</span></div></div>}
+            title="Your works live here"
+            body="Add a photo and a title. Everything else can wait."
+            action={<Button variant="primary">Add your first work</Button>}
+          />
+        </section>
 
         <section className="flex flex-col gap-4">
           <Heading level={2}>Color</Heading>
@@ -214,6 +255,10 @@ export default function DesignSystemPage() {
         </section>
       </div>
 
+      <Sheet open={sheet} onClose={() => setSheet(false)} title="Sell it" description="A sheet rises from the bottom; drag the handle down to close."
+        footer={<Button variant="primary" onClick={() => setSheet(false)}>Record a sale</Button>}>
+        <p className="text-body text-fg-2">Price {formatKc(35000)}. Changes save as you go.</p>
+      </Sheet>
       <Modal
         open={open}
         onClose={() => setOpen(false)}

@@ -485,7 +485,7 @@ function ArtistHome() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* ── Studio wall ── */}
-        <Panel title="On the wall" eyebrow="Studio" className="lg:col-span-2" action={<PanelLink href="/dashboard/artworks">All works</PanelLink>}>
+        <Panel title="On the wall" eyebrow="Studio" className="lg:col-span-2" action={<PanelLink href="/dashboard/works">All works</PanelLink>}>
           <div className="grid grid-cols-2 gap-3 p-5 sm:grid-cols-3">
             {wall.map(aw => (
               <Link key={aw.id} href={`/dashboard/artworks/${aw.id}`} className="group flex flex-col gap-2">
@@ -589,13 +589,13 @@ function ArtistHome() {
         <Panel
           title={notifications.length > 0 ? `${notifications.length} new` : "Inbox"}
           eyebrow="Notifications"
-          action={<PanelLink href="/dashboard/messages">{unreadMessages > 0 ? `${unreadMessages} unread` : "Messages"}</PanelLink>}
+          action={<PanelLink href="/dashboard/inbox">{unreadMessages > 0 ? `${unreadMessages} unread` : "Messages"}</PanelLink>}
         >
           {notifications.length > 0 ? (
             <ul className="divide-y divide-line">
               {notifications.slice(0, 4).map(n => (
                 <li key={n.id}>
-                  <Link href="/dashboard/messages" className="flex items-start gap-3 px-5 py-3 hover:bg-sunken">
+                  <Link href="/dashboard/inbox" className="flex items-start gap-3 px-5 py-3 hover:bg-sunken">
                     <Bell size={16} aria-hidden className="mt-0.5 shrink-0 text-fg-3" />
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className="truncate font-ui text-body-sm font-semibold text-fg">{n.title}</span>

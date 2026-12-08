@@ -120,7 +120,7 @@ export default function ArtworkDetailPage() {
   async function handleDelete() {
     const sb = createClient();
     await sb.from("artworks").delete().eq("id", id);
-    router.push("/dashboard/artworks");
+    router.push("/dashboard/works");
   }
 
   async function handleDuplicate() {
@@ -168,7 +168,7 @@ export default function ArtworkDetailPage() {
       icon={<ImageIcon size={22} aria-hidden />}
       title="Artwork not found"
       description="It may have been deleted, or the link is wrong."
-      action={<ButtonLink href="/dashboard/artworks" size="sm"><ArrowLeft size={15} aria-hidden /> Back to artworks</ButtonLink>}
+      action={<ButtonLink href="/dashboard/works" size="sm"><ArrowLeft size={15} aria-hidden /> Back to artworks</ButtonLink>}
     />
   );
 
@@ -222,7 +222,7 @@ export default function ArtworkDetailPage() {
       {/* ── HEADER ── */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-start gap-3">
-          <Link href="/dashboard/artworks" aria-label="Back to artworks"
+          <Link href="/dashboard/works" aria-label="Back to artworks"
             className="mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-control border-hair border-line bg-surface text-fg-2 transition-colors hover:border-ink hover:text-fg">
             <ArrowLeft size={17} aria-hidden />
           </Link>

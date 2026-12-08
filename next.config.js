@@ -20,16 +20,26 @@ const nextConfig = {
   images: { unoptimized: true },
   // Next 14 only runs src/instrumentation.ts (crash reports) with this on.
   experimental: { instrumentationHook: true },
+  // One address per screen (docs/ux handoff, section 3). Old addresses move
+  // to the new tab names as each part of the app is rebuilt; query strings
+  // carry through. Temporary (307) until launch.
+  async redirects() {
+    return [
+      { source: "/dashboard/artworks", destination: "/dashboard/works", permanent: false },
+      { source: "/dashboard/messages", destination: "/dashboard/inbox", permanent: false },
+    ];
+  },
   async headers() {
     return [
       // Basic browser protections on every page: no framing by other sites
       // (our own site preview still works), no type guessing, no full URLs
-      // sent to other sites, and no camera or microphone.
+      // sent to other sites, no microphone, camera only for our own pages.
       { source: "/:path*", headers: [
         { key: "X-Frame-Options", value: "SAMEORIGIN" },
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-        { key: "Permissions-Policy", value: "camera=(), microphone=(), payment=(), geolocation=(self)" },
+        // Camera on our own pages only: Add a work opens it (docs/ux handoff, W1).
+        { key: "Permissions-Policy", value: "camera=(self), microphone=(), payment=(), geolocation=(self)" },
         // Always HTTPS (Vercel sends this too; stating it keeps it if hosting changes).
         { key: "Strict-Transport-Security", value: "max-age=63072000" },
         // The parts of a Content Security Policy that can't break the site:

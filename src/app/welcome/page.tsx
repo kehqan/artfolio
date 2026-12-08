@@ -497,7 +497,7 @@ export default function WelcomePage() {
         <div className="flex flex-col gap-2 sm:flex-row">
           {ready.length > 0 && open > 0
             ? <ButtonLink variant="primary" size="md" href="/dashboard/looking">See places looking for art <ArrowRight size={16} aria-hidden /></ButtonLink>
-            : <ButtonLink variant="primary" size="md" href={saved.length ? "/dashboard/artworks" : "/dashboard/artworks/new"}>{saved.length ? "Go to your works" : "Add a work"} <ArrowRight size={16} aria-hidden /></ButtonLink>}
+            : <ButtonLink variant="primary" size="md" href={saved.length ? "/dashboard/works" : "/dashboard/artworks/new"}>{saved.length ? "Go to your works" : "Add a work"} <ArrowRight size={16} aria-hidden /></ButtonLink>}
           <ButtonLink variant="ghost" size="md" href="/dashboard">Go to Home</ButtonLink>
         </div>
       </div>

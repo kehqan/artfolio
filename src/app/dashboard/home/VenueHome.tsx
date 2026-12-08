@@ -105,7 +105,7 @@ export function VenueHome() {
       <div className="grid gap-6 lg:grid-cols-3">
         {/* ── 2. Needs you ── */}
         <Panel title={toDo.length ? `${toDo.length} ${toDo.length === 1 ? "thing needs" : "things need"} you` : "Needs you"} eyebrow="Offers and deals"
-          action={<PanelLink href="/dashboard/messages?tab=deals">All deals</PanelLink>} className="lg:col-span-2">
+          action={<PanelLink href="/dashboard/inbox?tab=deals">All deals</PanelLink>} className="lg:col-span-2">
           {!v ? <Rows /> : toDo.length ? (
             <ul className="divide-y divide-line">
               {toDo.slice(0, 4).map(d => <DealRow key={d.id} d={d} me={v.me} />)}

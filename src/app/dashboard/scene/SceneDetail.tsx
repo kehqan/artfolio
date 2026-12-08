@@ -112,7 +112,7 @@ export function SceneDetail({ item, mine, onClose, onMessage, actionLabel, onEdi
         {item.description && <p className="whitespace-pre-line font-ui text-body text-fg-2">{item.description}</p>}
 
         {offers && offers.total > 0 && (
-          <Link href="/dashboard/messages?tab=deals" onClick={close}
+          <Link href="/dashboard/inbox?tab=deals" onClick={close}
             className="flex items-center gap-3 rounded-card border-outline border-ink bg-mango-soft p-3 shadow-hard-1 transition hover:-translate-y-px">
             <Inbox size={18} aria-hidden className="shrink-0 text-fg" />
             <span className="flex min-w-0 flex-1 flex-col">

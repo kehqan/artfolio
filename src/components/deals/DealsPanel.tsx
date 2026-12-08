@@ -283,7 +283,7 @@ function DealCard({ d, me, busy, focused, liRef, signed, agreementCancelled, onM
         <Button variant="secondary" size="sm" onClick={onFill}><Check size={14} aria-hidden /> Mark the wall as filled</Button>
       )}
       {d.status === "signed" && (
-        <ButtonLink variant="primary" size="sm" href={`/dashboard/labels/make?deal=${d.id}&back=${encodeURIComponent(`/dashboard/messages?tab=deals&deal=${d.id}`)}`}>
+        <ButtonLink variant="primary" size="sm" href={`/dashboard/labels/make?deal=${d.id}&back=${encodeURIComponent(`/dashboard/inbox?tab=deals&deal=${d.id}`)}`}>
           <QrCode size={14} aria-hidden /> Wall labels
         </ButtonLink>
       )}

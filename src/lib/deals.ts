@@ -141,4 +141,4 @@ export async function setStatus(sb: SupabaseClient, d: Deal, me: string, status:
   return true;
 }
 
-export const dealLink = (id: string) => `/dashboard/inbox/deals?deal=${id}`;
+export const dealLink = (id: string) => `/dashboard/inbox/deals/${id}`;

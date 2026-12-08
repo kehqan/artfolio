@@ -30,13 +30,18 @@ export interface SheetProps {
   leave?: "slide" | "none";
 }
 
-const DRAG_CLOSE_PX = 96;
+const DRAG_CLOSE_PX = 96;      // or a quarter of the sheet, whichever is less
+const FLICK_PX_PER_MS = 0.5;   // a quick flick closes even if short
 
 export function Sheet({ open, onClose, title, description, footer, children, height = "auto", className, enter = "slide", leave = "slide" }: SheetProps) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const start = useRef<number | null>(null);
   const [drag, setDrag] = useState(0);
+  const dragRef = useRef(0);
+  const samples = useRef<{ y: number; t: number }[]>([]);
+  const [settling, setSettling] = useState(false);
   // Stay on screen for the closing slide, then unmount (motion explains where it went).
   const [mounted, setMounted] = useState(open);
   const [leaving, setLeaving] = useState(false);
@@ -65,29 +70,96 @@ export function Sheet({ open, onClose, title, description, footer, children, hei
     };
   }, [open, onClose]);
 
+  // Touch: native listeners, because only a non-passive touchmove can stop
+  // the content scrolling while the sheet is being pulled.
+  const handlers = useRef<{ begin: (y: number) => void; follow: (y: number) => boolean; end: () => void } | null>(null);
+  useEffect(() => {
+    const el = panel.current;
+    if (!mounted || !el) return;
+    let x0 = 0, y0 = 0, decided = false, active = false, inside = false;
+    const ts = (e: TouchEvent) => {
+      if (window.innerWidth >= 1024 || e.touches.length > 1) return;
+      const tgt = e.target as Element;
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; decided = false; active = false;
+      inside = !!scroller.current?.contains(tgt);
+      if (tgt.closest("input, textarea, select, [contenteditable]")) decided = true; // typing, not folding
+    };
+    const tm = (e: TouchEvent) => {
+      const x = e.touches[0].clientX, y = e.touches[0].clientY;
+      if (!decided) {
+        const dx = x - x0, dy = y - y0;
+        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+        decided = true;
+        if (Math.abs(dx) > Math.abs(dy)) return; // a photo strip or a swipe row
+        const atTop = !inside || (scroller.current?.scrollTop ?? 0) <= 0;
+        if (dy > 0 && atTop) { active = true; handlers.current?.begin(y0); }
+      }
+      if (active) { e.preventDefault(); handlers.current?.follow(y); }
+    };
+    const te = () => { if (active) handlers.current?.end(); active = false; };
+    el.addEventListener("touchstart", ts, { passive: true });
+    el.addEventListener("touchmove", tm, { passive: false });
+    el.addEventListener("touchend", te);
+    el.addEventListener("touchcancel", te);
+    return () => {
+      el.removeEventListener("touchstart", ts);
+      el.removeEventListener("touchmove", tm);
+      el.removeEventListener("touchend", te);
+      el.removeEventListener("touchcancel", te);
+    };
+  }, [mounted]);
+
   if (!mounted) return null;
 
-  const onPointerDown = (e: React.PointerEvent) => { start.current = e.clientY; (e.target as Element).setPointerCapture?.(e.pointerId); };
-  const onPointerMove = (e: React.PointerEvent) => { if (start.current != null) setDrag(Math.max(0, e.clientY - start.current)); };
-  const onPointerUp = () => {
+  // Pull down to fold the sheet away. The sheet follows the finger and the
+  // page behind brightens as it goes; let go past a quarter (or flick) and
+  // it slides on down, otherwise it springs back. Works from the handle and
+  // title, and from the content once it is scrolled to the top.
+  const begin = (y: number) => { start.current = y; samples.current = [{ y, t: performance.now() }]; setSettling(false); };
+  const follow = (y: number) => {
+    if (start.current == null) return false;
+    const dy = y - start.current;
+    // Upwards: a little rubber band, never more than 12 px.
+    const d = dy >= 0 ? dy : -Math.min(12, Math.sqrt(-dy) * 2);
+    dragRef.current = d; setDrag(d);
+    samples.current.push({ y, t: performance.now() });
+    if (samples.current.length > 5) samples.current.shift();
+    return true;
+  };
+  const end = () => {
     if (start.current == null) return;
     start.current = null;
-    if (drag > DRAG_CLOSE_PX) onClose(); else setDrag(0);
+    const h = panel.current?.offsetHeight || 400;
+    const a = samples.current[0], b = samples.current[samples.current.length - 1];
+    const v = a && b && b.t > a.t ? (b.y - a.y) / (b.t - a.t) : 0;
+    const d = dragRef.current;
+    if (d > Math.min(DRAG_CLOSE_PX, h / 4) || (v > FLICK_PX_PER_MS && d > 24)) onClose();
+    else { setSettling(true); dragRef.current = 0; setDrag(0); }
   };
+  handlers.current = { begin, follow, end };
+  const onPointerDown = (e: React.PointerEvent) => { if (e.pointerType === "touch") return; begin(e.clientY); (e.target as Element).setPointerCapture?.(e.pointerId); };
+  const onPointerMove = (e: React.PointerEvent) => { if (e.pointerType !== "touch") follow(e.clientY); };
+  const onPointerUp = (e: React.PointerEvent) => { if (e.pointerType !== "touch") end(); };
+
+  const h = panel.current?.offsetHeight || 600;
+  const fade = drag > 0 ? Math.max(0, 1 - drag / h) : 1;
 
   // Portalled to <body>: the page wrapper animates (transform), which would
   // trap the sheet under the tab bar.
   if (typeof document === "undefined") return null;
   return createPortal(
     <div className={cn("fixed inset-0 z-modal flex items-end justify-center lg:items-center lg:p-6", leaving && "am-sheet-leave pointer-events-none", enter === "morph" && "am-sheet-morph")}>
-      <div aria-hidden className="am-sheet-scrim absolute inset-0 bg-scrim" onClick={onClose} />
+      <div aria-hidden className="am-sheet-scrim absolute inset-0 bg-scrim" onClick={onClose}
+        style={drag > 0 ? (leaving ? { opacity: 0, animation: "none", transition: "opacity 200ms ease-in" } : { opacity: fade, animation: "none" })
+          : settling ? { transition: "opacity 260ms ease-out" } : undefined} />
       <div
         ref={panel}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         tabIndex={-1}
-        style={drag ? ({ transform: `translateY(${drag}px)`, transition: "none", ["--drag" as string]: `${drag}px` } as React.CSSProperties) : undefined}
+        style={drag ? ({ transform: `translateY(${drag}px)`, transition: "none", animation: leaving ? undefined : "none", ["--drag" as string]: `${Math.max(0, drag)}px` } as React.CSSProperties)
+          : settling ? { transition: "transform 320ms cubic-bezier(.2,.9,.25,1.15)" } : undefined}
         className={cn(
           "am-sheet-panel relative flex w-full flex-col rounded-t-[22px] border-outline border-b-0 border-ink bg-surface shadow-hard-3 outline-none",
           "pb-[env(safe-area-inset-bottom)] transition-transform duration-base ease-out lg:rounded-card lg:border-b-outline lg:pb-0",
@@ -104,7 +176,8 @@ export function Sheet({ open, onClose, title, description, footer, children, hei
           <span aria-hidden className="h-1 w-10 rounded-pill bg-n-300" />
         </div>
         {(title || description) && (
-          <div className="flex items-start gap-3 px-5 pb-3 pt-1 lg:px-6 lg:pt-6">
+          <div className="flex items-start gap-3 px-5 pb-3 pt-1 lg:px-6 lg:pt-6"
+            onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               {title && <h2 id={titleId} className="font-display text-h2 text-fg">{title}</h2>}
               {description && <p className="font-ui text-body-sm text-fg-2">{description}</p>}
@@ -115,7 +188,7 @@ export function Sheet({ open, onClose, title, description, footer, children, hei
             </button>
           </div>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 lg:px-6 lg:pb-6">{children}</div>
+        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 lg:px-6 lg:pb-6">{children}</div>
         {footer && <div className="flex shrink-0 flex-wrap justify-end gap-3 border-t-hair border-line px-5 py-3 lg:px-6">{footer}</div>}
       </div>
     </div>,

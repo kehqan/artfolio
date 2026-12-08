@@ -33,6 +33,17 @@ export function Sheet({ open, onClose, title, description, footer, children, hei
   const panel = useRef<HTMLDivElement>(null);
   const start = useRef<number | null>(null);
   const [drag, setDrag] = useState(0);
+  // Stay on screen for the closing slide, then unmount (motion explains where it went).
+  const [mounted, setMounted] = useState(open);
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (open) { setMounted(true); setLeaving(false); return; }
+    if (!mounted) return;
+    setLeaving(true);
+    const t = setTimeout(() => { setMounted(false); setLeaving(false); setDrag(0); }, 200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -49,9 +60,7 @@ export function Sheet({ open, onClose, title, description, footer, children, hei
     };
   }, [open, onClose]);
 
-  useEffect(() => { if (!open) setDrag(0); }, [open]);
-
-  if (!open) return null;
+  if (!mounted) return null;
 
   const onPointerDown = (e: React.PointerEvent) => { start.current = e.clientY; (e.target as Element).setPointerCapture?.(e.pointerId); };
   const onPointerMove = (e: React.PointerEvent) => { if (start.current != null) setDrag(Math.max(0, e.clientY - start.current)); };
@@ -65,7 +74,7 @@ export function Sheet({ open, onClose, title, description, footer, children, hei
   // trap the sheet under the tab bar.
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className="fixed inset-0 z-modal flex items-end justify-center lg:items-center lg:p-6">
+    <div className={cn("fixed inset-0 z-modal flex items-end justify-center lg:items-center lg:p-6", leaving && "am-sheet-leave pointer-events-none")}>
       <div aria-hidden className="am-sheet-scrim absolute inset-0 bg-scrim" onClick={onClose} />
       <div
         ref={panel}
@@ -73,10 +82,11 @@ export function Sheet({ open, onClose, title, description, footer, children, hei
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         tabIndex={-1}
-        style={drag ? { transform: `translateY(${drag}px)`, transition: "none" } : undefined}
+        style={drag ? ({ transform: `translateY(${drag}px)`, transition: "none", ["--drag" as string]: `${drag}px` } as React.CSSProperties) : undefined}
         className={cn(
-          "am-sheet-panel relative flex w-full max-w-[560px] flex-col rounded-t-[22px] border-outline border-b-0 border-ink bg-surface shadow-hard-3 outline-none",
+          "am-sheet-panel relative flex w-full flex-col rounded-t-[22px] border-outline border-b-0 border-ink bg-surface shadow-hard-3 outline-none",
           "pb-[env(safe-area-inset-bottom)] transition-transform duration-base ease-out lg:rounded-card lg:border-b-outline lg:pb-0",
+          !/max-w-/.test(className || "") && "max-w-[560px]",
           height === "full" ? "h-[92dvh] lg:h-[min(820px,90dvh)]" : "max-h-[88dvh]",
           className,
         )}

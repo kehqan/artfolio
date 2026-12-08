@@ -145,6 +145,9 @@
 @keyframes am-push { from { opacity: 0; transform: translateX(24px) } to { opacity: 1; transform: none } }
 @keyframes am-rise { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
 @keyframes am-sheet-up { from { transform: translateY(100%) } to { transform: none } }
+@keyframes am-sheet-down { from { transform: translateY(var(--drag, 0px)) } to { transform: translateY(100%) } }
+@keyframes am-fade-out { from { opacity: 1 } to { opacity: 0 } }
+@keyframes am-pop { 0% { opacity: 0; transform: scale(.4) } 70% { opacity: 1; transform: scale(1.12) } 100% { opacity: 1; transform: none } }
 @keyframes am-sheet-pop { from { opacity: 0; transform: translateY(16px) scale(.98) } to { opacity: 1; transform: none } }
 
 @layer utilities {
@@ -155,6 +158,12 @@
   @media (min-width: 1024px) {
     .am-sheet-panel { animation: am-sheet-pop var(--motion-small) var(--ease-standard) both; }
   }
+  .am-sheet-leave .am-sheet-scrim { animation: am-fade-out var(--motion-small) ease-in both; }
+  .am-sheet-leave .am-sheet-panel { animation: am-sheet-down var(--motion-small) var(--ease-standard) both; }
+  @media (min-width: 1024px) {
+    .am-sheet-leave .am-sheet-panel { animation: am-fade-out var(--motion-small) ease-in both; }
+  }
+  .am-pop { animation: am-pop 260ms var(--ease-standard) both; }
   .am-press { transition: transform var(--motion-press) ease-out; }
   .am-press:active { transform: scale(.97); }
   .am-stagger > * { animation: am-rise var(--motion-small) var(--ease-standard) both; }
@@ -166,6 +175,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .am-push-in, .am-sheet-panel, .am-stagger > * { animation-name: am-fade; }
+  .am-push-in, .am-sheet-panel, .am-stagger > *, .am-pop { animation-name: am-fade; }
+  .am-sheet-leave .am-sheet-panel { animation-name: am-fade-out; }
   .am-press:active { transform: none; }
 }

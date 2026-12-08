@@ -7,10 +7,11 @@
 // aren't set up in the database yet, it still sends the message.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, ImageOff } from "lucide-react";
+import { Check, ImageOff, Send } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { Alert, Avatar, Button, ButtonLink, EmptyState, Field, Modal, Select, Skeleton, Textarea, cn } from "@/components/ui";
-import { type PlaceArtwork, WALL_LABEL, isSold, missingForWall, wallReady, workLine } from "@/lib/places";
+import { Alert, Button, ButtonLink, Field, NeverEmpty, Select, Sheet, Skeleton, Textarea, cn } from "@/components/ui";
+import { useT } from "@/lib/i18n";
+import { type PlaceArtwork, isSold, missingForWall, wallReady, workLine } from "@/lib/places";
 import { type Deal, type DealTerms, chatLine, dealLink, workLines } from "@/lib/deals";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { type Project, PROJECT_COLS, inviteNote, isCuratorRole, termsOf } from "@/lib/projects";
@@ -66,6 +67,7 @@ export function OfferWorkModal({ open, onClose, target, preselect = [] }: Props)
   const [noteTouched, setNoteTouched] = useState(false);
   const request = target?.mode === "request";
   const { toast, celebrate } = useJourney();
+  const { t } = useT();
 
   useEffect(() => { if (open) dealId.current = newId(); }, [open, target?.recipientId]);
 
@@ -73,9 +75,7 @@ export function OfferWorkModal({ open, onClose, target, preselect = [] }: Props)
     if (!open || !target) return;
     setError(""); setSending(false); setNoteTouched(false); setCurator(false); setProjects([]);
     setPostId(target.poolRequestId || "");
-    setNote(request
-      ? `Hi ${target.name}, we love these works and would like to show them in our space. Would you be up for it?`
-      : `Hi ${target.name}, I saw you're looking for art. Here are a few works that could fit your space. Happy to send more photos or bring them by.`);
+    setNote(t(request ? "offer.note_request" : "offer.note_offer", { name: request ? (target.name || "").trim().split(/\s+/)[0] || target.name : target.name }));
     setLoading(true);
     const sb = createClient();
     sb.auth.getUser().then(async ({ data: { user } }) => {
@@ -225,78 +225,80 @@ export function OfferWorkModal({ open, onClose, target, preselect = [] }: Props)
 
   if (!target) return null;
   const name = target.name;
+  const first = request ? (name || "").trim().split(/\s+/)[0] || name : name;
+  const title = curator ? t("offer.invite_title", { name }) : !request && projects[0] ? t("offer.project_title", { title: projects[0].title })
+    : request ? t("offer.request_title", { name }) : t("offer.title");
+  const sub = curator || request ? (target.contextTitle ? t("offer.for", { title: target.contextTitle }) : undefined)
+    : [t("offer.to", { name }), autoPicked && !loading ? t("offer.picked_for_you") : target.contextTitle ? t("offer.for", { title: target.contextTitle }) : ""].filter(Boolean).join(" · ");
+  const pickedWorks = picked.map(id => works.find(w => w.id === id)).filter(Boolean) as PlaceArtwork[];
+  const gaps = request ? [] : pickedWorks.map(w => ({ w, missing: missingForWall(w) })).filter(x => x.missing.length);
 
   return (
-    <Modal open={open} onClose={onClose} size="lg" title={curator ? `Invite ${name} to your project` : !request && projects[0] ? `Offer your work to ${projects[0].title}` : request ? `Ask ${name} for works` : `Offer a work to ${name}`}
-      description={target.contextTitle ? <span className="font-ui text-body-sm text-fg-3">For &ldquo;{target.contextTitle}&rdquo;</span> : undefined}
-      footer={<>
-        <span className="mr-auto font-ui text-body-sm tabular-nums text-fg-3">{picked.length} of {MAX} picked</span>
-        <Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button variant="primary" onClick={send} disabled={sending || !picked.length || (curator && !projectId)}>{sending ? "Sending…" : "Send"}</Button>
-      </>}>
+    <Sheet open={open} onClose={onClose} title={title} description={sub}
+      footer={works.length > 0 || loading ? (
+        <Button variant="primary" onClick={send} disabled={sending || !picked.length || (curator && !projectId)}
+          className="am-press h-14 w-full text-body shadow-hard-2">
+          <Send size={18} aria-hidden />
+          {sending ? t("offer.sending") : request ? t("offer.send_request") : curator ? t("offer.send_invite") : t("offer.send")}
+          {picked.length > 1 && <span className="tabular-nums opacity-70">· {picked.length}</span>}
+        </Button>
+      ) : undefined}>
       <div className="flex flex-col gap-5">
         {error && <Alert tone="bad">{error}</Alert>}
-        {autoPicked && !loading && (
-          <p className="font-ui text-body-sm text-fg-2">We picked your works that are open to a wall. Tap to change.</p>
-        )}
 
         {loading ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{[0, 1, 2].map(i => <Skeleton key={i} className="aspect-square rounded-card" />)}</div>
+          <div className="flex gap-3 overflow-hidden">{[0, 1, 2].map(i => <Skeleton key={i} className="aspect-[4/5] w-[132px] shrink-0 rounded-card" />)}</div>
         ) : works.length === 0 ? (
           request ? (
-            <EmptyState title="No works available right now" description={`${name} hasn't got works available at the moment. Send a message instead.`} />
+            <NeverEmpty title={t("offer.none_request", { name })} body={t("offer.none_request_body")}
+              action={<ButtonLink variant="secondary" href="/dashboard/inbox">{t("offer.write_instead")}</ButtonLink>} />
           ) : (
-            <EmptyState
-              title="No works to offer yet"
-              description="Add a work with a photo, its size and a price, then come back."
-              action={<ButtonLink variant="secondary" href="/dashboard/artworks/new">Add a work</ButtonLink>}
-            />
+            <NeverEmpty title={t("offer.none")} body={t("offer.none_body")}
+              action={<ButtonLink variant="primary" href="/dashboard/artworks/new">{t("offer.add_work")}</ButtonLink>} />
           )
         ) : (
           <div className="flex flex-col gap-2">
-            <span className="font-ui text-label font-semibold text-fg">Pick up to {MAX}</span>
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {/* One row of works you swipe through: the sheet stays short and the button stays in reach. */}
+            <ul className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-2 pt-1 [scrollbar-width:none] lg:-mx-6 lg:px-6 [&::-webkit-scrollbar]:hidden">
               {works.map(w => {
                 const on = picked.includes(w.id);
-                const missing = request ? [] : missingForWall(w);
                 return (
-                  <li key={w.id}>
-                    <button type="button" onClick={() => toggle(w.id)} aria-pressed={on}
+                  <li key={w.id} className="shrink-0 snap-start">
+                    <button type="button" onClick={() => toggle(w.id)} aria-pressed={on} aria-label={w.title}
                       disabled={!on && picked.length >= MAX}
                       className={cn(
-                        "relative flex w-full flex-col overflow-hidden rounded-card border-hair bg-surface text-left transition disabled:opacity-50",
-                        on ? "border-ink shadow-hard-2" : "border-line hover:border-ink",
+                        "am-press relative flex w-[132px] flex-col overflow-hidden rounded-card border-outline bg-surface text-left transition-shadow duration-fast disabled:opacity-40",
+                        on ? "border-ink shadow-hard-2" : "border-line",
                       )}>
                       <span className="relative block aspect-square bg-sunken">
                         {w.images?.[0]
                           // eslint-disable-next-line @next/next/no-img-element
-                          ? <img loading="lazy" decoding="async" src={w.images[0]} alt="" className="absolute inset-0 h-full w-full object-contain p-2" />
+                          ? <img loading="lazy" decoding="async" src={w.images[0]} alt="" className="absolute inset-0 h-full w-full object-cover" />
                           : <ImageOff size={22} aria-hidden className="absolute inset-0 m-auto text-fg-3" />}
+                        {on && (
+                          <span aria-hidden className="am-pop absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-pill border-outline border-ink bg-mango text-on-mango">
+                            <Check size={14} strokeWidth={3} />
+                          </span>
+                        )}
                       </span>
-                      <span className="flex flex-col gap-0.5 p-2.5">
-                        <span className="truncate font-ui text-body-sm font-semibold text-fg">{w.title}</span>
-                        <span className="truncate font-ui text-caption text-fg-3">
-                          {missing.length ? `Add ${missing.join(", ")}` : w.wall_terms ? WALL_LABEL[w.wall_terms] : workLine(w)}
-                        </span>
-                      </span>
-                      {on && (
-                        <span aria-hidden className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-pill border-outline border-ink bg-mango text-on-mango">
-                          <Check size={13} strokeWidth={3} />
-                        </span>
-                      )}
+                      <span className="truncate border-t-outline border-ink px-2.5 py-2 font-ui text-body-sm font-semibold text-fg">{w.title}</span>
                     </button>
                   </li>
                 );
               })}
             </ul>
+            <span className="font-ui text-caption tabular-nums text-fg-3">
+              {t("offer.count", { n: picked.length, max: MAX })}
+              {gaps.length > 0 && <> · {gaps.map(g => t("offer.needs", { title: g.w.title, what: g.missing.join(", ") })).join(" · ")}</>}
+            </span>
           </div>
         )}
 
         {curator && projects.length === 0 && !loading && (
-          <Alert tone="info">Start a project first, then invite artists into it. <Link href="/dashboard/projects/new" className="font-semibold underline underline-offset-2">Start a project</Link></Alert>
+          <Alert tone="info">{t("offer.start_project")} <Link href="/dashboard/projects/new" className="font-semibold underline underline-offset-2">{t("offer.start_project_link")}</Link></Alert>
         )}
         {curator && projects.length > 0 && (
-          <Field label="For which project?" hint="Its dates, place and terms go with the invitation.">
+          <Field label={t("offer.which_project")}>
             {p => (
               <Select {...p} value={projectId} onChange={e => pickProject(e.target.value)}>
                 {projects.map(x => <option key={x.id} value={x.id}>{x.title}</option>)}
@@ -306,25 +308,23 @@ export function OfferWorkModal({ open, onClose, target, preselect = [] }: Props)
         )}
 
         {request && !curator && posts.length > 0 && (
-          <Field label="For which wall?" hint="Your wall size, timing and commission go with the request.">
+          <Field label={t("offer.which_wall")}>
             {p => (
               <Select {...p} value={postId} onChange={e => setPostId(e.target.value)}>
                 {posts.map(x => <option key={x.id} value={x.id}>{x.title}</option>)}
-                <option value="">Not for a specific post</option>
+                <option value="">{t("offer.no_post")}</option>
               </Select>
             )}
           </Field>
         )}
 
-        <Field label="Your note">
-          {p => <Textarea {...p} rows={3} value={note} onChange={e => { setNote(e.target.value); setNoteTouched(true); }} />}
-        </Field>
-
-        <div className="flex items-center gap-2 font-ui text-caption text-fg-3">
-          <Avatar name={name} src={target.avatar} size="sm" />
-          <span>{name} sees your note, the works you pick and a link to each one. <Link href="/dashboard/inbox" className="underline underline-offset-2">Messages</Link> keeps the chat.</span>
-        </div>
+        {(works.length > 0 || loading) && (
+          <Field label={t("offer.note")}>
+            {p => <Textarea {...p} rows={3} value={note} onChange={e => { setNote(e.target.value); setNoteTouched(true); }} />}
+          </Field>
+        )}
+        {(works.length > 0 || loading) && <p className="-mt-2 font-ui text-caption text-fg-3">{t("offer.sees", { name: first })}</p>}
       </div>
-    </Modal>
+    </Sheet>
   );
 }

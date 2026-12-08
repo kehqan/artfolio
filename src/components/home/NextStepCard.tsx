@@ -2,7 +2,7 @@
 // The one thing to do now, at the top of Home (handoff AR-HOME). A picture
 // of the work, a "Your turn · 1 of 2" tag, one title, one line and one wide
 // button. An optional quiet progress line underneath.
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { cn } from "@/components/ui";
 import { useT } from "@/lib/i18n";
@@ -10,17 +10,37 @@ import { useT } from "@/lib/i18n";
 export type StepAction = { label: string; href?: string; onClick?: () => void; busy?: boolean };
 export type Progress = { label: string; done: boolean }[];
 
-export function NextStepCard({ eyebrow, title, line, primary, secondary, image, icon, progress, tone = "plain" }: {
+type CardProps = {
   eyebrow?: string; title: string; line?: ReactNode; primary?: StepAction; secondary?: StepAction;
   image?: string | null; icon?: ReactNode; progress?: Progress; tone?: "plain" | "mango";
-}) {
+};
+
+/** When the step changes (one is done, the next arrives) the old card slides
+ *  away to the left and the new one comes in from the right. */
+export function NextStepCard(props: CardProps) {
+  const [shown, setShown] = useState(props);
+  const [phase, setPhase] = useState<"first" | "out" | "in">("first");
+  const key = `${props.eyebrow}|${props.title}`;
+  const last = useRef(key);
+  useEffect(() => {
+    if (key === last.current) { setShown(props); return; }
+    last.current = key;
+    setPhase("out");
+    const t = setTimeout(() => { setShown(props); setPhase("in"); }, 180);
+    return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, props]);
+  return <Card {...shown} motion={phase === "out" ? "am-turn-out" : phase === "in" ? "am-turn-in" : "am-tab-in"} />;
+}
+
+function Card({ eyebrow, title, line, primary, secondary, image, icon, progress, tone = "plain", motion }: CardProps & { motion: string }) {
   const { t } = useT();
   const doneCount = progress?.filter(p => p.done).length ?? 0;
   const nextIdx = progress?.findIndex(p => !p.done) ?? -1;
   const tag = eyebrow ?? t("next.next");
   return (
     <section aria-label={tag}
-      className="am-tab-in flex flex-col gap-5 rounded-card border-outline border-ink bg-surface p-5 shadow-hard-2 sm:p-6">
+      className={cn(motion, "flex flex-col gap-5 rounded-card border-outline border-ink bg-surface p-5 shadow-hard-2 sm:p-6")}>
       <div className="flex items-start gap-4">
         {image !== undefined ? (
           <span className="h-[88px] w-[72px] shrink-0 overflow-hidden rounded-control border-hair border-line bg-sunken">

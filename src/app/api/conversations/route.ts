@@ -144,6 +144,8 @@ export async function POST(request: NextRequest) {
         await supabase.from("conversations").update({
           last_message_at: new Date().toISOString(),
           last_message_preview: initial_message.slice(0, 120),
+          archived_by_a: false,
+          archived_by_b: false,
         }).eq("id", existing.id);
 
         return NextResponse.json({ conversation_id: existing.id });

@@ -99,6 +99,9 @@ export async function POST(
     await supabase.from("conversations").update({
       last_message_at: new Date().toISOString(),
       last_message_preview: msgBody.slice(0, 120),
+      // A new message brings an archived chat back for both people.
+      archived_by_a: false,
+      archived_by_b: false,
     }).eq("id", conversationId);
 
     // Notify the other participant

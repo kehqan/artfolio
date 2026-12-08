@@ -6,6 +6,8 @@
 // ("blue", "2025", "Mlýnek", "under 12 500").
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { growTo } from "@/lib/grow";
+import { useRouter } from "next/navigation";
 import { Archive, BadgeCheck, Check, ChevronRight, Download, ImageIcon, LayoutGrid, List as ListIcon, Plus, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ButtonLink, NeverEmpty, SearchField, Segmented, Skeleton, cn } from "@/components/ui";
@@ -255,6 +257,7 @@ type Pick = { on: boolean; has: (id: string) => boolean; start: (id: string) => 
 
 /** Press and hold (450 ms) to start picking; while picking, a tap ticks instead of opening. */
 function usePress(id: string, pick: Pick) {
+  const router = useRouter();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fired = useRef(false);
   const clear = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; };
@@ -262,7 +265,10 @@ function usePress(id: string, pick: Pick) {
     onPointerDown: () => { fired.current = false; if (pick.on) return; timer.current = setTimeout(() => { fired.current = true; pick.start(id); }, 450); },
     onPointerUp: clear, onPointerLeave: clear, onPointerCancel: clear,
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-    onClick: (e: React.MouseEvent) => { if (fired.current || pick.on) { e.preventDefault(); if (!fired.current) pick.toggle(id); fired.current = false; } },
+    onClick: (e: React.MouseEvent) => {
+      if (fired.current || pick.on) { e.preventDefault(); if (!fired.current) pick.toggle(id); fired.current = false; return; }
+      growTo(e, router, `/dashboard/artworks/${id}`, e.currentTarget.querySelector("[data-thumb]"));
+    },
   };
 }
 
@@ -388,7 +394,7 @@ function Stack({ list }: { list: Work[] }) {
 
 function Thumb({ src, className }: { src?: string | null; className?: string }) {
   return (
-    <span className={cn("block shrink-0 overflow-hidden border-hair border-line bg-sunken", className)}>
+    <span data-thumb="" className={cn("block shrink-0 overflow-hidden border-hair border-line bg-sunken", className)}>
       {src
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={src} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />

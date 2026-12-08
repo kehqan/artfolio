@@ -150,6 +150,9 @@
 @keyframes am-morph { from { opacity: .4; transform: translateY(40px) scale(.985) } to { opacity: 1; transform: none } }
 @keyframes am-push-left { from { opacity: 0; transform: translateX(-24px) } to { opacity: 1; transform: none } }
 @keyframes am-pop { 0% { opacity: 0; transform: scale(.4) } 70% { opacity: 1; transform: scale(1.12) } 100% { opacity: 1; transform: none } }
+@keyframes am-turn-out { to { opacity: 0; transform: translateX(-48px) } }
+@keyframes am-turn-in { from { opacity: 0; transform: translateX(48px) } to { opacity: 1; transform: none } }
+@keyframes am-glow { 0%, 100% { background-color: transparent } 25%, 55% { background-color: var(--color-mango) } }
 @keyframes am-sheet-pop { from { opacity: 0; transform: translateY(16px) scale(.98) } to { opacity: 1; transform: none } }
 
 @layer utilities {
@@ -171,6 +174,11 @@
   .am-bar-up { animation: am-sheet-up var(--motion-sheet) var(--ease-sheet) both; }
   .am-push-back { animation: am-push-left var(--motion-push) var(--ease-standard) both; }
   .am-pop { animation: am-pop 260ms var(--ease-standard) both; }
+  /* Home "your turn" card: the done step slides away left, the next comes in. */
+  .am-turn-out { animation: am-turn-out 180ms ease-in both; }
+  .am-turn-in { animation: am-turn-in var(--motion-push) var(--ease-standard) both; }
+  /* A number that changed since last time glows mango once. */
+  .am-glow { border-radius: 4px; margin: 0 -3px; padding: 0 3px; animation: am-glow 1400ms ease-out 350ms both; }
   .am-press { transition: transform var(--motion-press) ease-out; }
   .am-press:active { transform: scale(.97); }
   .am-stagger > * { animation: am-rise var(--motion-small) var(--ease-standard) both; }
@@ -181,8 +189,16 @@
   .am-stagger > *:nth-child(n+6) { animation-delay: calc(var(--motion-stagger) * 5); }
 }
 
+/* Thumbnail grows into its page (lib/grow.ts). The rest of the page fades. */
+::view-transition-group(am-grow) { animation-duration: 340ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+::view-transition-old(am-grow), ::view-transition-new(am-grow) { height: 100%; object-fit: cover; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; }
+/* The page's own slide-in would fight the grow. */
+.am-growing .am-push-in, .am-growing .am-push-back, .am-growing .am-tab-in { animation: none; }
+
 @media (prefers-reduced-motion: reduce) {
-  .am-push-in, .am-push-back, .am-sheet-panel, .am-stagger > *, .am-pop, .am-bar-up { animation-name: am-fade; }
+  .am-push-in, .am-push-back, .am-sheet-panel, .am-stagger > *, .am-pop, .am-bar-up, .am-turn-in { animation-name: am-fade; }
+  .am-turn-out { animation-name: am-fade-out; }
   .am-sheet-leave .am-sheet-panel { animation-name: am-fade-out; }
   .am-press:active { transform: none; }
 }

@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import { ListSection, Row, RowIcon, Skeleton } from "@/components/ui";
 import { ArtistNextStep, myTurn, useArtistHome } from "@/components/home/ArtistNextStep";
 import { useReach } from "@/components/home/reach";
+import { useGlow } from "@/components/home/useGlow";
 import { VenueHome } from "./home/VenueHome";
 import { CuratorHome } from "./home/CuratorHome";
 import { isVenueRole } from "@/lib/site";
@@ -74,23 +75,28 @@ function ArtistHome() {
     : reach.scans7 + reach.taps7 === 0 ? { title: t("home.week_quiet"), sub: t("home.week_quiet_sub"), href: "/dashboard/labels" }
     : { title: t("home.week", { scans: reach.scans7, taps: reach.taps7 }), sub: reach.top7 ? t("home.week_top", { place: reach.top7 }) : t("home.week_quiet"), href: "/dashboard/labels" };
 
+  const glowPlaces = useGlow("places", s ? near.length : null);
+  const glowWeek = useGlow("week", reach ? reach.scans7 + reach.taps7 : null);
+  const glowNeed = useGlow("need", s ? need : null);
+  const lit = (on: boolean, text: string) => (on ? <span className="am-glow">{text}</span> : text);
+
   return (
     <div className="mx-auto flex w-full max-w-[640px] flex-col gap-5">
       <header className="flex flex-col gap-1 pt-2">
         {s ? (
           <h1 className="font-display text-display leading-none text-fg">{t(hello, { name: s.name || "👋" }).replace(", 👋.", ".")}</h1>
         ) : <Skeleton className="h-12 w-3/4" />}
-        <p className="font-ui text-body text-fg-2">{s ? (need ? tn("home.need", need) : t("home.need_none")) : "\u00a0"}</p>
+        <p className="font-ui text-body text-fg-2">{s ? (need ? lit(glowNeed, tn("home.need", need)) : t("home.need_none")) : "\u00a0"}</p>
       </header>
 
       <ArtistNextStep s={s} reload={reload} />
 
       <ListSection>
-        {s ? <Row lead={icon(MapPin)} title={placesRow.title} sub={placesRow.sub} href="/dashboard/places" />
+        {s ? <Row lead={icon(MapPin)} title={lit(glowPlaces && near.length > 0, placesRow.title)} sub={placesRow.sub} href="/dashboard/places" />
           : <li className="p-4"><Skeleton className="h-10 w-full" /></li>}
         {next !== undefined ? <Row lead={icon(CalendarDays)} title={calRow.title} sub={calRow.sub} href="/dashboard/calendar" />
           : <li className="p-4"><Skeleton className="h-10 w-full" /></li>}
-        {weekRow ? <Row lead={icon(ScanLine)} title={weekRow.title} sub={weekRow.sub} href={weekRow.href} />
+        {weekRow ? <Row lead={icon(ScanLine)} title={lit(glowWeek, weekRow.title)} sub={weekRow.sub} href={weekRow.href} />
           : <li className="p-4"><Skeleton className="h-10 w-full" /></li>}
       </ListSection>
     </div>

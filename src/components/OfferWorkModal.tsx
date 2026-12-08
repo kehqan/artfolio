@@ -45,9 +45,11 @@ type Props = {
   target: OfferTarget | null;
   /** Works to tick when the sheet opens. */
   preselect?: string[];
+  /** Opened from a place's sheet: take its place instead of sliding up again. */
+  morph?: boolean;
 };
 
-export function OfferWorkModal({ open, onClose, target, preselect = [] }: Props) {
+export function OfferWorkModal({ open, onClose, target, preselect = [], morph = false }: Props) {
   const [works, setWorks] = useState<PlaceArtwork[]>([]);
   const [loading, setLoading] = useState(true);
   const [picked, setPicked] = useState<string[]>([]);
@@ -234,7 +236,7 @@ export function OfferWorkModal({ open, onClose, target, preselect = [] }: Props)
   const gaps = request ? [] : pickedWorks.map(w => ({ w, missing: missingForWall(w) })).filter(x => x.missing.length);
 
   return (
-    <Sheet open={open} onClose={onClose} title={title} description={sub}
+    <Sheet open={open} onClose={onClose} title={title} description={sub} enter={morph ? "morph" : "slide"}
       footer={works.length > 0 || loading ? (
         <Button variant="primary" onClick={send} disabled={sending || !picked.length || (curator && !projectId)}
           className="am-press h-14 w-full text-body shadow-hard-2">

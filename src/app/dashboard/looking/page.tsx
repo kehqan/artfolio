@@ -18,6 +18,7 @@ import {
 } from "@/components/ui";
 import { type FeedItem, deleteItem, isLive, isPast, loadFeed, wallDetails, wallTermsLine, wantsArt, wantsPlace, whenLine } from "../scene/feed";
 import { SceneDetail } from "../scene/SceneDetail";
+import { WallArt } from "@/components/places/WallArt";
 import { SceneMap } from "../scene/SceneMap";
 import { PostFlow } from "../scene/PostFlow";
 import { type Project, PROJECT_COLS, KIND_SHORT, dateLine, placeLine, publicProjectHref } from "@/lib/projects";
@@ -59,6 +60,7 @@ export default function LookingPage() {
 
   const [open, setOpen] = useState<FeedItem | null>(null);
   const [offer, setOffer] = useState<OfferTarget | null>(null);
+  const [morph, setMorph] = useState(false);
   const [messaging, setMessaging] = useState<{ id: string; name: string; avatar?: string; role?: string; title: string; contextId?: string; label: string; image?: string } | null>(null);
   const [suggesting, setSuggesting] = useState(false);
   const [posting, setPosting] = useState(false);
@@ -342,13 +344,14 @@ export default function LookingPage() {
         item={open}
         mine={!!open && open.userId === userId}
         onClose={() => setOpen(null)}
-        onMessage={i => (venue ? requestFrom(i) : offerTo(i))}
+        onMessage={i => { setMorph(true); if (venue) requestFrom(i); else offerTo(i); }}
         actionLabel={curator ? "Invite to project" : venue ? "Request works" : "Offer a work"}
         onEdit={() => {}}
         onDelete={remove}
       />
 
-      <OfferWorkModal open={!!offer} target={offer} onClose={() => {
+      <OfferWorkModal open={!!offer} target={offer} morph={morph} onClose={() => {
+        setMorph(false);
         // An offer to a project: check whether it went out, so the card says Offered.
         const pid = offer?.mode !== "request" ? offer?.projectId : null;
         setOffer(null);
@@ -380,23 +383,6 @@ export default function LookingPage() {
 }
 
 // ── One venue (or artist) asking (handoff AR-PLACES card) ───────────
-const WALLS = [["#E9DCC4", "#C65A2E", "#1F3A5F", "#DCE8DF"], ["#DCE3DC", "#1F3A5F", "#E9DFC4", "#3E6B4B"], ["#EFE3E3", "#2E3C5A", "#F2A900", "#E9DFC4"]];
-/** No photo yet: a drawn wall with frames, so the card never looks empty. */
-function WallArt({ seed }: { seed: string }) {
-  const w = WALLS[seed.charCodeAt(seed.length - 1) % WALLS.length];
-  return (
-    <span aria-hidden className="relative block h-full w-full" style={{ background: w[0] }}>
-      <span className="absolute inset-x-0 bottom-0 h-1/4" style={{ background: "#B89B74" }} />
-      <span className="absolute inset-x-[12%] bottom-[27%] h-1.5 rounded-sm" style={{ background: "#6B5038" }} />
-      {[w[1], w[2], w[3]].map((c, i) => (
-        <span key={i} className="absolute top-[14%] grid h-[42%] w-[20%] place-items-center border-[3px]" style={{ left: `${14 + i * 27}%`, borderColor: "#3A3128", background: i === 1 ? c : "#F4EDE0" }}>
-          <span className="h-1/3 w-1/2" style={{ background: i === 1 ? "#F0B23E" : c }} />
-        </span>
-      ))}
-    </span>
-  );
-}
-
 function WantCard({ item, venueView, actLabel, onOpen, onAct }: { item: FeedItem; venueView: boolean; actLabel?: string; onOpen: () => void; onAct: () => void }) {
   const { t, locale } = useT();
   const name = item.poster?.full_name || (venueView ? "An artist" : "A venue");

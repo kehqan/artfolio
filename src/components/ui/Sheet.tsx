@@ -24,11 +24,15 @@ export interface SheetProps {
   /** "auto" fits the content; "full" takes nearly the whole screen (agreements, long forms). */
   height?: "auto" | "full";
   className?: string;
+  /** "morph": appear in place of the sheet that just closed (no slide up). */
+  enter?: "slide" | "morph";
+  /** "none": vanish at once, because another sheet takes its place. */
+  leave?: "slide" | "none";
 }
 
 const DRAG_CLOSE_PX = 96;
 
-export function Sheet({ open, onClose, title, description, footer, children, height = "auto", className }: SheetProps) {
+export function Sheet({ open, onClose, title, description, footer, children, height = "auto", className, enter = "slide", leave = "slide" }: SheetProps) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const start = useRef<number | null>(null);
@@ -39,6 +43,7 @@ export function Sheet({ open, onClose, title, description, footer, children, hei
   useEffect(() => {
     if (open) { setMounted(true); setLeaving(false); return; }
     if (!mounted) return;
+    if (leave === "none") { setMounted(false); setDrag(0); return; }
     setLeaving(true);
     const t = setTimeout(() => { setMounted(false); setLeaving(false); setDrag(0); }, 200);
     return () => clearTimeout(t);
@@ -74,7 +79,7 @@ export function Sheet({ open, onClose, title, description, footer, children, hei
   // trap the sheet under the tab bar.
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className={cn("fixed inset-0 z-modal flex items-end justify-center lg:items-center lg:p-6", leaving && "am-sheet-leave pointer-events-none")}>
+    <div className={cn("fixed inset-0 z-modal flex items-end justify-center lg:items-center lg:p-6", leaving && "am-sheet-leave pointer-events-none", enter === "morph" && "am-sheet-morph")}>
       <div aria-hidden className="am-sheet-scrim absolute inset-0 bg-scrim" onClick={onClose} />
       <div
         ref={panel}

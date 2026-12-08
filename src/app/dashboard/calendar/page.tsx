@@ -3,8 +3,8 @@
 // strip with dots on busy days, then one agenda: hang dates from deals,
 // open-call deadlines, shows and your own dates, each with a small tag.
 // "Add" opens a sheet; nothing here is another menu.
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button, ButtonLink, Field, Input, NeverEmpty, Sheet, Skeleton, cn } from "@/components/ui";
 import { useJourney } from "@/components/journey/JourneyProvider";
@@ -45,6 +45,11 @@ export default function CalendarPage() {
   const [week, setWeek] = useState(mondayOf(today));
   const [day, setDay] = useState(today);
   const [adding, setAdding] = useState(false);
+  const [monthOpen, setMonthOpen] = useState(false);
+  // Swipe the week strip sideways to change week.
+  const swipeX = useRef<number | null>(null);
+  const [slide, setSlide] = useState<"l" | "r" | null>(null);
+  const moveWeek = (n: number) => { setSlide(n > 0 ? "l" : "r"); setWeek(w => addDays(w, n * 7)); };
 
   const load = useCallback(async () => {
     const sb = createClient();
@@ -92,10 +97,13 @@ export default function CalendarPage() {
     <div className="mx-auto flex w-full max-w-[640px] flex-col gap-5">
       <header className="flex items-end justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1">
-          <h1 className="truncate font-display text-h1 sm:text-display capitalize leading-none text-fg">{month}</h1>
-          <button type="button" aria-label={t("cal.prev")} onClick={() => setWeek(w => addDays(w, -7))}
+          <h1 className="min-w-0"><button type="button" onClick={() => setMonthOpen(true)} aria-haspopup="dialog"
+            className="am-press flex min-w-0 items-center gap-1 truncate font-display text-h1 capitalize leading-none text-fg sm:text-display">
+            <span className="truncate">{month}</span><ChevronDown size={22} aria-hidden className="shrink-0 text-fg-2" />
+          </button></h1>
+          <button type="button" aria-label={t("cal.prev")} onClick={() => moveWeek(-1)}
             className="am-press ml-2 grid h-10 w-10 place-items-center rounded-pill text-fg-2 hover:bg-sunken hover:text-fg"><ChevronLeft size={22} aria-hidden /></button>
-          <button type="button" aria-label={t("cal.next")} onClick={() => setWeek(w => addDays(w, 7))}
+          <button type="button" aria-label={t("cal.next")} onClick={() => moveWeek(1)}
             className="am-press grid h-10 w-10 place-items-center rounded-pill text-fg-2 hover:bg-sunken hover:text-fg"><ChevronRight size={22} aria-hidden /></button>
         </div>
         <Button variant="secondary" className="am-press shrink-0 shadow-hard-1" onClick={() => setAdding(true)}>
@@ -104,7 +112,10 @@ export default function CalendarPage() {
       </header>
 
       {/* Week strip */}
-      <ol className="grid grid-cols-7 gap-1" aria-label={month}>
+      <ol key={week} aria-label={month}
+        onPointerDown={e => { swipeX.current = e.clientX; }}
+        onPointerUp={e => { const s0 = swipeX.current; swipeX.current = null; if (s0 == null) return; const dx = e.clientX - s0; if (Math.abs(dx) > 48) moveWeek(dx < 0 ? 1 : -1); }}
+        className={cn("grid touch-pan-y grid-cols-7 gap-1", slide === "l" && "am-push-in", slide === "r" && "am-push-back")}>
         {days.map(d => {
           const on = d === day;
           return (
@@ -157,6 +168,8 @@ export default function CalendarPage() {
         </section>
       )}
 
+      <MonthSheet open={monthOpen} onClose={() => setMonthOpen(false)} anchor={days[3]} busy={busy} today={today} selected={day} fmt={fmt}
+        onPick={d => { setDay(d); setWeek(mondayOf(d)); setSlide(null); setMonthOpen(false); }} />
       <AddSheet open={adding} onClose={() => setAdding(false)} me={me} defaultDay={day}
         onSaved={() => { setAdding(false); toast({ title: t("cal.saved"), tone: "ok" }); load(); }} />
     </div>
@@ -193,6 +206,45 @@ function AddSheet({ open, onClose, me, defaultDay, onSaved }: { open: boolean; o
           <Field label={t("cal.f.time")}>{p => <Input {...p} type="time" value={f.time} onChange={e => setF(v => ({ ...v, time: e.target.value }))} />}</Field>
         </div>
         <Field label={t("cal.f.where")}>{p => <Input {...p} value={f.where} maxLength={200} placeholder={t("cal.f.where_ph")} onChange={e => setF(v => ({ ...v, where: e.target.value }))} />}</Field>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Tap the month name: the month drops in as a sheet, not another page (AR-CAL). */
+function MonthSheet({ open, onClose, anchor, busy, today, selected, fmt, onPick }: {
+  open: boolean; onClose: () => void; anchor: string; busy: Set<string>; today: string; selected: string;
+  fmt: (iso: string, o: Intl.DateTimeFormatOptions) => string; onPick: (d: string) => void;
+}) {
+  const [first, setFirst] = useState(anchor.slice(0, 8) + "01");
+  useEffect(() => { if (open) setFirst(anchor.slice(0, 8) + "01"); }, [open, anchor]);
+  const shift = (n: number) => { const d = new Date(`${first}T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); setFirst(d.toISOString().slice(0, 8) + "01"); };
+  const start = mondayOf(first);
+  const cells = Array.from({ length: 42 }, (_, i) => addDays(start, i));
+  const rows = cells[35].slice(0, 7) === first.slice(0, 7) ? 6 : 5;
+  return (
+    <Sheet open={open} onClose={onClose} title={
+      <span className="flex items-center justify-between gap-2">
+        <span className="capitalize">{fmt(first, { month: "long", year: "numeric" })}</span>
+        <span className="flex gap-1">
+          <button type="button" onClick={() => shift(-1)} aria-label="Previous month" className="am-press grid h-9 w-9 place-items-center rounded-pill text-fg-2 hover:bg-sunken"><ChevronLeft size={20} aria-hidden /></button>
+          <button type="button" onClick={() => shift(1)} aria-label="Next month" className="am-press grid h-9 w-9 place-items-center rounded-pill text-fg-2 hover:bg-sunken"><ChevronRight size={20} aria-hidden /></button>
+        </span>
+      </span>}>
+      <div key={first} className="am-tab-in grid grid-cols-7 gap-1 pb-2 text-center">
+        {cells.slice(0, 7).map(d => <span key={"h" + d} className="pb-1 font-ui text-caption font-semibold uppercase text-fg-3">{fmt(d, { weekday: "narrow" })}</span>)}
+        {cells.slice(0, rows * 7).map(d => {
+          const inMonth = d.slice(0, 7) === first.slice(0, 7);
+          const on = d === selected;
+          return (
+            <button key={d} type="button" onClick={() => onPick(d)} aria-pressed={on}
+              className={cn("am-press flex h-12 flex-col items-center justify-center gap-0.5 rounded-control border-outline transition-colors duration-fast",
+                on ? "border-ink bg-mango" : "border-transparent hover:bg-sunken", !inMonth && "opacity-35")}>
+              <span className={cn("font-display text-h3 leading-none", d === today && !on && "underline decoration-mango decoration-4 underline-offset-4")}>{Number(d.slice(8))}</span>
+              <span aria-hidden className={cn("h-1 w-1 rounded-pill", busy.has(d) ? "bg-ink" : "bg-transparent")} />
+            </button>
+          );
+        })}
       </div>
     </Sheet>
   );

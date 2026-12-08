@@ -4,11 +4,11 @@
 // you save.
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Check, ExternalLink, ImagePlus, Monitor, Plus, Smartphone, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, CircleDollarSign, ExternalLink, ImagePlus, LayoutGrid, Monitor, Palette, PanelTop, Plus, Rows3, Smartphone, Trash2, UserRound, X } from "lucide-react";
+import { useT } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import { useJourney } from "@/components/journey/JourneyProvider";
-import { Hint } from "@/components/journey/Hint";
-import { Alert, Button, ButtonLink, Card, EmptyState, Field, Input, PageHeader, Skeleton, Switch, Textarea, cn } from "@/components/ui";
+import { Alert, Button, ButtonLink, Field, Input, ListSection, NeverEmpty, Row, RowIcon, Sheet, Skeleton, Switch, Textarea, cn } from "@/components/ui";
 import { IMAGE_CACHE_SECONDS, imageExt, prepareImage, isPicture } from "@/lib/image";
 import {
   ACCENTS, GRIDS, HEADERS, SECTION_HINT, SECTION_LABEL, TYPES,
@@ -64,7 +64,10 @@ export default function SiteEditorPage() {
   const [site, setSite] = useState<SiteConfig | null>(null);
   const [extra, setExtra] = useState<Extra>({ store_name: "", tagline: "", banner_url: "" });
   const [snapshot, setSnapshot] = useState("");
-  const [device, setDevice] = useState<"desktop" | "phone">("desktop");
+  const [device, setDevice] = useState<"desktop" | "phone">(() => (typeof window !== "undefined" && window.innerWidth < 1024 ? "phone" : "desktop"));
+  const [full, setFull] = useState(false);
+  const [panel, setPanel] = useState<null | "look" | "top" | "sections" | "about">(null);
+  const { t } = useT();
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [notice, setNotice] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
@@ -201,40 +204,83 @@ export default function SiteEditorPage() {
   const accent = ACCENTS.find(a => a.key === site.accent)!;
   const cv = site.cv || [];
 
-  return (
-    <div className="flex flex-col gap-6">
-      <PageHeader title="Your site"
-        description={venue ? "Your venue's own website: what you show, your walls and how to reach you." : "Your own website: your work, what's for sale and your story."}
-        actions={<>
-          {username && <ButtonLink variant="ghost" href={`/${username}`} target="_blank"><ExternalLink size={15} aria-hidden /> Open your site</ButtonLink>}
-          <Button variant="primary" onClick={save} disabled={saving || (!dirty && hadSite)}>{saving ? "Saving…" : !hadSite ? "Publish your site" : dirty ? "Save and publish" : "Saved"}</Button>
-        </>} />
+  const shortUrl = username ? `${typeof window !== "undefined" ? window.location.host : "artomango.com"}/${username}` : null;
+  const onCount = site.sections.filter(x => x.on).length;
+  const showBar = dirty || !hadSite;
 
-      <Hint id="site" title="This is your own website.">Pick a look on the left and watch it change on the right. Nothing goes live until you press {hadSite ? "Save and publish" : "Publish your site"}.</Hint>
+  return (
+    <div className={cn("flex flex-col gap-5", showBar && "pb-24")}>
+      <header className="flex flex-col gap-1">
+        <h1 className="font-display text-h1 leading-tight text-fg">{t("site.title")}</h1>
+        {shortUrl && <a href={`/${username}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 self-start font-ui text-body text-fg-2 hover:text-fg">{shortUrl} <ExternalLink size={14} aria-hidden /></a>}
+      </header>
 
       {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[380px_minmax(0,1fr)]">
         {/* ── Controls ── */}
-        <div className="flex flex-col gap-5" style={{ ["--a" as string]: accent.color }}>
-          <Card padding="lg" className="flex flex-col gap-5">
-            <h2 className="font-display text-h3 text-fg">Look</h2>
-
-            <div className="flex flex-col gap-2.5">
-              <span className="font-ui text-label font-semibold text-fg">Accent colour</span>
-              <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label="Accent colour">
-                {ACCENTS.map(a => (
-                  <button key={a.key} type="button" role="radio" aria-checked={site.accent === a.key} aria-label={a.label} title={a.label}
-                    onClick={() => set({ accent: a.key })}
-                    className={cn("grid h-10 w-10 place-items-center rounded-pill border-hair transition", site.accent === a.key ? "border-ink ring-2 ring-ink ring-offset-2 ring-offset-surface" : "border-line hover:scale-105")}
-                    style={{ background: a.color, color: a.on }}>
-                    {site.accent === a.key && <Check size={16} strokeWidth={3} aria-hidden />}
-                  </button>
-                ))}
-              </div>
-              <span className="font-ui text-caption text-fg-3">{accent.label}. Used for buttons, links and highlights.</span>
+        <div className="order-2 flex flex-col gap-5 lg:order-1" style={{ ["--a" as string]: accent.color }}>
+          <section className="flex flex-col gap-2">
+            <h2 className="px-1 font-ui text-label font-bold uppercase tracking-[0.04em] text-fg-3">{t("site.look")}</h2>
+            <div className="-mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:px-0" role="radiogroup" aria-label={t("site.accent")}>
+              {ACCENTS.map(a => (
+                <button key={a.key} type="button" role="radio" aria-checked={site.accent === a.key} onClick={() => set({ accent: a.key })}
+                  className={cn("am-press flex h-16 w-20 shrink-0 flex-col justify-end rounded-control p-2 text-left font-ui text-caption font-semibold transition",
+                    site.accent === a.key ? "border-outline border-ink shadow-hard-1" : "border-hair border-line")}
+                  style={{ background: a.color, color: a.on }}>
+                  {a.label}
+                </button>
+              ))}
             </div>
+          </section>
 
+          <ListSection title={t("site.on_site")}>
+            <Row lead={<RowIcon><LayoutGrid size={18} aria-hidden /></RowIcon>} title={t("site.works")} sub={t("site.works_sub")} href="/dashboard/mystore" />
+            {!venue && <Row lead={<RowIcon><CircleDollarSign size={18} aria-hidden /></RowIcon>} title={t("site.buy")} sub={t("site.buy_sub")} href="/dashboard/works" />}
+            <Row lead={<RowIcon><UserRound size={18} aria-hidden /></RowIcon>} title={venue ? t("site.venue") : t("site.about")} sub={venue ? t("site.venue_sub") : t("site.about_sub")} onClick={() => setPanel("about")} />
+            <Row lead={<RowIcon><PanelTop size={18} aria-hidden /></RowIcon>} title={t("site.top")} sub={extra.tagline || t("site.top_sub")} onClick={() => setPanel("top")} />
+            <Row lead={<RowIcon><Rows3 size={18} aria-hidden /></RowIcon>} title={t("site.sections")} sub={t("site.sections_sub", { n: onCount })} onClick={() => setPanel("sections")} />
+            <Row lead={<RowIcon><Palette size={18} aria-hidden /></RowIcon>} title={t("site.more_look")} sub={t("site.more_look_sub")} onClick={() => setPanel("look")} />
+          </ListSection>
+        </div>
+
+        {/* ── Live preview: a card on the phone, tap Preview for the whole page ── */}
+        <div className="order-1 flex min-w-0 flex-col gap-3 lg:sticky lg:top-[calc(var(--shell-header)+1rem)] lg:order-2">
+          {username ? (
+            <div className={cn(full ? "fixed inset-0 z-[60] flex flex-col bg-page" : "relative")}>
+              <div className={cn("flex items-center gap-2", full ? "border-b-hair border-line px-4 py-3" : "absolute right-3 top-3 z-10")}>
+                {full && <span className="font-ui text-label font-semibold text-fg">{t("site.preview")}{dirty ? ` · ${t("site.not_saved")}` : ""}</span>}
+                {full && (
+                  <div role="group" aria-label="Device" className="ml-auto flex gap-1 rounded-pill border-hair border-line bg-surface p-1">
+                    {([["desktop", Monitor], ["phone", Smartphone]] as const).map(([k, Icon]) => (
+                      <button key={k} type="button" aria-pressed={device === k} aria-label={k} onClick={() => setDevice(k)}
+                        className={cn("grid h-8 w-10 place-items-center rounded-pill", device === k ? "bg-inverse text-on-inverse" : "text-fg-2 hover:text-fg")}><Icon size={15} aria-hidden /></button>
+                    ))}
+                  </div>
+                )}
+                <button type="button" onClick={() => setFull(v => !v)}
+                  className={cn("am-press inline-flex h-8 items-center gap-1 rounded-pill px-3 font-ui text-label font-bold", full ? "border-hair border-line bg-surface text-fg" : "bg-inverse text-on-inverse")}>
+                  {full ? <><X size={14} aria-hidden /> {t("common.close")}</> : t("site.preview")}
+                </button>
+              </div>
+              <div ref={box} onClick={() => { if (!full && window.innerWidth < 1024) setFull(true); }} className={cn("overflow-hidden bg-surface", full ? "flex-1 overflow-y-auto" : "rounded-card border-outline border-ink shadow-hard-2 lg:max-h-none", !full && "max-h-[300px] lg:max-h-none")}>
+                <div className="mx-auto" style={{ width: width * scale, height: (device === "desktop" ? 800 : 780) * scale }}>
+                  <iframe ref={frame} title={t("site.preview")} src={`/${username}?preview=1`} onLoad={push}
+                    style={{ width, height: device === "desktop" ? 800 : 780, transform: `scale(${scale})`, transformOrigin: "0 0" }}
+                    className={cn("block border-0 bg-page", !full && "pointer-events-none lg:pointer-events-auto")} />
+                </div>
+              </div>
+            </div>
+          ) : (
+            <NeverEmpty title={t("site.need_name")} body={t("site.need_name_line")}
+              action={<ButtonLink variant="secondary" href="/dashboard/you/profile">{t("you.profile")}</ButtonLink>} />
+          )}
+        </div>
+      </div>
+
+      {/* ── Sheets ── */}
+      <Sheet open={panel === "look"} onClose={() => setPanel(null)} title={t("site.more_look")}>
+        <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-2.5">
               <span className="font-ui text-label font-semibold text-fg">Type</span>
               <div className="grid grid-cols-2 gap-2.5">
@@ -255,10 +301,10 @@ export default function SiteEditorPage() {
                 {GRIDS.map(g => <Tile key={g.key} on={site.grid === g.key} onClick={() => set({ grid: g.key })} label={g.label} hint={g.hint}><GridSketch k={g.key} /></Tile>)}
               </div>
             </div>
-          </Card>
-
-          <Card padding="lg" className="flex flex-col gap-4">
-            <h2 className="font-display text-h3 text-fg">Top of the page</h2>
+        </div>
+      </Sheet>
+      <Sheet open={panel === "top"} onClose={() => setPanel(null)} title={t("site.top")}>
+        <div className="flex flex-col gap-4">
             <Field label="Name on the site" hint="Leave empty to use your profile name.">
               {p => <Input {...p} value={extra.store_name} onChange={e => setExtra(x => ({ ...x, store_name: e.target.value }))} />}
             </Field>
@@ -281,13 +327,9 @@ export default function SiteEditorPage() {
               </div>
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
             </div>
-          </Card>
-
-          <Card padding="lg" className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1">
-              <h2 className="font-display text-h3 text-fg">Sections</h2>
-              <p className="font-ui text-body-sm text-fg-3">Turn them on or off and set the order. Empty sections stay hidden.</p>
-            </div>
+        </div>
+      </Sheet>
+      <Sheet open={panel === "sections"} onClose={() => setPanel(null)} title={t("site.sections")} description={t("site.sections_line")}>
             <ul className="flex flex-col divide-y divide-line">
               {site.sections.map((s, i) => (
                 <li key={s.key} className="flex items-center gap-3 py-2.5">
@@ -306,11 +348,10 @@ export default function SiteEditorPage() {
             <Link href="/dashboard/mystore" className="font-ui text-body-sm font-semibold text-fg underline decoration-line-strong underline-offset-4 hover:decoration-ink">
               Choose featured works and what&rsquo;s for sale
             </Link>
-          </Card>
-
-          {venue && (
-            <Card padding="lg" className="flex flex-col gap-4">
-              <h2 className="font-display text-h3 text-fg">Your venue</h2>
+      </Sheet>
+      <Sheet open={panel === "about"} onClose={() => setPanel(null)} title={venue ? t("site.venue") : t("site.about")}>
+        <div className="flex flex-col gap-4">
+          {venue ? (<>
               <Field label="Your perspective on art" hint="What you love to show, and why. It opens your site, large.">
                 {p => <Textarea {...p} rows={3} maxLength={400} value={site.perspective || ""} placeholder="Quiet, warm work by young painters, hung where people actually sit with it." onChange={e => set({ perspective: e.target.value })} />}
               </Field>
@@ -341,12 +382,7 @@ export default function SiteEditorPage() {
               <Field label="Opening hours">
                 {p => <Textarea {...p} rows={2} maxLength={200} value={site.hours || ""} placeholder={"Mon–Fri 8:00–20:00\nSat–Sun 10:00–18:00"} onChange={e => set({ hours: e.target.value })} />}
               </Field>
-            </Card>
-          )}
-
-          {!venue && (
-            <Card padding="lg" className="flex flex-col gap-4">
-              <h2 className="font-display text-h3 text-fg">About</h2>
+          </>) : (<>
               <Field label="Artist statement" hint="One or two sentences. It shows large, in your headline type.">
                 {p => <Textarea {...p} rows={3} maxLength={400} value={site.statement || ""} onChange={e => set({ statement: e.target.value })} />}
               </Field>
@@ -367,40 +403,20 @@ export default function SiteEditorPage() {
                   <Plus size={14} aria-hidden /> Add a line
                 </Button>
               </div>
-            </Card>
-          )}
+          </>)}
         </div>
+      </Sheet>
 
-        {/* ── Live preview ── */}
-        <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-[calc(var(--shell-header)+1rem)]">
-          <div className="flex items-center gap-2">
-            <span className="font-ui text-label font-semibold text-fg">Preview</span>
-            {dirty && <span className="font-ui text-caption text-fg-3">Not saved yet</span>}
-            <div role="group" aria-label="Device" className="ml-auto flex gap-1 rounded-pill border-hair border-line bg-surface p-1">
-              {([["desktop", Monitor, "Computer"], ["phone", Smartphone, "Phone"]] as const).map(([k, Icon, l]) => (
-                <button key={k} type="button" aria-pressed={device === k} onClick={() => setDevice(k)}
-                  className={cn("inline-flex h-8 items-center gap-1.5 rounded-pill px-3 font-ui text-label font-semibold", device === k ? "bg-inverse text-on-inverse" : "text-fg-2 hover:text-fg")}>
-                  <Icon size={14} aria-hidden /> {l}
-                </button>
-              ))}
-            </div>
-          </div>
-          {username ? (
-            <div ref={box} className="overflow-hidden rounded-card border-outline border-ink bg-surface shadow-hard-2">
-              <div className="mx-auto" style={{ width: width * scale, height: (device === "desktop" ? 800 : 780) * scale }}>
-                <iframe ref={frame} title="Preview of your site" src={`/${username}?preview=1`} onLoad={push}
-                  style={{ width, height: device === "desktop" ? 800 : 780, transform: `scale(${scale})`, transformOrigin: "0 0" }}
-                  className="block border-0 bg-page" />
-              </div>
-            </div>
-          ) : (
-            <Card padding="lg">
-              <EmptyState title="Pick a username first" description="Your site lives at artomango.com/your-name. Choose the name in your profile, then come back."
-                action={<ButtonLink variant="secondary" href="/dashboard/profile">Go to your profile</ButtonLink>} />
-            </Card>
-          )}
+      {/* ── Publish ── */}
+      {showBar && (
+        <div className="am-bar-up fixed inset-x-0 z-nav mx-auto flex max-w-[640px] gap-3 border-t-hair border-line bg-page px-4 pb-3 pt-3 lg:left-[var(--shell-rail)]"
+          style={{ bottom: "var(--tabbar-space, 0px)" }}>
+          <button type="button" onClick={save} disabled={saving}
+            className="am-press inline-flex h-14 w-full items-center justify-center gap-2 rounded-control border-outline border-ink bg-mango font-ui text-control font-bold text-on-mango shadow-hard-2 disabled:opacity-60">
+            <Check size={18} aria-hidden /> {saving ? t("site.saving") : !hadSite ? t("site.publish_first") : t("site.publish")}
+          </button>
         </div>
-      </div>
+      )}
     </div>
   );
 }

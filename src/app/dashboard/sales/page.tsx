@@ -4,14 +4,14 @@
 // a short step-by-step flow; tapping a sale opens the full editor.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Download, Plus } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
-import { Button, Card, Chip, NeverEmpty, SearchField, Segmented, Skeleton, cn } from "@/components/ui";
+import { Button, Card, Chip, NeverEmpty, SearchField, Skeleton, cn } from "@/components/ui";
 import { Mat } from "@/components/public/PublicChrome";
 import { formatMoney as formatPrice } from "@/lib/format";
 import { type Sale, channelLabel, fmtDay, isCompleted, isWaiting, mainCurrency, net, statusKey } from "./money";
 import { SaleModal } from "./SaleModal";
+import { SalesHeader } from "./SalesHeader";
 import { type FlowClient, type FlowWork, SaleFlow } from "./SaleFlow";
 
 type View = "year" | "all" | "waiting";
@@ -19,7 +19,6 @@ const PAGE = 25;
 const yearOf = (d?: string | null) => (d || "").slice(0, 4);
 
 export default function SalesPage() {
-  const router = useRouter();
   const { t, tn } = useT();
   const [userId, setUserId] = useState<string | null>(null);
   const [sales, setSales] = useState<Sale[]>([]);
@@ -117,15 +116,7 @@ export default function SalesPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-[720px] flex-col gap-5">
-      <header className="flex flex-col gap-1">
-        <h1 className="font-display text-display leading-none text-fg">{t("sales.title")}</h1>
-        <p className="font-ui text-body text-fg-2">
-          {loading ? "\u00a0" : year.count ? t("sales.year", { sum: formatPrice(year.total, currency) || "", works: tn("works.count", year.count) }) : t("sales.year_none")}
-        </p>
-      </header>
-      <Segmented label={t("sales.title")} value="sales" className="w-full [&>button]:flex-1"
-        onChange={v => { if (v === "collectors") router.push("/dashboard/clients"); if (v === "agreements") router.push("/dashboard/contracts"); }}
-        options={[{ value: "sales", label: t("sales.tab_sales") }, { value: "collectors", label: t("sales.tab_collectors") }, { value: "agreements", label: t("sales.tab_agreements") }]} />
+      <SalesHeader tab="sales" line={loading ? "\u00a0" : year.count ? t("sales.year", { sum: formatPrice(year.total, currency) || "", works: tn("works.count", year.count) }) : t("sales.year_none")} />
 
       {error && <p role="alert" className="font-ui text-body-sm text-bad">{error}</p>}
 

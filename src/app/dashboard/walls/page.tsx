@@ -198,7 +198,7 @@ function ShowCard({ e, live }: { e: WallEntry; live?: boolean }) {
           <Link href={`/dashboard/labels/make?deal=${e.deal_id}&back=/dashboard/walls`} className="inline-flex items-center gap-1 font-ui text-label font-semibold text-fg-2 hover:text-fg">
             <QrCode size={14} aria-hidden /> Wall labels
           </Link>
-          <Link href={`/dashboard/inbox?tab=deals&deal=${e.deal_id}`} className="inline-flex items-center gap-1 font-ui text-label font-semibold text-fg-2 hover:text-fg">
+          <Link href={`/dashboard/inbox/deals?deal=${e.deal_id}`} className="inline-flex items-center gap-1 font-ui text-label font-semibold text-fg-2 hover:text-fg">
             Deal and agreement <ArrowRight size={14} aria-hidden />
           </Link>
         </div>
@@ -227,7 +227,7 @@ function PostCard({ p, busy, onClose }: { p: WallPost; busy: boolean; onClose: (
         {p.location && <p className="truncate font-ui text-caption text-fg-3">{p.location}</p>}
         <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
           {p.offers
-            ? <ButtonLink href="/dashboard/inbox?tab=deals" size="sm" variant="primary">See {p.offers} {p.offers === 1 ? "offer" : "offers"}</ButtonLink>
+            ? <ButtonLink href="/dashboard/inbox/deals" size="sm" variant="primary">See {p.offers} {p.offers === 1 ? "offer" : "offers"}</ButtonLink>
             : <span className="mr-auto font-ui text-body-sm text-fg-3">No offers yet</span>}
           <Button size="sm" variant="ghost" disabled={busy} onClick={onClose}>Close it</Button>
         </div>

@@ -9,19 +9,21 @@
 // tell us which café to invite.
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Crosshair, ImageOff, MapPin, MessageSquare, Plus, Store } from "lucide-react";
-import { Hint } from "@/components/journey/Hint";
+import { ArrowRight, Check, Crosshair, ImageOff, MapPin, MessageSquare, Plus, Send, Store } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import MessageModal from "@/components/MessageModal";
 import { OfferWorkModal, type OfferTarget } from "@/components/OfferWorkModal";
 import {
-  Alert, Avatar, Badge, Button, ButtonLink, Card, Chip, EmptyState, Field, Input, Modal, PageHeader, Skeleton, Tabs, Textarea, cn,
+  Alert, Avatar, Badge, Button, ButtonLink, Card, Chip, EmptyState, Field, Input, ListSection, Modal, NeverEmpty, Row, RowIcon, Skeleton, Textarea, cn,
 } from "@/components/ui";
 import { type FeedItem, deleteItem, isLive, isPast, loadFeed, wallDetails, wallTermsLine, wantsArt, wantsPlace, whenLine } from "../scene/feed";
 import { SceneDetail } from "../scene/SceneDetail";
 import { SceneMap } from "../scene/SceneMap";
 import { PostFlow } from "../scene/PostFlow";
 import { type Project, PROJECT_COLS, KIND_SHORT, dateLine, placeLine, publicProjectHref } from "@/lib/projects";
+import { useT } from "@/lib/i18n";
+import { formatDay } from "@/lib/format";
+import { Map as MapIcon, List as ListIcon } from "lucide-react";
 import { type PlaceArtwork, WALL_LABEL, cityOf, isSold, missingForWall, sameCity, wallReady, workLine } from "@/lib/places";
 
 type View = "list" | "map";
@@ -47,7 +49,10 @@ export default function LookingPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const { t, tn, locale } = useT();
   const [view, setView] = useState<View>("list");
+  type KindFilter = "all" | "walls" | "calls" | "shows";
+  const [kind, setKind] = useState<KindFilter>("all");
   const [scope, setScope] = useState<Scope>("near");
   const [spot, setSpot] = useState<Spot | null>(null);
   const [locating, setLocating] = useState(false);
@@ -142,12 +147,14 @@ export default function LookingPage() {
 
   const posts = useMemo(() => items
     .filter(i => i.userId !== userId && isLive(i) && !isPast(i))
-    .filter(i => (venue ? wantsPlace(i) : wantsArt(i)))
+    .filter(i => (venue ? wantsPlace(i)
+      : kind === "shows" ? i.kind === "show"
+      : wantsArt(i) && (kind === "all" || (kind === "walls" ? i.source === "pool" : i.source === "scene"))))
     .filter(i => inScope(i.where, i.lat, i.lng))
     // Wall posts first, then the newest.
     .sort((a, b) => Number(b.raw.request_type === "walls") - Number(a.raw.request_type === "walls")),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [items, userId, venue, scope, spot, city]);
+  [items, userId, venue, scope, spot, city, kind]);
 
   const everywhereCount = useMemo(() => items.filter(i => i.userId !== userId && isLive(i) && !isPast(i) && (venue ? wantsPlace(i) : wantsArt(i))).length, [items, userId, venue]);
   const nearWorks = useMemo(() => openWorks.filter(a => inScope(a.artist?.location)),
@@ -187,19 +194,17 @@ export default function LookingPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title={venue ? "Find artists" : "Looking for art"}
-        description={curator
-          ? "Artists looking for a place to show, and works you could add to a project."
-          : venue
-          ? "Artists looking for a place to show, and works that are ready for your walls."
-          : "Cafés, galleries and venues that want art on their walls right now."}
-        actions={venue && !curator
-          ? <Button variant="primary" onClick={() => setPosting(true)}><Plus size={16} aria-hidden /> Post your walls</Button>
-          : undefined}
-      />
-
-      {!venue && <Hint id="looking" title="Places that want art right now.">Tap Offer a work on any of them: pick up to three works, and they get your offer by email. You'll see every step in Deals.</Hint>}
+      <header className="flex items-start justify-between gap-3 pt-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="font-display text-display leading-none text-fg">{venue ? t("artists.title") : t("places.title")}</h1>
+          <p className="font-ui text-body text-fg-2">
+            {loading ? "\u00a0" : [scope === "near" && city ? city : scope === "here" ? t("places.near_me") : t("places.everywhere"), !venue ? tn("places.want", posts.length) : null].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+        {venue && !curator
+          ? <Button variant="primary" className="am-press shrink-0" onClick={() => setPosting(true)}><Plus size={16} aria-hidden /> {t("artists.post_walls")}</Button>
+          : !venue ? <Button variant="secondary" className="am-press shrink-0 shadow-hard-1" onClick={() => setPosting(true)}><Plus size={18} aria-hidden /> {t("places.post")}</Button> : null}
+      </header>
 
       {work && !venue && (
         <Alert tone="info">
@@ -208,18 +213,26 @@ export default function LookingPage() {
       )}
       {error && <Alert tone="bad">{error}</Alert>}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Where">
-          {city && <Chip selected={scope === "near"} onClick={() => setScope("near")} className="shrink-0"><MapPin size={14} aria-hidden /> {city}</Chip>}
-          <Chip selected={scope === "here"} onClick={() => (spot ? setScope("here") : locateMe())} className="shrink-0" disabled={locating}>
-            <Crosshair size={14} aria-hidden /> {locating ? "Finding you…" : "Near me"}
-          </Chip>
-          <Chip selected={scope === "everywhere"} onClick={() => setScope("everywhere")} className="shrink-0">Everywhere</Chip>
-        </div>
-        <Tabs<View> label="View" value={view} onChange={setView} items={[{ value: "list", label: "List" }, { value: "map", label: "Map" }]} className="self-start sm:self-auto" />
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label={t("places.title")}>
+        {!venue && (["all", "walls", "calls", "shows"] as KindFilter[]).map(k => (
+          <Chip key={k} selected={kind === k} onClick={() => setKind(k)} className="am-press h-11 shrink-0 px-5 text-body">{t(`places.${k}` as "places.all")}</Chip>
+        ))}
+        {city && venue && <Chip selected={scope === "near"} onClick={() => setScope("near")} className="shrink-0"><MapPin size={14} aria-hidden /> {city}</Chip>}
+        <Chip selected={scope === "here"} onClick={() => (spot ? setScope("here") : locateMe())} className="am-press h-11 shrink-0" disabled={locating}>
+          <Crosshair size={14} aria-hidden /> {locating ? "…" : t("places.near_me")}
+        </Chip>
+        <Chip selected={scope === "everywhere"} onClick={() => setScope(scope === "everywhere" && city ? "near" : "everywhere")} className="am-press h-11 shrink-0">{t("places.everywhere")}</Chip>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+      {/* List | Map: a floating pill above the tab bar, like the Main design. */}
+      {!loading && (
+        <button type="button" onClick={() => setView(view === "map" ? "list" : "map")}
+          className="am-press fixed bottom-[calc(1rem+var(--tabbar-space,0px))] left-1/2 z-dropdown inline-flex h-12 -translate-x-1/2 items-center gap-2 rounded-pill bg-ink px-5 font-ui text-body font-bold text-surface shadow-hard-2 lg:left-[calc(50%+var(--shell-rail)/2)]">
+          {view === "map" ? <><ListIcon size={18} aria-hidden /> {t("places.list")}</> : <><MapIcon size={18} aria-hidden /> {t("places.map")}</>}
+        </button>
+      )}
+
+      <div className={cn("grid gap-6 pb-16", venue ? "" : "mx-auto w-full max-w-[720px]")}>
         <div className="flex flex-col gap-4">
           {!venue && !loading && view === "list" && joinable.length > 0 && (
             <section aria-labelledby="projects-open" className="flex flex-col gap-3">
@@ -239,7 +252,7 @@ export default function LookingPage() {
                       <span className="font-ui text-body-sm text-fg-2">{pr.owner?.full_name || "A curator"} · {placeLine(pr)}</span>
                       <div className="mt-3 flex items-center gap-2">
                         {pr.offered ? (
-                          <ButtonLink size="sm" variant="secondary" href="/dashboard/inbox?tab=deals"><Check size={14} aria-hidden /> Offered</ButtonLink>
+                          <ButtonLink size="sm" variant="secondary" href="/dashboard/inbox/deals"><Check size={14} aria-hidden /> Offered</ButtonLink>
                         ) : (
                           <Button size="sm" variant="primary" onClick={() => setOffer({ recipientId: pr.owner_id, name: pr.owner?.full_name || "the curator", avatar: pr.owner?.avatar_url, projectId: pr.id, contextTitle: pr.title })}>
                             Offer your work
@@ -271,9 +284,9 @@ export default function LookingPage() {
             )
           ) : (
             <>
-              <p className="font-ui text-body-sm text-fg-3">
-                <span className="font-semibold tabular-nums text-fg">{posts.length}</span> {venue ? (posts.length === 1 ? "artist" : "artists") : (posts.length === 1 ? "place" : "places")} {placeName}
-              </p>
+              {venue && <p className="font-ui text-body-sm text-fg-3">
+                <span className="font-semibold tabular-nums text-fg">{posts.length}</span> {posts.length === 1 ? "artist" : "artists"} {placeName}
+              </p>}
               <ul className="flex flex-col gap-4">
                 {posts.map(i => (
                   <WantCard key={i.key} item={i} venueView={venue} actLabel={curator ? "Invite to project" : undefined} onOpen={() => setOpen(i)}
@@ -318,15 +331,10 @@ export default function LookingPage() {
           )}
         </div>
 
-        {!venue && (
-          <aside className="flex flex-col gap-4 lg:sticky lg:top-[calc(var(--shell-header)+24px)]">
-            <ReadyCard works={myWorks} ready={ready.length} open={open_.length} loading={loading} />
-            <Card padding="md" className="flex flex-col gap-2">
-              <h2 className="font-ui text-body font-semibold text-fg">Know a café that should have art?</h2>
-              <p className="font-ui text-body-sm text-fg-2">Tell us and we&rsquo;ll invite them. When they join, you&rsquo;ll see them here.</p>
-              <Button variant="secondary" size="sm" className="self-start" onClick={() => setSuggesting(true)}>Suggest a place</Button>
-            </Card>
-          </aside>
+        {!venue && !loading && posts.length > 0 && (
+          <ListSection>
+            <Row lead={<RowIcon><Store size={18} aria-hidden /></RowIcon>} title={t("places.know")} sub={t("places.know_sub")} onClick={() => setSuggesting(true)} />
+          </ListSection>
         )}
       </div>
 
@@ -371,73 +379,79 @@ export default function LookingPage() {
   );
 }
 
-// ── One venue (or artist) asking ────────────────────────────────────
+// ── One venue (or artist) asking (handoff AR-PLACES card) ───────────
+const WALLS = [["#E9DCC4", "#C65A2E", "#1F3A5F", "#DCE8DF"], ["#DCE3DC", "#1F3A5F", "#E9DFC4", "#3E6B4B"], ["#EFE3E3", "#2E3C5A", "#F2A900", "#E9DFC4"]];
+/** No photo yet: a drawn wall with frames, so the card never looks empty. */
+function WallArt({ seed }: { seed: string }) {
+  const w = WALLS[seed.charCodeAt(seed.length - 1) % WALLS.length];
+  return (
+    <span aria-hidden className="relative block h-full w-full" style={{ background: w[0] }}>
+      <span className="absolute inset-x-0 bottom-0 h-1/4" style={{ background: "#B89B74" }} />
+      <span className="absolute inset-x-[12%] bottom-[27%] h-1.5 rounded-sm" style={{ background: "#6B5038" }} />
+      {[w[1], w[2], w[3]].map((c, i) => (
+        <span key={i} className="absolute top-[14%] grid h-[42%] w-[20%] place-items-center border-[3px]" style={{ left: `${14 + i * 27}%`, borderColor: "#3A3128", background: i === 1 ? c : "#F4EDE0" }}>
+          <span className="h-1/3 w-1/2" style={{ background: i === 1 ? "#F0B23E" : c }} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function WantCard({ item, venueView, actLabel, onOpen, onAct }: { item: FeedItem; venueView: boolean; actLabel?: string; onOpen: () => void; onAct: () => void }) {
+  const { t, locale } = useT();
   const name = item.poster?.full_name || (venueView ? "An artist" : "A venue");
-  const terms = wallTermsLine(wallDetails(item));
-  const when = whenLine(item);
+  const d = wallDetails(item);
+  const terms = [item.where, d.wall, d.sells === true ? t("places.sells") : d.sells === false ? t("places.display") : null,
+    d.sells && d.commission != null ? t("places.commission", { n: d.commission }) : null, d.duration].filter(Boolean).join(" · ");
+  const when = item.deadline ? t("places.apply_by", { date: formatDay(item.deadline, locale).replace(/^\S+\s/, "") }) : whenLine(item);
   const cover = item.images[0];
   return (
-    <li className="flex flex-col overflow-hidden rounded-card border-hair border-line bg-surface sm:flex-row">
-      <button type="button" onClick={onOpen} aria-label={`Open ${item.title}`}
-        className="grid shrink-0 place-items-center border-b-hair border-line bg-sunken sm:w-44 sm:border-b-0 sm:border-r-hair">
+    <li className="flex flex-col gap-4 rounded-card border-hair border-line bg-surface p-4 sm:p-5">
+      <button type="button" onClick={onOpen} aria-label={`${t("places.details")}: ${name}`}
+        className="am-press block aspect-[16/7] w-full overflow-hidden rounded-control bg-sunken">
         {cover
           // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={cover} alt="" loading="lazy" className="max-h-44 w-full object-cover sm:h-full" />
-          : <span className="flex h-28 items-center sm:h-full"><Avatar name={name} src={item.poster?.avatar_url} size="lg" /></span>}
+          ? <img src={cover} alt="" loading="lazy" className="h-full w-full object-cover" />
+          : <WallArt seed={item.id} />}
       </button>
-      <div className="flex min-w-0 flex-1 flex-col gap-2 p-4">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge tone={item.raw?.request_type === "walls" ? "mango" : "neutral"}>{item.typeLabel}</Badge>
-          {when && <span className="font-ui text-caption text-fg-3">{when}</span>}
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <button type="button" onClick={onOpen} className="min-w-0 text-left focus-visible:outline-none">
+            <h3 className="truncate font-display text-h2 leading-tight text-fg">{name}</h3>
+          </button>
+          {when && <span className="shrink-0 rounded-pill bg-mango-soft px-3 py-1 font-ui text-label font-semibold text-fg">{when}</span>}
         </div>
-        <button type="button" onClick={onOpen} className="text-left focus-visible:outline-none">
-          <h3 className="font-display text-h3 leading-tight text-fg hover:underline">{item.title}</h3>
-        </button>
-        <p className="flex min-w-0 items-center gap-1.5 font-ui text-body-sm text-fg-2">
-          <span className="truncate font-semibold">{name}</span>
-          {item.where && <><span aria-hidden className="text-fg-3">·</span><MapPin size={13} aria-hidden className="shrink-0 text-fg-3" /><span className="truncate">{item.where}</span></>}
-        </p>
-        {terms && <p className="font-ui text-body-sm text-fg-3">{terms}</p>}
-        {!terms && item.description && <p className="line-clamp-2 font-ui text-body-sm text-fg-3">{item.description}</p>}
-        <div className="mt-auto flex flex-wrap gap-2 pt-1">
-          <Button variant="primary" size="sm" onClick={onAct}>
-            {actLabel || (venueView ? "Request works" : "Offer a work")}
-          </Button>
-          <Button variant="ghost" size="sm" onClick={onOpen}>Details</Button>
-        </div>
+        {terms ? <p className="font-ui text-body text-fg-2">{terms}</p>
+          : item.description ? <p className="line-clamp-2 font-ui text-body text-fg-2">{item.description}</p> : null}
+      </div>
+      <div className="flex items-center gap-2">
+        <Button variant="primary" className="am-press h-12 flex-1" onClick={onAct}>
+          <Send size={18} aria-hidden /> {actLabel || (venueView ? "Request works" : t("places.offer"))}
+        </Button>
+        <Button variant="ghost" className="am-press h-12 px-5" onClick={onOpen}>{t("places.details")}</Button>
       </div>
     </li>
   );
 }
 
 // ── Honest empty state for artists ──────────────────────────────────
-function QuietHere({ city, placeName, elsewhere, onEverywhere, onSuggest, ready, total }: {
+function QuietHere({ city, elsewhere, onEverywhere, onSuggest, ready, total }: {
   city: string; placeName: string; elsewhere: number; onEverywhere: () => void; onSuggest: () => void; ready: number; total: number;
 }) {
+  const { t, tn } = useT();
   return (
-    <Card padding="lg" className="flex flex-col gap-4">
-      <span className="font-ui text-caption font-semibold uppercase tracking-wide text-fg-3">Early days</span>
-      <h2 className="font-display text-h2 leading-tight text-fg">
-        No venues are posting {city ? `in ${city}` : placeName} yet
-      </h2>
-      <p className="max-w-prose font-ui text-body text-fg-2">
-        Artomango is new, and we&rsquo;re inviting cafés, bars and galleries now. Venues join for the art, so every ready work
-        you add helps us bring them in. Get yours ready and you&rsquo;ll be first in line when they post.
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <ButtonLink variant="primary" href={total === 0 ? "/dashboard/artworks/new" : "/dashboard/works"}>
-          {total === 0 ? "Add your first work" : ready < total ? "Get more works ready" : "See your works"} <ArrowRight size={15} aria-hidden />
-        </ButtonLink>
-        <Button variant="secondary" onClick={onSuggest}><Store size={15} aria-hidden /> Suggest a café we should invite</Button>
-      </div>
-      {elsewhere > 0 && (
-        <button type="button" onClick={onEverywhere} className="self-start font-ui text-body-sm font-semibold text-fg underline underline-offset-4">
-          See {elsewhere} {elsewhere === 1 ? "place" : "places"} in other cities
-        </button>
-      )}
-    </Card>
+    <NeverEmpty exampleLabel={t("places.early")}
+      example={<div className="aspect-[16/7] overflow-hidden rounded-control"><WallArt seed="q" /></div>}
+      title={city ? t("places.quiet_title", { city }) : t("places.quiet_title_any")}
+      body={t("places.quiet_body")}
+      action={<ButtonLink variant="primary" className="am-press" href={total === 0 ? "/dashboard/artworks/new" : "/dashboard/works"}>
+        {total === 0 ? t("next.first_cta") : t("places.quiet_works")} <ArrowRight size={15} aria-hidden />
+      </ButtonLink>}
+      secondary={<Button variant="secondary" className="am-press" onClick={onSuggest}><Store size={15} aria-hidden /> {t("places.suggest")}</Button>}
+      widen={elsewhere > 0 ? <Chip onClick={onEverywhere}>{tn("places.elsewhere", elsewhere)}</Chip> : undefined}
+    />
   );
+  void ready;
 }
 
 // ── Your works, ready to place ──────────────────────────────────────

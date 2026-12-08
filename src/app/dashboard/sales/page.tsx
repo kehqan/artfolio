@@ -3,11 +3,13 @@
 // and every sale with what you keep after commission. Recording a sale is
 // a short step-by-step flow; tapping a sale opens the full editor.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Plus } from "lucide-react";
-import { Hint } from "@/components/journey/Hint";
+import { Check, Download, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useT } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
-import { Button, Card, EmptyState, PageHeader, SearchField, Skeleton, Tabs, cn } from "@/components/ui";
-import { Mat, formatPrice } from "@/components/public/PublicChrome";
+import { Button, Card, Chip, NeverEmpty, SearchField, Segmented, Skeleton, cn } from "@/components/ui";
+import { Mat } from "@/components/public/PublicChrome";
+import { formatMoney as formatPrice } from "@/lib/format";
 import { type Sale, channelLabel, fmtDay, isCompleted, isWaiting, mainCurrency, net, statusKey } from "./money";
 import { SaleModal } from "./SaleModal";
 import { type FlowClient, type FlowWork, SaleFlow } from "./SaleFlow";
@@ -17,6 +19,8 @@ const PAGE = 25;
 const yearOf = (d?: string | null) => (d || "").slice(0, 4);
 
 export default function SalesPage() {
+  const router = useRouter();
+  const { t, tn } = useT();
   const [userId, setUserId] = useState<string | null>(null);
   const [sales, setSales] = useState<Sale[]>([]);
   const [works, setWorks] = useState<FlowWork[]>([]);
@@ -100,57 +104,44 @@ export default function SalesPage() {
 
   const record = () => setFlow({});
 
-  return (
-    <div className="flex flex-col gap-8">
-      <PageHeader
-        title="Sales"
-        description="What you've sold, and what's still to be paid."
-        actions={<Button variant="primary" onClick={record}><Plus size={16} aria-hidden /> Record a sale</Button>}
-      />
+  // One CSV for the accountant: every sale, what was paid and what you kept.
+  function exportCsv() {
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const head = ["date", "work", "buyer", "price", "currency", "status", "channel", "commission_%", "you_keep"];
+    const lines = sales.map(s => [s.sale_date, s.artworks?.title, buyerOf(s), s.sale_price, s.currency || currency, s.status, channelLabel(s.channel), s.commission_percentage ?? "", Math.round(net(s))].map(esc).join(","));
+    const blob = new Blob(["\ufeff" + [head.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = `artomango-sales-${thisYear}.csv`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
 
-      {sales.length > 0 && <Hint id="sales" title="Sold something?">Record it in a few taps. We fill in the price from the work, and the venue and its commission if it sold through a deal.</Hint>}
+  return (
+    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-5">
+      <header className="flex flex-col gap-1">
+        <h1 className="font-display text-display leading-none text-fg">{t("sales.title")}</h1>
+        <p className="font-ui text-body text-fg-2">
+          {loading ? "\u00a0" : year.count ? t("sales.year", { sum: formatPrice(year.total, currency) || "", works: tn("works.count", year.count) }) : t("sales.year_none")}
+        </p>
+      </header>
+      <Segmented label={t("sales.title")} value="sales" className="w-full [&>button]:flex-1"
+        onChange={v => { if (v === "collectors") router.push("/dashboard/clients"); if (v === "agreements") router.push("/dashboard/contracts"); }}
+        options={[{ value: "sales", label: t("sales.tab_sales") }, { value: "collectors", label: t("sales.tab_collectors") }, { value: "agreements", label: t("sales.tab_agreements") }]} />
 
       {error && <p role="alert" className="font-ui text-body-sm text-bad">{error}</p>}
 
       {loading ? (
         <div className="flex flex-col gap-4"><Skeleton className="h-48 rounded-card" /><Skeleton className="h-64 rounded-card" /></div>
       ) : sales.length === 0 ? (
-        <EmptyState
-          title="No sales yet"
-          description="When a work sells, record it here in a few taps. We mark the work as sold, save the buyer as a collector and keep your totals right."
-          action={<Button variant="primary" onClick={record}><Plus size={15} aria-hidden /> Record your first sale</Button>}
-        />
+        <NeverEmpty title={t("sales.empty_title")} body={t("sales.empty_body")}
+          action={<Button variant="primary" className="am-press" onClick={record}><Plus size={16} aria-hidden /> {t("sales.record")}</Button>} />
       ) : (
         <>
-          {/* The year, in one line and one small chart. */}
-          <Card padding="none" className="grid overflow-hidden md:grid-cols-[1fr_1.1fr]">
-            <div className="flex flex-col justify-center gap-2 p-6 sm:p-8">
-              <span className="font-ui text-caption font-semibold uppercase tracking-[0.12em] text-fg-3">{thisYear} so far</span>
-              <span className="font-display text-[56px] font-extrabold leading-none tabular-nums text-fg sm:text-[68px]">{formatPrice(year.total, currency)}</span>
-              <span className="font-ui text-body text-fg-2">
-                {year.count === 0 ? "No paid sales yet this year." : <>from {year.count} {year.count === 1 ? "work" : "works"}{year.kept < year.total - 0.5 && <>, and you kept <strong className="tabular-nums text-fg">{formatPrice(Math.round(year.kept), currency)}</strong> after commission</>}.</>}
-              </span>
-              {year.other > 0 && <span className="font-ui text-caption text-fg-3">{year.other} {year.other === 1 ? "sale" : "sales"} in another currency not counted.</span>}
-            </div>
-            <div className="flex h-48 items-end gap-1.5 border-t-hair border-line bg-sunken px-5 pb-4 pt-6 md:h-auto md:border-l-hair md:border-t-0"
-              role="img" aria-label={`Paid sales per month in ${thisYear}: ${year.months.filter(m => !m.future).map(m => `${m.label} ${formatPrice(m.value, currency)}`).join(", ")}`}>
-              {year.months.map((m, i) => (
-                <div key={m.key} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
-                  <div title={`${m.label}: ${formatPrice(m.value, currency)}`}
-                    className={cn("w-full rounded-t-[4px]", i === new Date().getMonth() ? "border-outline border-ink bg-mango" : m.value ? "bg-ink" : m.future ? "bg-transparent" : "bg-line")}
-                    style={{ height: m.value ? `${Math.max(5, (m.value / year.max) * 100)}%` : "3px" }} />
-                  <span className={cn("font-ui text-caption", m.future ? "text-fg-disabled" : "text-fg-3")}>{m.label.slice(0, 1)}<span className="hidden lg:inline">{m.label.slice(1)}</span></span>
-                </div>
-              ))}
-            </div>
-          </Card>
-
           {/* Money that's on its way. */}
           {waiting.length > 0 && view !== "waiting" && (
             <section className="flex flex-col gap-3" aria-labelledby="waiting-h">
               <div className="flex items-baseline justify-between gap-3">
-                <h2 id="waiting-h" className="font-display text-h3 text-fg">Waiting for payment</h2>
-                {waitingTotal > 0 && <span className="font-ui text-body-sm tabular-nums text-fg-3">{formatPrice(waitingTotal, currency)} to come</span>}
+                <h2 id="waiting-h" className="font-display text-h3 text-fg">{t("sales.waiting")}</h2>
+                {waitingTotal > 0 && <span className="font-ui text-body-sm tabular-nums text-fg-3">{t("sales.to_come", { sum: formatPrice(waitingTotal, currency) || "" })}</span>}
               </div>
               <Card padding="none" className="overflow-hidden border-ink bg-mango-soft">
                 <ul className="divide-y divide-line">
@@ -160,12 +151,12 @@ export default function SalesPage() {
                         <Mat src={s.artworks?.images?.[0]} alt={s.artworks?.title || "Sale"} className="h-12 w-12 shrink-0 rounded-control" pad="p-1" />
                         <span className="flex min-w-0 flex-col gap-0.5">
                           <span className="truncate font-ui text-body font-semibold text-fg">{s.artworks?.title || "A work not in Artomango"}</span>
-                          <span className="truncate font-ui text-body-sm text-fg-2">{[buyerOf(s) || "Buyer not added", fmtDay(s.sale_date)].filter(Boolean).join(" · ")}</span>
+                          <span className="truncate font-ui text-body-sm text-fg-2">{[buyerOf(s) || t("sales.no_buyer"), fmtDay(s.sale_date)].filter(Boolean).join(" · ")}</span>
                         </span>
                       </button>
                       <span className="hidden font-ui text-body tabular-nums text-fg sm:block">{formatPrice(Number(s.sale_price) || 0, s.currency || currency)}</span>
                       <Button size="sm" variant="secondary" disabled={paying === s.id} onClick={() => markPaid(s)}>
-                        <Check size={14} aria-hidden /> {paying === s.id ? "Saving…" : "Mark as paid"}
+                        <Check size={14} aria-hidden /> {paying === s.id ? t("common.one_moment") : t("sales.mark_paid")}
                       </Button>
                     </li>
                   ))}
@@ -176,8 +167,13 @@ export default function SalesPage() {
 
           <section className="flex flex-col gap-4" aria-label="Your sales">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <Tabs label="Show" value={view} onChange={v => { setView(v); setShown(PAGE); }}
-                items={[{ value: "year", label: "This year" }, { value: "all", label: "All" }, { value: "waiting", label: "Waiting", count: waiting.length || undefined }]} />
+              <div className="flex gap-2" role="group">
+                {(["year", "all", "waiting"] as View[]).map(v => (
+                  <Chip key={v} selected={view === v} onClick={() => { setView(v); setShown(PAGE); }}>
+                    {t(v === "year" ? "sales.f_year" : v === "all" ? "sales.f_all" : "sales.f_waiting")}{v === "waiting" && waiting.length ? ` · ${waiting.length}` : ""}
+                  </Chip>
+                ))}
+              </div>
               {sales.length > 10 && <SearchField value={search} onChange={v => { setSearch(v); setShown(PAGE); }} placeholder="Search works or buyers" className="sm:w-72" />}
             </div>
 
@@ -199,14 +195,14 @@ export default function SalesPage() {
                           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                             <span className="truncate font-ui text-body font-semibold text-fg">{s.artworks?.title || "A work not in Artomango"}</span>
                             <span className="truncate font-ui text-body-sm text-fg-3">
-                              {[buyerOf(s) || "Buyer not added", channelLabel(s.channel), fmtDay(s.sale_date)].filter(Boolean).join(" · ")}
+                              {[buyerOf(s) || t("sales.no_buyer"), channelLabel(s.channel), fmtDay(s.sale_date)].filter(Boolean).join(" · ")}
                             </span>
                           </span>
                           <span className="flex shrink-0 flex-col items-end gap-0.5">
                             <span className={cn("font-ui text-body font-semibold tabular-nums text-fg", cancelled && "line-through")}>{formatPrice(Number(s.sale_price) || 0, cur)}</span>
                             {cancelled ? <span className="font-ui text-caption text-fg-3">Cancelled</span>
                               : isWaiting(s) ? <span className="font-ui text-caption text-warn">Waiting</span>
-                              : fee > 0 ? <span className="font-ui text-caption tabular-nums text-fg-3">You keep {formatPrice(Math.round(net(s)), cur)}</span> : null}
+                              : fee > 0 ? <span className="font-ui text-caption tabular-nums text-fg-3">{t("sales.you_keep", { sum: formatPrice(Math.round(net(s)), cur) || "" })}</span> : null}
                           </span>
                         </button>
                       </li>
@@ -221,6 +217,11 @@ export default function SalesPage() {
               </Card>
             )}
           </section>
+          <div className="grid grid-cols-2 gap-3">
+            <Button variant="primary" className="am-press h-14" onClick={record}><Plus size={18} aria-hidden /> {t("sales.record")}</Button>
+            <Button variant="secondary" className="am-press h-14 shadow-hard-1" onClick={exportCsv}><Download size={18} aria-hidden /> {t("sales.export")}</Button>
+          </div>
+          <p className="rounded-card bg-sunken px-4 py-3 font-ui text-body-sm text-fg-2">{t("sales.note")}</p>
         </>
       )}
 

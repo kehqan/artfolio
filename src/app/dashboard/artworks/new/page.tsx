@@ -26,8 +26,10 @@ import { Burst } from "@/components/journey/Burst";
 import { IMAGE_CACHE_SECONDS, isPicture, photoProblem, prepareImage, uploadable } from "@/lib/image";
 import { track } from "@/lib/analytics";
 import { insertOnce, newId } from "@/lib/once";
+import { useT } from "@/lib/i18n";
+import { formatMoney } from "@/lib/format";
 
-type Step = "photos" | "title" | "finished" | "medium" | "size" | "year" | "price" | "wall" | "done";
+type Step = "photos" | "details" | "title" | "finished" | "medium" | "size" | "year" | "price" | "wall" | "done";
 
 const MEDIUMS: { label: string; type: ArtType }[] = [
   { label: "Oil", type: "physical" }, { label: "Acrylic", type: "physical" }, { label: "Watercolour", type: "physical" },
@@ -45,7 +47,7 @@ export default function AddWorkPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [finishId, setFinishId] = useState<string | null>(null);
   const [work, setWork] = useState<Work | null>(null);     // set once saved
-  const [steps, setSteps] = useState<Step[]>(["photos", "title", "finished", "medium", "size", "year", "price", "wall", "done"]);
+  const [steps, setSteps] = useState<Step[]>(["photos", "details", "size", "done"]);
   const [at, setAt] = useState(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -58,7 +60,15 @@ export default function AddWorkPage() {
   const [artType, setArtType] = useState<ArtType>("physical");
   const [w, setW] = useState(""); const [h, setH] = useState(""); const [d, setD] = useState("");
   const [year, setYear] = useState("");
-  const [price, setPrice] = useState(""); const [currency, setCurrency] = useState("EUR");
+  const [price, setPrice] = useState(""); const [currency, setCurrency] = useState("CZK");
+  const [lastMedium, setLastMedium] = useState("");
+  const [range, setRange] = useState<[number, number] | null>(null);
+  const [priceMode, setPriceMode] = useState<"price" | "nfs" | "unknown">("price");
+  const [openWall, setOpenWall] = useState(true);
+  const [mediumOther, setMediumOther] = useState(false);
+  const [yearOther, setYearOther] = useState(false);
+  const [priceOther, setPriceOther] = useState(false);
+  const { t, locale } = useT();
 
   const uploads = useRef<Record<string, Promise<string | null>>>({});
   // Picked once: a second tap or a retry on a bad connection can't save the work twice.
@@ -75,6 +85,11 @@ export default function AddWorkPage() {
       const { data: last } = await sb.from("artworks").select("currency").eq("user_id", user.id)
         .not("currency", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (last?.currency) setCurrency(String(last.currency).toUpperCase());
+      const { data: mine } = await sb.from("artworks").select("medium, price, currency, created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(60);
+      const ms = (mine || []) as { medium: string | null; price: number | null; currency: string | null }[];
+      setLastMedium(ms.find(m => m.medium)?.medium || "");
+      const prices = ms.filter(m => m.price != null && (!m.currency || m.currency.toUpperCase() === (last?.currency || "CZK").toUpperCase())).map(m => Number(m.price)).sort((a, b) => a - b);
+      if (prices.length) setRange([prices[0], prices[prices.length - 1]]);
       if (!finish) return;
       const { data: a } = await sb.from("artworks").select("*").eq("id", finish).eq("user_id", user.id).maybeSingle();
       if (!a) { setFinishId(null); return; }
@@ -95,6 +110,7 @@ export default function AddWorkPage() {
   const step = steps[at];
   const { win } = useJourney();
   const [first, setFirst] = useState(false);
+  const [camOk, setCamOk] = useState<boolean | null>(null);
 
   // The very first work in the studio gets a small moment.
   useEffect(() => {
@@ -124,11 +140,11 @@ export default function AddWorkPage() {
   }
 
   // ── Photos: upload as soon as they're picked ──
-  function addPhotos(files: FileList | null) {
+  function addPhotos(files: FileList | File[] | null) {
     if (!files || !userId) return;
     const sb = createClient();
     const picked = Array.from(files).filter(isPicture).slice(0, MAX_IMAGES - photos.length);
-    if (!picked.length && files.length) { setError("Pick a photo: JPG, PNG, WebP or an iPhone photo."); return; }
+    if (!picked.length && Array.from(files).length) { setError("Pick a photo: JPG, PNG, WebP or an iPhone photo."); return; }
     const added = picked.map((f, i) => {
       const key = `${Date.now()}-${i}-${f.name}`;
       // Shrunk and turned into WebP first (lib/image), then uploaded.
@@ -185,6 +201,31 @@ export default function AddWorkPage() {
     next();
   }
 
+  // One screen of details (W5): title, medium, year, price, open to a wall.
+  async function saveDetails(skipAll = false) {
+    if (!userId || busy) return;
+    const fields: Record<string, unknown> = skipAll ? { title: title.trim() || t("add.untitled") } : {
+      title: title.trim() || t("add.untitled"),
+      medium: medium.trim() || null, art_type: artType,
+      year: num(year),
+      ...(priceMode === "price" && num(price) != null ? { price: num(price), currency, status: "available", sale_method: "direct" }
+        : priceMode === "nfs" ? { price: null, sale_method: "not_for_sale" } : {}),
+      wall_terms: openWall ? "either" : null,
+    };
+    if (work) { if (await update(fields)) next(); return; }
+    setBusy(true); setError("");
+    const images = await photoUrls();
+    const { data, error: e } = await insertOnce(createClient(), "artworks", {
+      id: workId.current, user_id: userId, images, art_type: "physical", status: "complete", currency,
+      authentication_status: "original", ...fields,
+    });
+    setBusy(false);
+    if (e || !data) { setError(e?.hint === "rate_limited" ? e.message : t("common.try_again")); return; }
+    track("work_added", { from: "add" });
+    setWork({ ...data, images: data.images || [] } as Work);
+    next();
+  }
+
   async function savePhotosOnly() {
     const images = await photoUrls();
     if (await update({ images })) next();
@@ -198,6 +239,58 @@ export default function AddWorkPage() {
 
   // ── Screens ──
   let body: React.ReactNode = null;
+
+  if (step === "photos" && camOk !== false && !finishId) {
+    return (
+      <Camera photos={photos} onShot={f => addPhotos([f])} onPick={addPhotos} onFail={() => setCamOk(false)}
+        onNext={() => (work ? savePhotosOnly() : next())} busy={uploading || busy} closeHref={work ? `/dashboard/artworks/${work.id}` : "/dashboard/works"} />
+    );
+  }
+
+  if (step === "details") {
+    const yearNow = new Date().getFullYear();
+    const mediums = Array.from(new Set([lastMedium, "Oil on canvas", "Acrylic"].filter(Boolean))).slice(0, 2);
+    const priceChips = range ? Array.from(new Set([range[0], range[1]])) : [];
+    body = (
+      <form className="flex flex-col gap-5" onSubmit={e => { e.preventDefault(); saveDetails(); }}>
+        <h1 className="font-display text-display leading-none text-fg">{t("add.details")}</h1>
+        <label className="flex flex-col gap-1.5">
+          <span className="font-ui text-label font-semibold text-fg-2">{t("add.title")}</span>
+          <Input autoFocus value={title} maxLength={200} onChange={e => setTitle(e.target.value)} placeholder={t("add.title_ph")} className="h-14 rounded-card border-ink text-body" />
+        </label>
+        <Group label={t("add.medium")} tag={lastMedium ? t("add.same") : undefined}>
+          {mediums.map(m => <BigChip key={m} on={!mediumOther && medium === m} onClick={() => { setMedium(m); setMediumOther(false); setArtType("physical"); }}>{m}</BigChip>)}
+          <BigChip on={mediumOther} onClick={() => { setMediumOther(true); setMedium(""); }}>{t("add.other")}</BigChip>
+          {mediumOther && <Input autoFocus value={medium} onChange={e => setMedium(e.target.value)} placeholder={t("add.medium_ph")} className="h-12 basis-full" />}
+        </Group>
+        <Group label={t("add.year")}>
+          {[yearNow, yearNow - 1].map(y => <BigChip key={y} on={!yearOther && year === String(y)} onClick={() => { setYear(String(y)); setYearOther(false); }}>{y}</BigChip>)}
+          <BigChip on={yearOther} onClick={() => { setYearOther(true); setYear(""); }}>{t("add.earlier")}</BigChip>
+          {yearOther && <Input autoFocus inputMode="numeric" maxLength={4} value={year} onChange={e => setYear(e.target.value.replace(/\D/g, ""))} className="h-12 max-w-[160px] basis-full" />}
+        </Group>
+        <Group label={t("add.price")} tag={range ? t("add.range", { range: range[0] === range[1] ? formatMoney(range[0], currency)! : `${formatMoney(range[0], currency)} – ${formatMoney(range[1], currency)}` }) : undefined}>
+          {priceChips.map(v => <BigChip key={v} on={priceMode === "price" && !priceOther && price === String(v)} onClick={() => { setPrice(String(v)); setPriceMode("price"); setPriceOther(false); }}>{formatMoney(v, currency)}</BigChip>)}
+          <BigChip on={priceMode === "price" && (priceOther || !priceChips.length) && !!price} onClick={() => { setPriceOther(true); setPriceMode("price"); setPrice(""); }}>{t("add.other")}</BigChip>
+          <BigChip on={priceMode === "nfs"} onClick={() => setPriceMode("nfs")}>{t("add.not_for_sale")}</BigChip>
+          <BigChip on={priceMode === "unknown"} onClick={() => setPriceMode("unknown")}>{t("add.dont_know")}</BigChip>
+          {priceMode === "price" && (priceOther || !priceChips.length) && (
+            <Input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value.replace(/[^\d.]/g, ""))} placeholder={t("add.price_ph")} className="h-12 max-w-[220px] basis-full" />
+          )}
+        </Group>
+        <button type="button" role="switch" aria-checked={openWall} onClick={() => setOpenWall(v => !v)}
+          className="am-press flex items-center gap-4 rounded-card border-outline border-ink bg-surface p-4 text-left shadow-hard-1">
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-ui text-body font-bold text-fg">{t("add.open_wall")}</span>
+            <span className="font-ui text-body-sm text-fg-3">{t("add.open_wall_sub")}</span>
+          </span>
+          <span aria-hidden className={cn("relative h-8 w-14 shrink-0 rounded-pill border-outline border-ink transition-colors duration-fast", openWall ? "bg-mango" : "bg-sunken")}>
+            <span className={cn("absolute top-0.5 h-6 w-6 rounded-pill border-outline border-ink bg-surface transition-[left] duration-fast", openWall ? "left-[26px]" : "left-0.5")} />
+          </span>
+        </button>
+        <Button type="submit" variant="primary" disabled={busy} className="am-press mt-2 h-14 w-full text-body font-bold">{busy ? t("common.one_moment") : t("add.next")}</Button>
+      </form>
+    );
+  }
 
   if (step === "photos") {
     body = (
@@ -267,16 +360,16 @@ export default function AddWorkPage() {
 
   if (step === "size") {
     body = (
-      <Screen title="How big is it?" hint="Width × height in centimetres. Venues need this to find a wall for it."
+      <Screen title={t("add.size")} hint={t("add.size_hint")}
         onSubmit={() => num(w) && num(h) && answer({ width_cm: num(w), height_cm: num(h), depth_cm: num(d) })()}
-        primary={<Button type="submit" variant="primary" disabled={!num(w) || !num(h) || busy}>Continue <ArrowRight size={16} aria-hidden /></Button>}
-        secondary={<Button variant="ghost" onClick={skip}>I&rsquo;ll measure it later</Button>}>
+        primary={<Button type="submit" variant="primary" disabled={!num(w) || !num(h) || busy}>{t("add.next")} <ArrowRight size={16} aria-hidden /></Button>}
+        secondary={<Button variant="ghost" onClick={skip}>{t("add.later")}</Button>}>
         <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
-          <Measure label="Width" value={w} onChange={setW} autoFocus />
+          <Measure label={t("add.width")} value={w} onChange={setW} autoFocus />
           <span aria-hidden className="pb-3 font-ui text-body text-fg-3">×</span>
-          <Measure label="Height" value={h} onChange={setH} />
+          <Measure label={t("add.height")} value={h} onChange={setH} />
         </div>
-        <div className="max-w-[calc(50%-1rem)]"><Measure label="Depth, if it has one" value={d} onChange={setD} /></div>
+        <div className="max-w-[calc(50%-1rem)]"><Measure label={t("add.depth")} value={d} onChange={setD} /></div>
       </Screen>
     );
   }
@@ -353,7 +446,7 @@ export default function AddWorkPage() {
           </p>
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-          {ready && <ButtonLink variant="primary" href={`/dashboard/looking?work=${work.id}`}>Find a place for it <ArrowRight size={16} aria-hidden /></ButtonLink>}
+          {ready && <ButtonLink variant="primary" href={`/dashboard/places?work=${work.id}`}>Find a place for it <ArrowRight size={16} aria-hidden /></ButtonLink>}
           <ButtonLink variant={ready ? "secondary" : "primary"} href={`/dashboard/artworks/${work.id}`}>See the work</ButtonLink>
           {!finishId && (
             <Button variant="ghost" onClick={() => window.location.assign("/dashboard/artworks/new")}>Add another</Button>
@@ -388,7 +481,7 @@ export default function AddWorkPage() {
       <div key={step} className="flex flex-1 flex-col animate-drop-in">{body}</div>
 
       {work && step !== "done" && step !== "title" && (
-        <p className="text-center font-ui text-caption text-fg-3">Saved as you go. Close anytime and pick up later.</p>
+        <p className="text-center font-ui text-caption text-fg-3">{t("add.saved_note")}</p>
       )}
     </div>
   );
@@ -437,5 +530,104 @@ function Measure({ label, value, onChange, autoFocus }: { label: string; value: 
         <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-ui text-body-sm text-fg-3">cm</span>
       </span>
     </label>
+  );
+}
+
+function Group({ label, tag, children }: { label: string; tag?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="flex items-center gap-2 font-ui text-label font-semibold text-fg-2">
+        {label}{tag && <span className="rounded-pill bg-sunken px-2 py-0.5 font-ui text-caption font-semibold text-fg-2">{tag}</span>}
+      </span>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </div>
+  );
+}
+
+function BigChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={on}
+      className={cn("am-press h-12 rounded-pill border-hair px-5 font-ui text-body font-semibold transition-colors duration-fast",
+        on ? "border-ink bg-ink text-surface" : "border-line-strong bg-surface text-fg hover:border-ink")}>
+      {children}
+    </button>
+  );
+}
+
+// ── Camera (W1): full screen, the work in the frame, one big shutter ──
+function Camera({ photos, onShot, onPick, onFail, onNext, busy, closeHref }: {
+  photos: Photo[]; onShot: (f: File) => void; onPick: (f: FileList | null) => void; onFail: () => void;
+  onNext: () => void; busy: boolean; closeHref: string;
+}) {
+  const { t } = useT();
+  const video = useRef<HTMLVideoElement>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const [mode, setMode] = useState<"whole" | "detail" | "wall">("whole");
+  const [flash, setFlash] = useState(false);
+
+  useEffect(() => {
+    let stream: MediaStream | null = null;
+    let gone = false;
+    if (!navigator.mediaDevices?.getUserMedia) { onFail(); return; }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 2560 }, height: { ideal: 1920 } }, audio: false })
+      .then(s => { if (gone) { s.getTracks().forEach(x => x.stop()); return; } stream = s; if (video.current) video.current.srcObject = s; })
+      .catch(() => onFail());
+    return () => { gone = true; stream?.getTracks().forEach(x => x.stop()); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function shoot() {
+    const v = video.current;
+    if (!v || !v.videoWidth) return;
+    const c = document.createElement("canvas");
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext("2d")!.drawImage(v, 0, 0);
+    setFlash(true); setTimeout(() => setFlash(false), 160);
+    c.toBlob(b => b && onShot(new File([b], `${mode}-${Date.now()}.jpg`, { type: "image/jpeg" })), "image/jpeg", 0.92);
+    if (mode === "whole") setMode("detail");
+  }
+
+  const last = photos[photos.length - 1];
+  return (
+    <div className="fixed inset-0 z-modal flex flex-col bg-[#141414] text-white">
+      <div className="relative flex-1 overflow-hidden">
+        <video ref={video} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" />
+        <div aria-hidden className={cn("pointer-events-none absolute inset-0 bg-white transition-opacity duration-150", flash ? "opacity-80" : "opacity-0")} />
+        <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 px-4 pt-[calc(1rem+env(safe-area-inset-top))]">
+          <Link href={closeHref} aria-label={t("add.close")} className="am-press grid h-10 w-10 place-items-center rounded-pill bg-black/40"><X size={20} aria-hidden /></Link>
+          <div className="flex gap-1.5" role="radiogroup">
+            {(["whole", "detail", "wall"] as const).map(m => (
+              <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}
+                className={cn("am-press h-10 rounded-pill px-4 font-ui text-label font-bold", mode === m ? "bg-mango text-on-mango" : "bg-black/40 text-white")}>
+                {t(m === "whole" ? "add.whole" : m === "detail" ? "add.detail" : "add.wall")}
+              </button>
+            ))}
+          </div>
+          <span className="w-10" />
+        </div>
+        <p className="absolute inset-x-4 bottom-4 rounded-pill bg-black/50 px-4 py-2 text-center font-ui text-body-sm font-semibold">{t("add.point")}</p>
+      </div>
+      <div className="grid grid-cols-3 items-center px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-6">
+        <span className="flex items-center gap-2">
+          {last && (
+            <span className="relative h-14 w-14 overflow-hidden rounded-control border-2 border-white">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={last.preview} alt="" className="h-full w-full object-cover" />
+              <span className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-pill bg-mango px-1 font-ui text-caption font-bold text-on-mango">{photos.length}</span>
+            </span>
+          )}
+        </span>
+        <button type="button" onClick={shoot} aria-label={t("add.shutter")} disabled={photos.length >= MAX_IMAGES}
+          className="am-press mx-auto grid h-20 w-20 place-items-center rounded-pill border-4 border-white/50 disabled:opacity-40">
+          <span className="h-[60px] w-[60px] rounded-pill bg-white" />
+        </button>
+        <span className="flex justify-end">
+          {photos.length > 0
+            ? <button type="button" onClick={onNext} disabled={busy} className="am-press h-12 rounded-pill bg-mango px-5 font-ui text-body font-bold text-on-mango disabled:opacity-60">{busy ? t("add.uploading") : t("add.next")}</button>
+            : <button type="button" onClick={() => file.current?.click()} className="am-press h-12 px-2 font-ui text-body font-semibold">{t("add.library")}</button>}
+          <input ref={file} type="file" accept="image/*" multiple hidden onChange={e => onPick(e.target.files)} />
+        </span>
+      </div>
+    </div>
   );
 }

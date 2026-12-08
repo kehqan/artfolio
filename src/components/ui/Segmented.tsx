@@ -1,11 +1,12 @@
 "use client";
 // A two- or three-way view switch: Grid | List, List | Map, Czech bank | Revolut.
 // It changes how the same thing is shown; it never takes you somewhere else.
+import type React from "react";
 import { cn } from "./cn";
 
 export function Segmented<T extends string>({ value, options, onChange, label, className }: {
   value: T;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; icon?: React.ReactNode }[];
   onChange: (v: T) => void;
   /** Read by screen readers: what the switch changes. */
   label: string;
@@ -28,7 +29,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, c
               on ? "border-outline border-ink bg-surface text-fg shadow-hard-1" : "border-outline border-transparent text-fg-3 hover:text-fg",
             )}
           >
-            {o.label}
+            {o.icon ? <><span aria-hidden className="grid place-items-center">{o.icon}</span><span className="sr-only">{o.label}</span></> : o.label}
           </button>
         );
       })}

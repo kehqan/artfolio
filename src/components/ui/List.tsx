@@ -45,7 +45,7 @@ export function Row({ title, sub, lead, trail, href, external, onClick, chevron,
     <>
       {lead && <span className="shrink-0">{lead}</span>}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate font-ui text-body font-semibold text-fg">{title}</span>
+        <span className="line-clamp-2 font-ui text-body font-semibold text-fg">{title}</span>
         {sub && <span className="font-ui text-body-sm text-fg-3">{sub}</span>}
       </span>
       {trail && <span className="shrink-0 font-ui text-label font-semibold text-fg-2">{trail}</span>}

@@ -54,3 +54,29 @@ export function formatDate(d: Date | string | number, locale: Locale = "cs"): st
 export function formatTime(d: Date | string | number, locale: Locale = "cs"): string {
   return new Intl.DateTimeFormat(locale === "cs" ? "cs-CZ" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: TIME_ZONE }).format(asDate(d));
 }
+
+/** A day in a list: en "Sat 12 Dec", cs "so 12. 12." */
+export function formatDay(d: Date | string | number, locale: Locale = "cs"): string {
+  const date = asDate(d);
+  if (locale === "cs") {
+    return new Intl.DateTimeFormat("cs-CZ", { weekday: "short", day: "numeric", month: "numeric", timeZone: TIME_ZONE }).format(date);
+  }
+  return new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: TIME_ZONE }).format(date).replace(",", "");
+}
+
+/** Short "when" for a list: time today, weekday this week, else the day. */
+export function formatAgo(d: Date | string | number, locale: Locale = "cs"): string {
+  const date = asDate(d);
+  const diff = Date.now() - date.getTime();
+  if (diff < 60_000) return locale === "cs" ? "teď" : "now";
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(new Date());
+  const that = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(date);
+  if (today === that) return formatTime(date, locale);
+  if (diff < 6 * 864e5) return new Intl.DateTimeFormat(locale === "cs" ? "cs-CZ" : "en-GB", { weekday: "short", timeZone: TIME_ZONE }).format(date);
+  return new Intl.DateTimeFormat(locale === "cs" ? "cs-CZ" : "en-GB", locale === "cs" ? { day: "numeric", month: "numeric", timeZone: TIME_ZONE } : { day: "numeric", month: "short", timeZone: TIME_ZONE }).format(date);
+}
+
+/** Prague hour now, for greetings. */
+export function pragueHour(): number {
+  return Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hour12: false, timeZone: TIME_ZONE }).format(new Date()));
+}

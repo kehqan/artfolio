@@ -4,9 +4,9 @@
 // In the studio, Archived) with status worked out from deals and sales.
 // Grid | List only changes how a group shows; search is plain words
 // ("blue", "2025", "Mlýnek", "under 12 500").
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronRight, ImageIcon, LayoutGrid, List as ListIcon, Plus, X } from "lucide-react";
+import { Archive, BadgeCheck, Check, ChevronRight, Download, ImageIcon, LayoutGrid, List as ListIcon, Plus, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ButtonLink, NeverEmpty, SearchField, Segmented, Skeleton, cn } from "@/components/ui";
 import { formatPrice } from "@/lib/artwork-stage";
@@ -14,6 +14,7 @@ import { formatKc } from "@/lib/format";
 import { wallReady, type PlaceArtwork } from "@/lib/places";
 import { useT } from "@/lib/i18n";
 import type { MessageKey } from "@/i18n/en";
+import { useJourney } from "@/components/journey/JourneyProvider";
 
 type Work = PlaceArtwork & { year?: number | null; created_at: string; updated_at?: string | null };
 type GroupKey = "needs" | "available" | "wall" | "reserved" | "sold" | "studio" | "archived";
@@ -55,6 +56,9 @@ export default function WorksPage() {
   const [view, setView] = useState<View>("grid");
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [q, setQ] = useState("");
+  // Long-press picks works (I5): ticks appear, a dark bar rises with actions.
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const { later } = useJourney();
 
   useEffect(() => {
     try {
@@ -133,6 +137,37 @@ export default function WorksPage() {
   const available = groups.available.length;
   const total = works?.length ?? 0;
 
+  const pick = useMemo(() => ({
+    on: !!picked,
+    has: (id: string) => !!picked?.has(id),
+    start: (id: string) => { try { navigator.vibrate?.(10); } catch { /* no haptics */ } setPicked(new Set([id])); },
+    toggle: (id: string) => setPicked(p => { if (!p) return p; const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n.size ? n : null; }),
+  }), [picked]);
+
+  // Every bulk change: the screen changes at once, Undo for 5 s, then it is saved.
+  function bulkStatus(status: "archived" | "sold") {
+    if (!picked || !works) return;
+    const ids = Array.from(picked);
+    const before = new Map(works.filter(w => ids.includes(w.id)).map(w => [w.id, w.status]));
+    setWorks(ws => (ws || []).map(w => (picked.has(w.id) ? { ...w, status } : w)));
+    setPicked(null);
+    later({
+      title: t(status === "archived" ? "works.bulk.archived" : "works.bulk.sold", { n: ids.length }),
+      commit: async () => { await createClient().from("artworks").update({ status }).in("id", ids); },
+      undo: () => setWorks(ws => (ws || []).map(w => (before.has(w.id) ? { ...w, status: before.get(w.id) as string } : w))),
+    });
+  }
+  function bulkExport() {
+    if (!picked || !works) return;
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = works.filter(w => picked.has(w.id)).map(w => [w.title, w.year, w.medium, w.width_cm, w.height_cm, w.price, w.currency || "CZK", t(`works.g.${groupOf(w, onWall)}` as MessageKey), onWall.get(w.id) || ""].map(esc).join(","));
+    const csv = "\uFEFF" + ["title,year,medium,width_cm,height_cm,price,currency,status,place", ...rows].join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = "artomango-works.csv"; a.click();
+    setPicked(null);
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-[880px] flex-col gap-5">
       <header className="flex items-start justify-between gap-3 pt-2">
@@ -174,7 +209,7 @@ export default function WorksPage() {
               {results.length ? (
                 <>
                   <ul className="am-stagger flex flex-col border-t-hair border-line">
-                    {results.map(w => <WorkRow key={w.id} w={w} badge={groupOf(w, onWall)} />)}
+                    {results.map(w => <WorkRow key={w.id} w={w} badge={groupOf(w, onWall)} pick={pick} />)}
                   </ul>
                   <p className="font-ui text-body-sm text-fg-3">{tn("works.results", results.length)} · {t("works.results_offer")}</p>
                 </>
@@ -186,18 +221,79 @@ export default function WorksPage() {
           ) : (
             <div className="am-stagger flex flex-col gap-3">
               {ORDER.filter(k => groups[k].length).map(k => (
-                <Group key={k} k={k} list={groups[k]} sub={sub(k, groups[k])} open={!!open[k]} onToggle={() => toggle(k)} view={view} />
+                <Group key={k} k={k} list={groups[k]} sub={sub(k, groups[k])} open={!!open[k] || (pick.on && groups[k].some(w => pick.has(w.id)))} onToggle={() => toggle(k)} view={view} pick={pick} />
               ))}
             </div>
           )}
         </>
+      )}
+
+      {picked && (
+        <div className="am-bar-up fixed inset-x-3 z-nav mx-auto flex max-w-[560px] items-center gap-1 rounded-card bg-ink p-2 pl-4 text-on-inverse shadow-hard-2 lg:left-[calc(var(--shell-rail)+12px)]"
+          style={{ bottom: "calc(var(--tabbar-space, 0px) + 12px)" }} role="toolbar" aria-label={t("works.bulk.label")}>
+          <span className="mr-auto font-ui text-label font-bold tabular-nums">{t("works.bulk.n", { n: picked.size })}</span>
+          <BarBtn icon={<Archive size={18} aria-hidden />} label={t("works.bulk.archive")} onClick={() => bulkStatus("archived")} />
+          <BarBtn icon={<BadgeCheck size={18} aria-hidden />} label={t("works.bulk.mark_sold")} onClick={() => bulkStatus("sold")} />
+          <BarBtn icon={<Download size={18} aria-hidden />} label={t("works.bulk.export")} onClick={bulkExport} />
+          <button type="button" onClick={() => setPicked(null)} aria-label={t("works.bulk.cancel")} className="am-press grid h-11 w-11 place-items-center rounded-pill hover:bg-white/10"><X size={18} aria-hidden /></button>
+        </div>
       )}
     </div>
   );
 
 }
 
-function Group({ k, list, sub, open, onToggle, view }: { k: GroupKey; list: Work[]; sub: string; open: boolean; onToggle: () => void; view: View }) {
+function BarBtn({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="am-press flex h-11 flex-col items-center justify-center gap-0.5 rounded-control px-2.5 font-ui text-[11px] font-semibold hover:bg-white/10">
+      {icon}<span>{label}</span>
+    </button>
+  );
+}
+
+type Pick = { on: boolean; has: (id: string) => boolean; start: (id: string) => void; toggle: (id: string) => void };
+
+/** Press and hold (450 ms) to start picking; while picking, a tap ticks instead of opening. */
+function usePress(id: string, pick: Pick) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fired = useRef(false);
+  const clear = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; };
+  return {
+    onPointerDown: () => { fired.current = false; if (pick.on) return; timer.current = setTimeout(() => { fired.current = true; pick.start(id); }, 450); },
+    onPointerUp: clear, onPointerLeave: clear, onPointerCancel: clear,
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    onClick: (e: React.MouseEvent) => { if (fired.current || pick.on) { e.preventDefault(); if (!fired.current) pick.toggle(id); fired.current = false; } },
+  };
+}
+
+function Tick({ on }: { on: boolean }) {
+  return (
+    <span aria-hidden className={cn("absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-pill border-outline border-ink transition-colors duration-fast",
+      on ? "am-pop bg-mango text-on-mango" : "bg-surface/90 text-transparent")}>
+      <Check size={13} strokeWidth={3} />
+    </span>
+  );
+}
+
+function GridItem({ w, pick }: { w: Work; pick: Pick }) {
+  const { t } = useT();
+  const press = usePress(w.id, pick);
+  const on = pick.has(w.id);
+  return (
+    <li>
+      <Link href={`/dashboard/artworks/${w.id}`} {...press} aria-pressed={pick.on ? on : undefined}
+        className={cn("am-press group flex select-none flex-col gap-1.5 transition-transform duration-fast [-webkit-touch-callout:none]", on && "scale-[1.02]")}>
+        <span className="relative block">
+          <Thumb src={w.images?.[0]} className={cn("aspect-[4/5] w-full rounded-control transition-shadow duration-fast", on && "border-outline border-ink shadow-hard-2")} />
+          {pick.on && <Tick on={on} />}
+        </span>
+        <span className="truncate font-ui text-label font-semibold text-fg">{w.title || t("works.untitled")}</span>
+      </Link>
+    </li>
+  );
+}
+
+function Group({ k, list, sub, open, onToggle, view, pick }: { k: GroupKey; list: Work[]; sub: string; open: boolean; onToggle: () => void; view: View; pick: Pick }) {
   const { t } = useT();
   const [all, setAll] = useState(false);
   const shown = all ? list : list.slice(0, view === "grid" ? 6 : 6);
@@ -212,33 +308,30 @@ function Group({ k, list, sub, open, onToggle, view }: { k: GroupKey; list: Work
         </span>
         {!open && <Stack list={list} />}
       </button>
-      {open && (
-        <div className="am-push-in px-4 pb-4 sm:px-5">
+      {/* Folds open and shut (200 ms) instead of popping. */}
+      <div className={cn("grid transition-[grid-template-rows] duration-200 ease-out", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}
+        aria-hidden={!open} {...(!open ? ({ inert: "" } as object) : {})}>
+        <div className="min-h-0 overflow-hidden">
+        <div className={cn("px-4 pb-4 transition-opacity duration-200 sm:px-5", open ? "opacity-100" : "opacity-0")}>
           {k === "needs" ? (
             <ul className="flex flex-col gap-3">
               {list.map(w => <NeedsRow key={w.id} w={w} />)}
             </ul>
           ) : view === "grid" ? (
             <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
-              {shown.map(w => (
-                <li key={w.id}>
-                  <Link href={`/dashboard/artworks/${w.id}`} className="am-press group flex flex-col gap-1.5">
-                    <Thumb src={w.images?.[0]} className="aspect-[4/5] w-full rounded-control" />
-                    <span className="truncate font-ui text-label font-semibold text-fg">{w.title || t("works.untitled")}</span>
-                  </Link>
-                </li>
-              ))}
+              {shown.map(w => <GridItem key={w.id} w={w} pick={pick} />)}
             </ul>
           ) : (
             <ul className="flex flex-col border-t-hair border-line">
-              {shown.map(w => <WorkRow key={w.id} w={w} />)}
+              {shown.map(w => <WorkRow key={w.id} w={w} pick={pick} />)}
             </ul>
           )}
           {k !== "needs" && list.length > shown.length && (
             <button type="button" onClick={() => setAll(true)} className="am-press mt-3 font-ui text-control font-bold text-fg">{t("common.show_all", { n: list.length })}</button>
           )}
         </div>
-      )}
+        </div>
+      </div>
     </section>
   );
 }
@@ -260,13 +353,19 @@ function NeedsRow({ w }: { w: Work }) {
   );
 }
 
-function WorkRow({ w, badge }: { w: Work; badge?: GroupKey }) {
+function WorkRow({ w, badge, pick }: { w: Work; badge?: GroupKey; pick: Pick }) {
   const { t } = useT();
+  const press = usePress(w.id, pick);
+  const on = pick.has(w.id);
   const line = [formatPrice(w.price, w.currency), sizeOf(w), w.year].filter(Boolean).join(" · ");
   return (
     <li className="border-b-hair border-line">
-      <Link href={`/dashboard/artworks/${w.id}`} className="am-press flex items-center gap-3 py-3">
-        <Thumb src={w.images?.[0]} className="h-14 w-14 rounded-control" />
+      <Link href={`/dashboard/artworks/${w.id}`} {...press} aria-pressed={pick.on ? on : undefined}
+        className={cn("am-press flex select-none items-center gap-3 py-3 [-webkit-touch-callout:none]", on && "bg-mango-soft")}>
+        <span className="relative shrink-0">
+          <Thumb src={w.images?.[0]} className="h-14 w-14 rounded-control" />
+          {pick.on && <Tick on={on} />}
+        </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-ui text-body font-semibold text-fg">{w.title || t("works.untitled")}</span>
           {line && <span className="truncate font-ui text-body-sm text-fg-3">{line}</span>}

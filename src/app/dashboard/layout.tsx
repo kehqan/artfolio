@@ -275,8 +275,10 @@ function Shell({ children }: { children: React.ReactNode }) {
   // page in the same tab arrives from the right.
   const prev = useRef<{ path: string; tab: string | null }>({ path: pathname, tab: active?.key ?? null });
   const depth = (p: string) => p.split("/").filter(Boolean).length;
-  const motion = prev.current.path !== pathname && prev.current.tab === (active?.key ?? null) && depth(pathname) > depth(prev.current.path)
-    ? "am-push-in" : "am-tab-in";
+  const sameTab = prev.current.path !== pathname && prev.current.tab === (active?.key ?? null);
+  // Deeper arrives from the right; Back (shallower) slides in from the left.
+  const motion = sameTab && depth(pathname) > depth(prev.current.path) ? "am-push-in"
+    : sameTab && depth(pathname) < depth(prev.current.path) ? "am-push-back" : "am-tab-in";
   useEffect(() => { prev.current = { path: pathname, tab: active?.key ?? null }; }, [pathname, active?.key]);
 
   return (

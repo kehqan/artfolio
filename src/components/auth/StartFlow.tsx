@@ -11,6 +11,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, FolderOpen, LayoutGrid, Mail, MonitorSmartphone } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { Wordmark } from "@/components/brand/Wordmark";
+import { Painting } from "@/components/brand/Painting";
 import { LangSwitch } from "@/components/public/BuyBar";
 import { Captcha, captchaOptions, captchaWaiting } from "@/components/auth/Captcha";
 import { cn } from "@/components/ui";
@@ -30,56 +31,10 @@ const PROVIDERS = (process.env.NEXT_PUBLIC_AUTH_PROVIDERS || "").toLowerCase().r
 
 const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 24);
 
-const ART = [
-  { src: "/demo/vltava-at-dusk.jpg", title: "Vltava at Dusk", by: "Lena N." },
-  { src: "/demo/tram-22.jpg", title: "Tram 22", by: "Tomáš R." },
-  { src: "/demo/window-seat.jpg", title: "Window Seat", by: "Mira K." },
-  { src: "/demo/garden-after-rain.jpg", title: "Garden after Rain", by: "Eva S." },
-  { src: "/demo/morning-on-zizkov.jpg", title: "Morning on Žižkov", by: "Lena N." },
-  { src: "/demo/night-market.jpg", title: "Night Market", by: "Jan P." },
-  { src: "/demo/river-light-i.jpg", title: "River Light I", by: "Mira K." },
-  { src: "/demo/field-in-july.jpg", title: "Field in July", by: "Tomáš R." },
-];
-
 export type StartMode = "start" | "login";
 
 export function StartFlow({ mode = "start" }: { mode?: StartMode }) {
   return <I18nProvider><Start mode={mode} /></I18nProvider>;
-}
-
-/** Real works by local artists, drifting slowly (F1). Column on desktop, strip on phones. */
-function ArtDrift({ vertical }: { vertical?: boolean }) {
-  const tiles = [...ART, ...ART];
-  if (!vertical) {
-    return (
-      <div aria-hidden className="relative -mx-4 overflow-hidden py-1 [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]">
-        <div className="am-drift-x flex w-max gap-3">
-          {tiles.map((a, i) => (
-            <span key={i} className="h-36 w-28 shrink-0 overflow-hidden rounded-control border-outline border-ink bg-sunken shadow-hard-1">
-              <img src={a.src} alt="" className="h-full w-full object-cover" loading={i < 6 ? "eager" : "lazy"} />
-            </span>
-          ))}
-        </div>
-      </div>
-    );
-  }
-  const cols = [tiles.filter((_, i) => i % 2 === 0), tiles.filter((_, i) => i % 2 === 1)];
-  return (
-    <div aria-hidden className="absolute inset-0 grid grid-cols-2 gap-4 overflow-hidden px-10 [mask-image:linear-gradient(180deg,transparent,#000_10%,#000_90%,transparent)]">
-      {cols.map((col, c) => (
-        <div key={c} className={cn("flex flex-col gap-4", c === 0 ? "am-drift-y" : "am-drift-y-slow pt-24")}>
-          {[...col, ...col].map((a, i) => (
-            <figure key={i} className="overflow-hidden rounded-card border-outline border-ink bg-surface shadow-hard-1">
-              <img src={a.src} alt="" className="aspect-[4/5] w-full object-cover" />
-              <figcaption className="flex items-baseline justify-between gap-2 px-3 py-2 font-ui text-caption">
-                <span className="truncate font-semibold text-fg">{a.title}</span><span className="shrink-0 text-fg-3">{a.by}</span>
-              </figcaption>
-            </figure>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
 }
 
 function Start({ mode }: { mode: StartMode }) {
@@ -202,13 +157,15 @@ function Start({ mode }: { mode: StartMode }) {
 
   return (
     <div className="grid min-h-screen grid-cols-1 overflow-x-hidden bg-page lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      {/* Art panel (desktop): real works, drifting, with the promise on top */}
-      <aside className="relative hidden overflow-hidden border-r-outline border-ink bg-sunken lg:sticky lg:top-0 lg:block lg:h-screen">
-        <ArtDrift vertical />
-        <div className="absolute inset-x-10 bottom-10 rounded-card border-outline border-ink bg-surface p-6 shadow-hard-2">
-          <p className="font-display text-[44px] font-extrabold leading-[0.95] tracking-[-0.01em] text-fg">{t("st.hero")}</p>
-          <p className="pt-3 font-ui text-body text-fg-2">{t("st.hero_line")}</p>
+      {/* Desktop: one painting on the same paper, the promise in its empty space.
+          Start = sparrow on linden (rests below the words); Login = blossom (hangs from the top). */}
+      <aside className={cn("relative hidden overflow-hidden border-r-hair border-line bg-sunken lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:p-14", mode === "login" ? "lg:justify-end" : "lg:justify-between")}>
+        {mode === "login" && <Painting name="blossom" eager className="absolute -right-10 -top-6 h-auto w-[min(92%,760px)]" />}
+        <div className="relative max-w-[30rem] am-tab-in">
+          <p className="font-display text-[56px] font-extrabold leading-[0.92] tracking-[-0.01em] text-fg">{t("st.hero")}</p>
+          <p className="max-w-[40ch] pt-4 font-ui text-body text-fg-2">{t("st.hero_line")}</p>
         </div>
+        {mode !== "login" && <Painting name="sparrow" eager className="-mb-6 -mr-6 h-auto w-[min(86%,660px)] self-end" />}
       </aside>
 
       <div className="flex min-h-screen min-w-0 flex-col overflow-x-hidden">
@@ -224,9 +181,14 @@ function Start({ mode }: { mode: StartMode }) {
       <main key={step} className={cn("mx-auto flex w-full max-w-[460px] flex-1 flex-col gap-5 px-4 pb-10 pt-2 lg:justify-center lg:pt-0", step === "in" ? "am-tab-in" : "am-push-in")}>
         {step === "in" && (
           <>
-            <div className="lg:hidden"><ArtDrift /></div>
+            {/* Phone: the painting grows from the screen edge, behind nothing */}
+            <div aria-hidden className="relative -mx-4 -mt-2 h-40 lg:hidden">
+              {mode === "login"
+                ? <Painting name="blossom" eager className="absolute -right-6 -top-2 h-auto w-[92%] max-w-[420px]" />
+                : <Painting name="sparrow" eager className="absolute -right-4 top-0 h-full w-auto" />}
+            </div>
             <div>
-              <h1 className="font-display text-[40px] font-extrabold leading-[0.95] tracking-[-0.01em] text-fg">{t(mode === "login" ? "st.login_title" : "st.hero")}</h1>
+              <h1 className="font-display text-[40px] font-extrabold leading-[0.95] tracking-[-0.01em] text-fg">{mode === "login" ? t("st.login_title") : <><span className="lg:hidden">{t("st.hero")}</span><span className="hidden lg:inline">{t("st.start_title")}</span></>}</h1>
               <p className="pt-2 font-ui text-body text-fg-2">{t(mode === "login" ? "st.login_line" : "st.line")}</p>
             </div>
             <div className="flex flex-col gap-3">

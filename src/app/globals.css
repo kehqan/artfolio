@@ -202,3 +202,11 @@
   .am-sheet-leave .am-sheet-panel { animation-name: am-fade-out; }
   .am-press:active { transform: none; }
 }
+
+/* Sign-in art panel: works drifting slowly (StartFlow). */
+@keyframes am-drift-up { to { transform: translateY(-50%) } }
+@keyframes am-drift-left { to { transform: translateX(-50%) } }
+.am-drift-y { animation: am-drift-up 60s linear infinite; }
+.am-drift-y-slow { animation: am-drift-up 80s linear infinite; }
+.am-drift-x { animation: am-drift-left 45s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .am-drift-y, .am-drift-y-slow, .am-drift-x { animation: none; } }

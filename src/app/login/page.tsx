@@ -69,6 +69,7 @@ export default function LoginPage() {
         <Button type="submit" variant="primary" disabled={loading || captchaWaiting(captcha)} className="mt-2 w-full">
           {loading ? "Signing in…" : "Sign in"}
         </Button>
+        <Link href="/start" className="text-center font-ui text-label font-semibold text-fg underline underline-offset-4">Email me a code instead</Link>
       </form>
     </AuthShell>
   );

@@ -3,11 +3,15 @@
 // Totals for anyone who manages the labels; the artist also sees the people
 // who chose to follow or write. Scans are counted, people are not tracked.
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { QrCode as QrIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Avatar, ButtonLink, Card, Skeleton, cn } from "@/components/ui";
 import { type Summary, type WallLabel, loadStats, summarize } from "@/lib/labels";
+
+const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEK_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const BANDS = ["Morning", "Afternoon", "Evening", "Night"];
 
 type Person = { id: string; name: string; avatar?: string | null; username?: string | null; what: string; when: string };
 
@@ -21,6 +25,8 @@ export function ScanStats({ artworkId, labelIds, showPeople, makeHref, title = "
   const [byLabel, setByLabel] = useState<Record<string, number>>({});
   const [month, setMonth] = useState<Record<string, number>>({});
   const [people, setPeople] = useState<Person[]>([]);
+  // Weekday × part of day (Prague time), for the grid and the insights.
+  const [grid, setGrid] = useState<number[][]>([]);
 
   useEffect(() => {
     const sb = createClient();
@@ -43,6 +49,18 @@ export function ScanStats({ artworkId, labelIds, showPeople, makeHref, title = "
       });
       setByLabel(per);
       setMonth(last30);
+      const g = Array.from({ length: 7 }, () => [0, 0, 0, 0]);
+      const fmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Prague", weekday: "short", hour: "numeric", hourCycle: "h23" });
+      const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      rows.forEach(r => {
+        if (r.action !== "scan") return;
+        const parts = fmt.formatToParts(new Date(r.hour));
+        const d = DAYS.indexOf(parts.find(x => x.type === "weekday")?.value || "");
+        const h = Number(parts.find(x => x.type === "hour")?.value || 0);
+        if (d < 0) return;
+        g[d][h >= 6 && h < 12 ? 0 : h >= 12 && h < 17 ? 1 : h >= 17 && h < 22 ? 2 : 3] += r.n;
+      });
+      setGrid(g);
 
       if (!showPeople || !ls.length) return;
       // Signed-in people who followed or wrote from a label.
@@ -81,7 +99,14 @@ export function ScanStats({ artworkId, labelIds, showPeople, makeHref, title = "
     );
   }
 
-  const maxH = Math.max(1, ...sum.byHour);
+  const maxG = Math.max(1, ...grid.flat());
+  // Up to three plain insights, only once there is enough to say (30 scans).
+  const insights: string[] = [];
+  if (sum.scans >= 30 && grid.length) {
+    let bd = 0, bb = 0;
+    grid.forEach((row, d) => row.forEach((n, i) => { if (n > grid[bd][bb]) { bd = d; bb = i; } }));
+    insights.push(`Most scans come on ${WEEK_LONG[bd]} ${BANDS[bb].toLowerCase()}s.`);
+  }
   const maxD = Math.max(1, ...sum.byDay);
 
   // Places: labels in the same place count together ("By place", and the headline).
@@ -96,6 +121,14 @@ export function ScanStats({ artworkId, labelIds, showPeople, makeHref, title = "
   const top = placeList.filter(([k]) => k !== "No place given").sort((a, b) => b[1].month - a[1].month)[0];
   const maxP = Math.max(1, ...placeList.map(([, v]) => v.all));
   const dayStart = new Date(Date.now() - 27 * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  if (sum.scans >= 30 && top && sum.scans) {
+    const share = Math.round((places.get(top[0])!.all / sum.scans) * 100);
+    if (share < 100) insights.push(`${top[0]} brings ${share}% of all scans.`);
+  }
+  if (sum.scans >= 30) {
+    const acted = Math.round(((sum.follow + sum.ask + sum.buy) / sum.scans) * 100);
+    insights.push(acted > 0 ? `${acted}% of scans end in a follow or a question.` : "Nobody has followed or asked yet. A price on the label often helps.");
+  }
   const funnel = [
     { name: "Scanned", n: sum.scans },
     { name: "Opened the passport", n: sum.passport },
@@ -120,6 +153,12 @@ export function ScanStats({ artworkId, labelIds, showPeople, makeHref, title = "
         <Big n={sum.follow} label="new followers" small={compact} />
       </div>
 
+      {insights.length > 0 && (
+        <ul className="flex flex-col gap-1.5 rounded-control bg-mango-soft p-3">
+          {insights.slice(0, 3).map(x => <li key={x} className="font-ui text-body-sm font-semibold text-fg">{x}</li>)}
+        </ul>
+      )}
+
       {sum.scans > 0 && (
         <div className="flex flex-col gap-2">
           <span className="font-ui text-label font-semibold text-fg">Last 4 weeks</span>
@@ -137,12 +176,18 @@ export function ScanStats({ artworkId, labelIds, showPeople, makeHref, title = "
         <div className={cn("grid gap-6", !compact && "md:grid-cols-2")}>
           <div className="flex flex-col gap-2">
             <span className="font-ui text-label font-semibold text-fg">When people scan</span>
-            <div className="flex h-20 items-end gap-[3px]" role="img" aria-label="Scans by hour of the day">
-              {sum.byHour.map((n, h) => (
-                <span key={h} title={`${h}:00 · ${n}`} className={n === maxH ? "bg-mango" : "bg-line-strong"} style={{ flex: 1, height: `${Math.max(3, (n / maxH) * 100)}%`, borderRadius: "2px 2px 0 0", outline: n === maxH ? "1px solid var(--color-ink)" : undefined }} />
+            <div className="grid grid-cols-[2.5rem_repeat(4,1fr)] gap-1 font-ui text-caption text-fg-3" role="img" aria-label="Scans by day of the week and part of the day">
+              <span />{BANDS.map(b => <span key={b} className="text-center">{b}</span>)}
+              {grid.map((row, d) => (
+                <Fragment key={d}>
+                  <span className="self-center">{WEEK[d]}</span>
+                  {row.map((n, i) => (
+                    <span key={i} title={`${WEEK[d]} ${BANDS[i].toLowerCase()} · ${n}`} className={cn("h-6 rounded-[4px]", n === maxG && n > 0 ? "bg-mango outline outline-1 outline-ink" : "bg-ink")}
+                      style={{ opacity: n === maxG && n > 0 ? 1 : n ? 0.15 + 0.75 * (n / maxG) : 0.06 }} />
+                  ))}
+                </Fragment>
               ))}
             </div>
-            <div className="flex justify-between font-ui text-caption tabular-nums text-fg-3"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
           </div>
           <div className="flex flex-col gap-2">
             <span className="font-ui text-label font-semibold text-fg">What they did next</span>

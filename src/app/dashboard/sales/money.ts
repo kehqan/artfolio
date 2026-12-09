@@ -5,6 +5,8 @@ export type Sale = {
   sale_date?: string | null; status: string; payment_method?: string | null; notes?: string | null;
   created_at?: string; artworks?: { id: string; title: string; images?: string[] | null } | null;
   client_id?: string | null; channel?: Channel | null; deal_id?: string | null;
+  // Getting paid (reserved by a buyer on the public page)
+  public_code?: string | null; reserved_until?: string | null; buyer_claimed_at?: string | null;
 };
 
 export type Channel = "studio" | "venue" | "online" | "fair" | "other";

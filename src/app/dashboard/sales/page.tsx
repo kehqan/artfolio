@@ -3,12 +3,13 @@
 // and every sale with what you keep after commission. Recording a sale is
 // a short step-by-step flow; tapping a sale opens the full editor.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Download, Plus } from "lucide-react";
+import { Check, Download, Plus, ShieldCheck } from "lucide-react";
+import { useJourney } from "@/components/journey/JourneyProvider";
 import { useT } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import { Button, Card, Chip, NeverEmpty, SearchField, Skeleton, cn } from "@/components/ui";
 import { Mat } from "@/components/public/PublicChrome";
-import { formatMoney as formatPrice } from "@/lib/format";
+import { formatMoney as formatPrice, formatDate, formatTime } from "@/lib/format";
 import { type Sale, channelLabel, fmtDay, isCompleted, isWaiting, mainCurrency, net, statusKey } from "./money";
 import { SaleModal } from "./SaleModal";
 import { SalesHeader } from "./SalesHeader";
@@ -19,7 +20,9 @@ const PAGE = 25;
 const yearOf = (d?: string | null) => (d || "").slice(0, 4);
 
 export default function SalesPage() {
-  const { t, tn } = useT();
+  const { t, tn, locale } = useT();
+  const { later } = useJourney();
+  const [certs, setCerts] = useState<Record<string, string>>({});
   const [userId, setUserId] = useState<string | null>(null);
   const [sales, setSales] = useState<Sale[]>([]);
   const [works, setWorks] = useState<FlowWork[]>([]);
@@ -41,6 +44,9 @@ export default function SalesPage() {
       sb.from("clients").select("id,name,email").eq("user_id", me).order("name"),
     ]);
     if (s.error) setError("Your sales didn't load. Please refresh the page.");
+    // Certificates (made when a sale is paid). Missing table = none yet.
+    const cr = await sb.from("certificates").select("sale_id,number").eq("artist_id", me).is("revoked_at", null);
+    if (!cr.error) setCerts(Object.fromEntries(((cr.data || []) as { sale_id: string; number: string }[]).map(c => [c.sale_id, c.number])));
     setSales((s.data || []) as Sale[]); setWorks((a.data || []) as FlowWork[]); setClients((c.data || []) as FlowClient[]);
     setLoading(false);
   }, []);
@@ -90,15 +96,26 @@ export default function SalesPage() {
     return [s.artworks?.title, buyerOf(s), s.buyer_email, s.notes].some(v => (v || "").toLowerCase().includes(q));
   });
 
-  async function markPaid(s: Sale) {
+  // "It arrived": sold, label Sold, certificate, in the export. Undo for a
+  // few seconds; the database does the rest (sale_completed trigger).
+  function markPaid(s: Sale) {
     if (!userId) return;
-    setPaying(s.id);
-    const sb = createClient();
-    const { error: e } = await sb.from("sales").update({ status: "Completed" }).eq("id", s.id).eq("user_id", userId);
-    if (!e && s.artwork_id) await sb.from("artworks").update({ status: "sold" }).eq("id", s.artwork_id).eq("user_id", userId);
-    setPaying(null);
-    if (e) { setError("That didn't save. Please try again."); return; }
     setSales(list => list.map(x => (x.id === s.id ? { ...x, status: "Completed" } : x)));
+    later({
+      title: t("sales.arrived_toast", { title: s.artworks?.title || t("sales.a_work") }),
+      body: s.public_code ? t("sales.arrived_body") : undefined,
+      tone: "ok",
+      undo: () => setSales(list => list.map(x => (x.id === s.id ? { ...x, status: s.status } : x))),
+      commit: async () => {
+        setPaying(s.id);
+        const sb = createClient();
+        const { error: e } = await sb.from("sales").update({ status: "Completed" }).eq("id", s.id).eq("user_id", userId);
+        if (!e && s.artwork_id) await sb.from("artworks").update({ status: "sold" }).eq("id", s.artwork_id).eq("user_id", userId);
+        setPaying(null);
+        if (e) { setError("That didn't save. Please try again."); setSales(list => list.map(x => (x.id === s.id ? { ...x, status: s.status } : x))); return; }
+        load(userId);
+      },
+    });
   }
 
   const record = () => setFlow({});
@@ -142,12 +159,17 @@ export default function SalesPage() {
                         <Mat src={s.artworks?.images?.[0]} alt={s.artworks?.title || "Sale"} className="h-12 w-12 shrink-0 rounded-control" pad="p-1" />
                         <span className="flex min-w-0 flex-col gap-0.5">
                           <span className="truncate font-ui text-body font-semibold text-fg">{s.artworks?.title || "A work not in Artomango"}</span>
-                          <span className="truncate font-ui text-body-sm text-fg-2">{[buyerOf(s) || t("sales.no_buyer"), fmtDay(s.sale_date)].filter(Boolean).join(" · ")}</span>
+                          <span className="truncate font-ui text-body-sm text-fg-2">
+                            {s.public_code
+                              ? [s.buyer_name || s.buyer_email || t("sales.guest"), s.payment_method ? t(`pay.${s.payment_method}` as Parameters<typeof t>[0]) : "", s.buyer_claimed_at ? "" : s.reserved_until ? t("sales.held_until", { when: `${formatDate(s.reserved_until, locale)} ${formatTime(s.reserved_until, locale)}` }) : ""].filter(Boolean).join(" · ")
+                              : [buyerOf(s) || t("sales.no_buyer"), fmtDay(s.sale_date)].filter(Boolean).join(" · ")}
+                          </span>
+                          {s.buyer_claimed_at && <span className="mt-0.5 w-fit rounded-pill bg-ink px-2 py-0.5 font-ui text-caption font-bold text-on-inverse">{t("sales.says_paid")}</span>}
                         </span>
                       </button>
                       <span className="hidden font-ui text-body tabular-nums text-fg sm:block">{formatPrice(Number(s.sale_price) || 0, s.currency || currency)}</span>
                       <Button size="sm" variant="secondary" disabled={paying === s.id} onClick={() => markPaid(s)}>
-                        <Check size={14} aria-hidden /> {paying === s.id ? t("common.one_moment") : t("sales.mark_paid")}
+                        <Check size={14} aria-hidden /> {paying === s.id ? t("common.one_moment") : s.public_code ? t("sales.arrived") : t("sales.mark_paid")}
                       </Button>
                     </li>
                   ))}
@@ -188,6 +210,9 @@ export default function SalesPage() {
                             <span className="truncate font-ui text-body-sm text-fg-3">
                               {[buyerOf(s) || t("sales.no_buyer"), channelLabel(s.channel), fmtDay(s.sale_date)].filter(Boolean).join(" · ")}
                             </span>
+                            {certs[s.id] && !cancelled && (
+                              <span className="flex items-center gap-1 font-ui text-caption font-semibold tabular-nums text-fg-2"><ShieldCheck size={13} aria-hidden /> {certs[s.id]}</span>
+                            )}
                           </span>
                           <span className="flex shrink-0 flex-col items-end gap-0.5">
                             <span className={cn("font-ui text-body font-semibold tabular-nums text-fg", cancelled && "line-through")}>{formatPrice(Number(s.sale_price) || 0, cur)}</span>

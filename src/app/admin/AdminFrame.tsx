@@ -9,7 +9,9 @@ import { MangoMark } from "@/components/brand/MangoMark";
 import { cn } from "@/components/ui";
 
 const PLACES = [
-  { href: "/admin", label: "Overview" },
+  { href: "/admin/today", label: "Today" },
+  { href: "/admin/reports", label: "Reports" },
+  { href: "/admin", label: "Everything else" },
   { href: "/admin/home", label: "Home page" },
   { href: "/dashboard/calls", label: "Open calls" },
 ];
@@ -20,7 +22,7 @@ export default function AdminFrame({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-page font-ui text-fg">
       <header className="sticky top-0 z-30 border-b-hair border-line bg-surface">
         <div className="mx-auto flex h-14 max-w-[1320px] items-center gap-6 px-4 sm:px-6">
-          <Link href="/admin" className="flex shrink-0 items-center gap-2">
+          <Link href="/admin/today" className="flex shrink-0 items-center gap-2">
             <MangoMark size={22} />
             <span className="font-display text-[20px] font-extrabold leading-none">Admin</span>
           </Link>

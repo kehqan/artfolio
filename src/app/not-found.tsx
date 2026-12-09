@@ -14,7 +14,7 @@ export default function NotFound() {
       </header>
       <main className="grid flex-1 place-items-center px-5 pb-24 pt-8">
         <div className="flex max-w-md flex-col items-center gap-4 text-center">
-          <Painting name="heron" eager className="-mb-2 h-auto w-44 sm:w-52" />
+          <Painting name="heron" eager sizes="208px" className="-mb-2 h-auto w-44 sm:w-52" />
           <Heading level={1}>This page wandered off</Heading>
           <p className="font-ui text-body text-fg-2">
             The link may be old, or the page has moved. The art is still where it was.

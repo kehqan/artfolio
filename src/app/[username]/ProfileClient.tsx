@@ -75,7 +75,7 @@ export default function ProfileClient({ username, initial }: { username: string;
       <div className="min-h-screen bg-page">
         <PublicHeader />
         <main className="mx-auto flex max-w-md flex-col items-center gap-4 px-5 pb-24 pt-12 text-center">
-          <Painting name="heron" eager className="-mb-2 h-auto w-44 sm:w-52" />
+          <Painting name="heron" eager sizes="208px" className="-mb-2 h-auto w-44 sm:w-52" />
           <h1 className="font-display text-h1 text-fg">No one here by that name</h1>
           <p className="font-ui text-body text-fg-2">{`We couldn't find a page at /${username}. The link may be old, or the name may have changed.`}</p>
           <ButtonLink href="/explore" variant="secondary" className="mt-2">Explore artists</ButtonLink>

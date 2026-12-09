@@ -5,29 +5,74 @@
 // itself is the same flow as /start, so a visitor never leaves the page.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Brush, Coffee, Images, QrCode } from "lucide-react";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { Painting } from "@/components/brand/Painting";
 import { LangSwitch } from "@/components/public/BuyBar";
 import { cn } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
-const VALUES = [1, 2, 3] as const;
+type Role = { key: "artist" | "place" | "curator" | "scanner"; Icon: typeof Brush; x: number; y: number; toWork: boolean };
+// Where each role sits (in % of the box), and which way things move along its line.
+const ROLES: Role[] = [
+  { key: "artist", Icon: Brush, x: 17, y: 26, toWork: true },     // makes it, offers it
+  { key: "place", Icon: Coffee, x: 83, y: 26, toWork: false },    // gets it on a wall
+  { key: "curator", Icon: Images, x: 17, y: 74, toWork: true },    // picks it for a show
+  { key: "scanner", Icon: QrCode, x: 83, y: 74, toWork: false },  // scans, buys from the artist
+];
 
-function Values({ compact }: { compact?: boolean }) {
+/** The ecosystem in one picture: the work in the middle, everyone around it,
+ *  thin ink lines with a mango dot travelling along each. Quiet: ink on paper. */
+function Ecosystem() {
   const { t } = useT();
+  const W = 500, H = 400, cx = W / 2, cy = H / 2;
   return (
-    <ol className="flex flex-col border-t-hair border-line">
-      {VALUES.map(n => (
-        <li key={n} className={cn("grid grid-cols-[2rem_minmax(0,1fr)] gap-3 border-b-hair border-line", compact ? "py-3" : "py-4 [@media(max-height:700px)]:py-2.5")}>
-          <span className="font-display text-h3 font-extrabold leading-none text-fg-3">{n}</span>
-          <span>
-            <span className="block font-ui text-label font-semibold text-fg">{t(`home.v${n}_t`)}</span>
-            <span className="block pt-0.5 font-ui text-body-sm text-fg-2">{t(`home.v${n}_b`)}</span>
-          </span>
-        </li>
-      ))}
-    </ol>
+    <figure aria-label={t("home.eco_title")} className="py-5"><div className="relative aspect-[5/4] w-full">
+      <svg aria-hidden viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full overflow-visible">
+        {ROLES.map((r, i) => {
+          const x = (r.x / 100) * W, y = (r.y / 100) * H;
+          const d = r.toWork ? `M${x} ${y} L${cx} ${cy}` : `M${cx} ${cy} L${x} ${y}`;
+          return (
+            <g key={r.key}>
+              <path d={d} fill="none" stroke="var(--color-ink, #111110)" strokeOpacity=".35" strokeWidth="1.4" strokeDasharray="2 6" strokeLinecap="round" className="am-flow" />
+              <circle r="4.5" opacity="0" fill="#E9C54E" stroke="#111110" strokeWidth="1" className="motion-reduce:hidden">
+                <animateMotion dur="3.6s" begin={`${i * 0.9}s`} repeatCount="indefinite" path={d} keyPoints="0;1" keyTimes="0;1" calcMode="linear" />
+                <animate attributeName="opacity" dur="3.6s" begin={`${i * 0.9}s`} repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.8;1" />
+              </circle>
+            </g>
+          );
+        })}
+      </svg>
+
+      {/* The work: the one thing everyone is here for */}
+      <div className="absolute left-1/2 top-1/2 w-[30%] -translate-x-1/2 -translate-y-1/2 am-ink-in">
+        <div className="relative grid aspect-square place-items-center overflow-hidden rounded-card border-outline border-ink bg-surface shadow-hard-1">
+          <Painting name="mango" sizes="140px" className="h-[78%] w-auto" />
+        </div>
+        <p className="pt-2 text-center font-ui text-caption font-semibold text-fg">{t("home.eco_work")}</p>
+      </div>
+
+      {ROLES.map((r, i) => {
+        const top = r.y < 50;
+        return (
+          <div key={r.key} className="am-ink-in absolute flex w-[40%] flex-col items-center text-center"
+            style={{ left: `${r.x}%`, top: `${r.y}%`, transform: `translate(-50%, ${top ? "calc(-100% + 22px)" : "-22px"})`, animationDelay: `${120 + i * 90}ms` }}>
+            {!top && <Node Icon={r.Icon} />}
+            <span className={cn("block font-ui text-label font-semibold leading-tight text-fg", top ? "" : "pt-2")}>{t(`home.r_${r.key}`)}</span>
+            <span className={cn("block font-ui text-caption leading-snug text-fg-2", top && "pb-2")}>{t(`home.r_${r.key}_b`)}</span>
+            {top && <Node Icon={r.Icon} />}
+          </div>
+        );
+      })}
+    </div></figure>
+  );
+}
+
+function Node({ Icon }: { Icon: typeof Brush }) {
+  return (
+    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-pill border-outline border-ink bg-page">
+      <Icon size={18} strokeWidth={1.75} aria-hidden className="text-fg" />
+    </span>
   );
 }
 
@@ -39,9 +84,9 @@ export function HomeAside() {
       <div className="relative z-[1] max-w-[32rem] am-tab-in">
         <h1 className="font-display text-[clamp(44px,4.4vw,64px)] font-extrabold leading-[0.92] tracking-[-0.01em] text-fg">{t("st.hero")}</h1>
         <p className="max-w-[40ch] pt-4 font-ui text-body text-fg-2">{t("home.line")}</p>
-        <div className="max-w-[26rem] pt-8"><Values /></div>
+        <div className="max-w-[27rem] pt-8"><Ecosystem /></div>
       </div>
-      <Painting name="sparrow" eager sizes="40vw" className="pointer-events-none absolute -bottom-8 -right-8 h-auto max-h-[52vh] w-auto max-w-[70%]" />
+      <Painting name="sparrow" eager sizes="40vw" className="pointer-events-none absolute -bottom-8 -right-8 h-auto max-h-[46vh] w-auto max-w-[62%]" />
     </aside>
   );
 }
@@ -77,7 +122,7 @@ export function HomePager({ signup }: { signup: ReactNode }) {
   const go = (i: number) => ref.current?.scrollTo({ left: i * ref.current.clientWidth, behavior: "smooth" });
   // The paintings drift a little slower than the page: a sense of depth.
   const drift = (i: number) => ({ transform: `translateX(${(i - p) * -48}px)` });
-  const labels = [t("home.page1"), t("home.page2"), t("st.start_title")];
+  const labels = [t("home.page1"), t("home.eco_title"), t("st.start_title")];
 
   return (
     <div className="fixed inset-0 z-10 flex flex-col bg-page lg:hidden">
@@ -106,12 +151,12 @@ export function HomePager({ signup }: { signup: ReactNode }) {
 
         {/* 2 · What you get */}
         <section aria-label={labels[1]} className="relative flex w-full shrink-0 snap-start flex-col overflow-hidden px-5 pb-6">
-          <div aria-hidden className="relative h-36 min-h-[56px] shrink [@media(max-height:700px)]:h-20" style={drift(1)}>
-            <Painting name="blossom" sizes="80vw" className="absolute -right-8 -top-2 h-auto w-[86%] max-w-[380px] [@media(max-height:700px)]:w-[62%]" />
+          <div aria-hidden className="relative h-36 shrink-0 [@media(max-height:760px)]:hidden" style={drift(1)}>
+            <Painting name="blossom" sizes="80vw" className="absolute -right-8 -top-2 h-auto w-[86%] max-w-[380px]" />
           </div>
-          <h2 className="font-display text-[36px] font-extrabold leading-[0.95] text-fg">{t("home.p2_title")}</h2>
-          <div className="pt-5 [@media(max-height:700px)]:pt-3"><Values /></div>
-          <p className="pt-4 [@media(max-height:700px)]:pt-2 font-ui text-body-sm text-fg-3">{t("home.free")}</p>
+          <h2 className="font-display text-[36px] [@media(max-height:760px)]:pt-4 font-extrabold leading-[0.95] text-fg">{t("home.eco_title")}</h2>
+          <div className="mx-auto w-full max-w-[360px] pt-5 [@media(max-height:700px)]:max-w-[300px] [@media(max-height:700px)]:pt-2"><Ecosystem /></div>
+          <p className="pt-2 [@media(max-height:700px)]:hidden font-ui text-body-sm text-fg-3">{t("home.free")}</p>
           <div className="mt-auto pt-4">
             <button type="button" onClick={() => go(2)} className="am-press flex h-14 w-full items-center justify-center gap-2 rounded-pill border-outline border-ink bg-mango font-ui text-label font-bold text-fg shadow-hard-1">
               {t("home.get_started")} <ArrowRight size={18} aria-hidden />

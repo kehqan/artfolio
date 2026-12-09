@@ -3,7 +3,7 @@
 // screen on a computer, three swipeable screens on a phone (promise, what you
 // get, sign up). No scrolling, no feed, no marketing sections. The sign-up
 // itself is the same flow as /start, so a visitor never leaves the page.
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, Brush, Coffee, Images, QrCode } from "lucide-react";
 import { Wordmark } from "@/components/brand/Wordmark";
@@ -12,110 +12,42 @@ import { LangSwitch } from "@/components/public/BuyBar";
 import { cn } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
-type Role = { key: "artist" | "place" | "curator" | "scanner"; Icon: typeof Brush; x: number; y: number; toWork: boolean; bend: number; twig: "leaf" | "blossom" };
-// Where each role sits (in % of the box), which way petals drift along its
-// branch, how the branch bows, and what grows on it.
+type Role = { key: "artist" | "place" | "curator" | "scanner"; Icon: typeof Brush; x: number; y: number; toWork: boolean };
+// Where each role sits (in % of the box), and which way things move along its line.
 const ROLES: Role[] = [
-  { key: "artist", Icon: Brush, x: 17, y: 26, toWork: true, bend: 34, twig: "leaf" },        // makes it, offers it
-  { key: "place", Icon: Coffee, x: 83, y: 26, toWork: false, bend: -30, twig: "blossom" },   // gets it on a wall
-  { key: "curator", Icon: Images, x: 17, y: 74, toWork: true, bend: -32, twig: "blossom" },  // picks it for a show
-  { key: "scanner", Icon: QrCode, x: 83, y: 74, toWork: false, bend: 28, twig: "leaf" },     // scans, buys from the artist
+  { key: "artist", Icon: Brush, x: 17, y: 26, toWork: true },     // makes it, offers it
+  { key: "place", Icon: Coffee, x: 83, y: 26, toWork: false },    // gets it on a wall
+  { key: "curator", Icon: Images, x: 17, y: 74, toWork: true },    // picks it for a show
+  { key: "scanner", Icon: QrCode, x: 83, y: 74, toWork: false },  // scans, buys from the artist
 ];
 
-type P = [number, number];
-const SUMI = "#2B2A26", SAGE = "#A9B89A", ROSE = "#E3B9AE", OCHRE = "#C9A77A";
-
-/** A brush stroke along points: thick in the middle of the stroke, thin at both ends. */
-function stroke(pts: P[], w: (t: number) => number) {
-  const L: P[] = [], R: P[] = [];
-  pts.forEach((p, i) => {
-    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
-    const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1;
-    const h = w(i / (pts.length - 1)) / 2, nx = -dy / n * h, ny = dx / n * h;
-    L.push([p[0] + nx, p[1] + ny]); R.push([p[0] - nx, p[1] - ny]);
-  });
-  const f = (q: P) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`;
-  return `M${L.map(f).join(" L")} L${R.reverse().map(f).join(" L")} Z`;
-}
-const quad = (a: P, c: P, b: P, t: number): P => [
-  (1 - t) ** 2 * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0],
-  (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1],
-];
-
-/** The ecosystem as a small bird-and-flower painting: the work hangs in the
- *  middle, each role sits at the end of an ink branch, and petals drift along
- *  the branches. Ink on paper, mostly empty space. */
+/** The ecosystem in one picture: the work in the middle, everyone around it,
+ *  thin ink lines with a mango dot travelling along each. Quiet: ink on paper. */
 function Ecosystem() {
   const { t } = useT();
-  const ink = `am-ink-${useId().replace(/:/g, "")}`;
-  const W = 500, H = 400, C: P = [W / 2, H / 2];
+  const W = 500, H = 400, cx = W / 2, cy = H / 2;
   return (
     <figure aria-label={t("home.eco_title")} className="py-5"><div className="relative aspect-[5/4] w-full">
       <svg aria-hidden viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full overflow-visible">
-        <defs>
-          {/* Ink bleeding a little into the paper fibres */}
-          <filter id={ink} x="-10%" y="-10%" width="120%" height="120%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" />
-            <feDisplacementMap in="SourceGraphic" scale="2.2" />
-          </filter>
-          <filter id={`${ink}-soft`} x="-10%" y="-10%" width="120%" height="120%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.5" numOctaves="1" seed="3" />
-            <feDisplacementMap in="SourceGraphic" scale="0.9" />
-          </filter>
-        </defs>
         {ROLES.map((r, i) => {
-          const A: P = [(r.x / 100) * W, (r.y / 100) * H];
-          const dx = C[0] - A[0], dy = C[1] - A[1], len = Math.hypot(dx, dy);
-          const ctrl: P = [(A[0] + C[0]) / 2 - dy / len * r.bend, (A[1] + C[1]) / 2 + dx / len * r.bend];
-          const pts = Array.from({ length: 28 }, (_, k) => quad(A, ctrl, C, 0.17 + (k / 27) * 0.73));
-          const branch = stroke(pts, u => 0.7 + 3.9 * Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.7);
-          // A twig off the branch, a little past halfway, bending outward
-          const base = quad(A, ctrl, C, 0.3), ahead = quad(A, ctrl, C, 0.34);
-          const tx0 = ahead[0] - base[0], ty0 = ahead[1] - base[1];
-          const side = Math.sign(tx0) * Math.sign(A[1] - C[1]) || 1; // twig points up on top branches, down on bottom ones
-          const tx = ahead[0] - base[0], ty = ahead[1] - base[1], tn = Math.hypot(tx, ty);
-          const tip: P = [base[0] + (-ty / tn) * 26 * side + (tx / tn) * 14, base[1] + (tx / tn) * 26 * side + (ty / tn) * 14];
-          const twig = stroke([base, [(base[0] + tip[0]) / 2 + 2, (base[1] + tip[1]) / 2 - 2], tip], u => 2.6 * (1 - u) + 0.5);
-          const ang = Math.atan2(tip[1] - base[1], tip[0] - base[0]) * 180 / Math.PI;
-          const motion = (r.toWork ? pts : [...pts].reverse()).map((q, k) => `${k ? "L" : "M"}${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(" ");
+          const x = (r.x / 100) * W, y = (r.y / 100) * H;
+          const d = r.toWork ? `M${x} ${y} L${cx} ${cy}` : `M${cx} ${cy} L${x} ${y}`;
           return (
             <g key={r.key}>
-              <g filter={`url(#${ink})`} className="am-ink-in" style={{ animationDelay: `${i * 90}ms` }}>
-                <path d={branch} fill={SUMI} fillOpacity=".78" />
-                <path d={twig} fill={SUMI} fillOpacity=".7" />
-              </g>
-              {r.twig === "leaf" ? (
-                <g transform={`translate(${tip[0]} ${tip[1]}) rotate(${ang}) scale(1.45)`} className="am-ink-in" style={{ animationDelay: `${200 + i * 90}ms` }}>
-                  <path d="M0 0 Q8 -7 19 0 Q8 6 0 0Z" fill={SAGE} fillOpacity=".85" />
-                  <path d="M1 0 Q9 -1 17 0" fill="none" stroke={SUMI} strokeOpacity=".35" strokeWidth=".8" />
-                  <path d="M-2 4 Q4 9 12 9 Q5 4 -2 4Z" fill={SAGE} fillOpacity=".55" />
-                </g>
-              ) : (
-                <g transform={`translate(${tip[0]} ${tip[1]}) scale(1.35)`} className="am-ink-in" style={{ animationDelay: `${200 + i * 90}ms` }}>
-                  {[0, 72, 144, 216, 288].map(d => (
-                    <ellipse key={d} cx="0" cy="-4.2" rx="3.4" ry="4.2" transform={`rotate(${d + ang})`} fill={ROSE} fillOpacity=".9" />
-                  ))}
-                  <circle r="1.8" fill={OCHRE} />
-                  <circle cx="-9" cy="7" r="2.2" fill={ROSE} fillOpacity=".75" />
-                </g>
-              )}
-              {/* A petal drifting along the branch: things moving between people */}
-              <ellipse rx="3.6" ry="2.1" opacity="0" fill={ROSE} className="motion-reduce:hidden">
-                <animateMotion dur="5.2s" begin={`${i * 1.3}s`} repeatCount="indefinite" path={motion} rotate="auto" />
-                <animate attributeName="opacity" dur="5.2s" begin={`${i * 1.3}s`} repeatCount="indefinite" values="0;.95;.95;0" keyTimes="0;.15;.75;1" />
-              </ellipse>
+              <path d={d} fill="none" stroke="var(--color-ink, #111110)" strokeOpacity=".35" strokeWidth="1.4" strokeDasharray="2 6" strokeLinecap="round" className="am-flow" />
+              <circle r="4.5" opacity="0" fill="#E9C54E" stroke="#111110" strokeWidth="1" className="motion-reduce:hidden">
+                <animateMotion dur="3.6s" begin={`${i * 0.9}s`} repeatCount="indefinite" path={d} keyPoints="0;1" keyTimes="0;1" calcMode="linear" />
+                <animate attributeName="opacity" dur="3.6s" begin={`${i * 0.9}s`} repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.8;1" />
+              </circle>
             </g>
           );
         })}
       </svg>
 
-      {/* The work, mounted like a small painting, with an Artomango seal */}
+      {/* The work: the one thing everyone is here for */}
       <div className="absolute left-1/2 top-1/2 w-[30%] -translate-x-1/2 -translate-y-1/2 am-ink-in">
-        <div className="relative rounded-[3px] border-hair border-line-strong bg-[#F4EEDF] p-[7%] shadow-[0_6px_18px_-10px_rgba(43,42,38,.45)]">
-          <div className="grid aspect-square place-items-center bg-[#FBF8F0] ring-1 ring-[rgba(43,42,38,.12)]">
-            <Painting name="mango" sizes="140px" className="h-[80%] w-auto" />
-          </div>
-          <span aria-hidden className="absolute bottom-[11%] right-[11%] grid h-[15%] w-[15%] place-items-center rounded-[2px] bg-[#B5523B]/85 font-display text-[10px] font-extrabold leading-none text-[#FBF8F0]">A</span>
+        <div className="relative grid aspect-square place-items-center overflow-hidden rounded-card border-outline border-ink bg-surface shadow-hard-1">
+          <Painting name="mango" sizes="140px" className="h-[78%] w-auto" />
         </div>
         <p className="pt-2 text-center font-ui text-caption font-semibold text-fg">{t("home.eco_work")}</p>
       </div>
@@ -124,11 +56,11 @@ function Ecosystem() {
         const top = r.y < 50;
         return (
           <div key={r.key} className="am-ink-in absolute flex w-[40%] flex-col items-center text-center"
-            style={{ left: `${r.x}%`, top: `${r.y}%`, transform: `translate(-50%, ${top ? "calc(-100% + 24px)" : "-24px"})`, animationDelay: `${120 + i * 90}ms` }}>
-            {!top && <Node Icon={r.Icon} ink={ink} seed={i} />}
+            style={{ left: `${r.x}%`, top: `${r.y}%`, transform: `translate(-50%, ${top ? "calc(-100% + 22px)" : "-22px"})`, animationDelay: `${120 + i * 90}ms` }}>
+            {!top && <Node Icon={r.Icon} />}
             <span className={cn("block font-ui text-label font-semibold leading-tight text-fg", top ? "" : "pt-2")}>{t(`home.r_${r.key}`)}</span>
             <span className={cn("block font-ui text-caption leading-snug text-fg-2", top && "pb-2")}>{t(`home.r_${r.key}_b`)}</span>
-            {top && <Node Icon={r.Icon} ink={ink} seed={i} />}
+            {top && <Node Icon={r.Icon} />}
           </div>
         );
       })}
@@ -136,19 +68,10 @@ function Ecosystem() {
   );
 }
 
-/** A role: its icon inside an ensō, one brush circle left a little open. */
-function Node({ Icon, ink, seed }: { Icon: typeof Brush; ink: string; seed: number }) {
-  const start = -1.9 + seed * 1.4, sweep = 5.5;
-  const pts: P[] = Array.from({ length: 40 }, (_, k) => {
-    const a = start + (k / 39) * sweep, rr = 19.5 + Math.sin(k / 6 + seed) * 0.6;
-    return [24 + Math.cos(a) * rr, 24 + Math.sin(a) * rr];
-  });
+function Node({ Icon }: { Icon: typeof Brush }) {
   return (
-    <span className="relative grid h-12 w-12 shrink-0 place-items-center">
-      <svg aria-hidden viewBox="0 0 48 48" className="absolute inset-0 h-full w-full overflow-visible">
-        <path d={stroke(pts, u => 0.5 + 2.6 * Math.sin(Math.PI * u) ** 0.6 * (1 - 0.35 * u))} fill={SUMI} fillOpacity=".85" filter={`url(#${ink}-soft)`} />
-      </svg>
-      <Icon size={17} strokeWidth={1.6} aria-hidden className="relative text-fg-2" />
+    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-pill border-outline border-ink bg-page">
+      <Icon size={18} strokeWidth={1.75} aria-hidden className="text-fg" />
     </span>
   );
 }
@@ -163,7 +86,7 @@ export function HomeAside() {
         <p className="max-w-[40ch] pt-4 font-ui text-body text-fg-2">{t("home.line")}</p>
         <div className="max-w-[27rem] pt-8"><Ecosystem /></div>
       </div>
-      <Painting name="sparrow" eager sizes="40vw" className="pointer-events-none absolute -bottom-8 -right-8 h-auto max-h-[46vh] w-auto max-w-[62%] [@media(max-height:820px)]:hidden" />
+      <Painting name="sparrow" eager sizes="40vw" className="pointer-events-none absolute -bottom-8 -right-8 h-auto max-h-[46vh] w-auto max-w-[62%]" />
     </aside>
   );
 }

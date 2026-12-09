@@ -76,17 +76,40 @@ function Node({ Icon }: { Icon: typeof Brush }) {
   );
 }
 
-/** Desktop left half: the promise, what you get, and the sparrow. Fits one screen. */
+// The desktop left half is drawn once on a fixed 720 x 900 artboard and scaled
+// as a whole to fit the panel, like a painting in a frame: browser zoom or an
+// odd window size changes its size, never its composition.
+const BOARD_W = 720, BOARD_H = 900;
+
+/** Desktop left half: the promise, the ecosystem and the sparrow, one composition. */
 export function HomeAside() {
   const { t } = useT();
+  const ref = useRef<HTMLElement>(null);
+  const [k, setK] = useState(1);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => setK(Math.min(el.clientWidth / BOARD_W, el.clientHeight / BOARD_H));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const board = { width: BOARD_W, height: BOARD_H, transform: `scale(${k})` };
   return (
-    <aside className="relative hidden h-screen flex-col lg:sticky lg:top-0 justify-between overflow-hidden border-r-hair border-line bg-sunken p-12 lg:flex xl:p-14">
-      <div className="relative z-[1] max-w-[32rem] am-tab-in">
-        <h1 className="font-display text-[clamp(44px,4.4vw,64px)] font-extrabold leading-[0.92] tracking-[-0.01em] text-fg">{t("st.hero")}</h1>
-        <p className="max-w-[40ch] pt-4 font-ui text-body text-fg-2">{t("home.line")}</p>
-        <div className="max-w-[27rem] pt-8"><Ecosystem /></div>
+    <aside ref={ref} className="relative hidden h-screen overflow-hidden border-r-hair border-line bg-sunken lg:sticky lg:top-0 lg:block">
+      {/* Words and diagram hang from the top left */}
+      <div className="absolute left-0 top-0 origin-top-left" style={board}>
+        <div className="am-tab-in px-14 pt-16">
+          <h1 className="max-w-[560px] font-display text-[64px] font-extrabold leading-[0.92] tracking-[-0.01em] text-fg">{t("st.hero")}</h1>
+          <p className="max-w-[460px] pt-4 font-ui text-[16px] leading-[1.5] text-fg-2">{t("home.line")}</p>
+          <div className="w-[430px] pt-10"><Ecosystem /></div>
+        </div>
       </div>
-      <Painting name="sparrow" eager sizes="40vw" className="pointer-events-none absolute -bottom-8 -right-8 h-auto max-h-[46vh] w-auto max-w-[62%] [@media(max-height:820px)]:hidden" />
+      {/* The sparrow rests in the bottom right corner, same scale */}
+      <div className="pointer-events-none absolute bottom-0 right-0 origin-bottom-right" style={board}>
+        <Painting name="sparrow" eager sizes="40vw" className="absolute -bottom-8 -right-8 h-auto w-[450px]" />
+      </div>
     </aside>
   );
 }

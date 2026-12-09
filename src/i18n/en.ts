@@ -1117,6 +1117,7 @@ export const en = {
   "home.r_curator_b": "pick it for a show",
   "home.r_scanner": "Scanners",
   "home.r_scanner_b": "scan the label, buy from the artist",
+  "home.see_how": "See how it connects",
 } as const;
 
 export type MessageKey = keyof typeof en;

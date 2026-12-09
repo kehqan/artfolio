@@ -165,8 +165,9 @@ export function HomePager({ signup }: { signup: ReactNode }) {
           <h1 className="font-display text-[44px] font-extrabold leading-[0.92] tracking-[-0.01em] text-fg">{t("st.hero")}</h1>
           <p className="pt-3 font-ui text-body text-fg-2">{t("home.line")}</p>
           <div className="flex flex-col gap-3 pt-6">
-            <button type="button" onClick={() => go(2)} className="am-press flex h-14 items-center justify-center gap-2 rounded-pill border-outline border-ink bg-mango font-ui text-label font-bold text-fg shadow-hard-1">
-              {t("home.get_started")} <ArrowRight size={18} aria-hidden />
+            {/* Page 1 only leads on to the picture; signing up is page 2's job */}
+            <button type="button" onClick={() => go(1)} className="am-press flex h-14 items-center justify-center gap-2 rounded-pill border-outline border-ink bg-surface font-ui text-label font-bold text-fg">
+              {t("home.see_how")} <ArrowRight size={18} aria-hidden />
             </button>
             <Link href="/login" className="am-press flex h-12 items-center justify-center font-ui text-label font-semibold text-fg-2 underline underline-offset-4">{t("home.have_account")}</Link>
           </div>

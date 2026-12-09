@@ -163,7 +163,7 @@ function Start({ mode }: { mode: StartMode }) {
               <h1 className="font-display text-[40px] font-extrabold leading-[0.95] tracking-[-0.01em] text-fg">{mode === "login" ? t("st.login_title") : mode === "home" ? t("st.start_title") : <><span className="lg:hidden">{t("st.hero")}</span><span className="hidden lg:inline">{t("st.start_title")}</span></>}</h1>
               <p className="pt-2 font-ui text-body text-fg-2">{t(mode === "login" ? "st.login_line" : "st.line")}</p>
             </div>
-            <div className="flex flex-col gap-3">
+            <div className={cn("flex flex-col gap-3", mode === "home" && "max-lg:mt-auto")}>
               {PROVIDERS.includes("apple") && (
                 <button type="button" onClick={() => oauth("apple")} className="am-press flex h-14 items-center justify-center gap-2 rounded-pill bg-ink font-ui text-label font-semibold text-on-inverse">
                   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden fill="currentColor"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.1 2.5-1.8 3.1-.5 7.6 1.3 10.1.8 1.2 1.8 2.6 3.1 2.5 1.3-.1 1.7-.8 3.2-.8s1.9.8 3.2.8c1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.5-1-2.4-4.2zM14 5.3c.7-.8 1.1-1.9 1-3-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.2-.6 2.9-1.4z"/></svg>
@@ -171,8 +171,9 @@ function Start({ mode }: { mode: StartMode }) {
                 </button>
               )}
               {PROVIDERS.includes("google") && (
-                <button type="button" onClick={() => oauth("google")} className="am-press flex h-14 items-center justify-center gap-2 rounded-pill border-outline border-ink bg-surface font-ui text-label font-semibold text-fg">
-                  <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.8 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7A14.6 14.6 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>
+                <button type="button" onClick={() => oauth("google")} className="am-press flex h-14 items-center justify-center gap-3 rounded-pill border-outline border-ink bg-[#131314] pl-2 pr-6 font-ui text-label font-bold text-white shadow-[3px_3px_0_0_#FFD400]">
+                  {/* Google's own dark button: white chip around the untouched logo */}
+                  <span className="grid h-9 w-9 place-items-center rounded-pill bg-white"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.8 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7A14.6 14.6 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg></span>
                   {t("st.google")}
                 </button>
               )}
@@ -191,7 +192,7 @@ function Start({ mode }: { mode: StartMode }) {
                 {t("st.agree", { age: MIN_AGE })} <Link href="/terms" className="underline">{t("settings.terms")}</Link> · <Link href="/privacy" className="underline">{t("settings.privacy")}</Link>
               </p>
             )}
-            <p className="mt-auto rounded-card border-hair border-line bg-surface px-4 py-3 text-center font-ui text-body-sm text-fg-2 lg:mt-2">
+            <p className={cn("mt-auto rounded-card border-hair border-line bg-surface px-4 py-3 text-center font-ui text-body-sm text-fg-2 lg:mt-2", mode === "home" && "max-lg:mt-0 max-lg:border-0 max-lg:bg-transparent max-lg:py-0")}>
               {mode === "login"
                 ? <>{t("st.new_here")} <Link href="/start" className="font-semibold text-fg underline underline-offset-4">{t("st.start_free")}</Link></>
                 : <>{t("st.have_account")} <Link href="/login" className="font-semibold text-fg underline underline-offset-4">{t("st.sign_in")}</Link></>}

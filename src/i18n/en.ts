@@ -1100,6 +1100,21 @@ export const en = {
   "st.pw_wrong": "That email and password don't match. Check both, or get a code instead.",
   "st.pw_forgot": "Forgot password?",
   "st.code_instead": "Email me a code",
+  "home.line": "Your art on real walls in Prague, and sold from there.",
+  "home.v1_t": "Your own site in a minute",
+  "home.v1_b": "A photo, a title and a price. Share one link.",
+  "home.v2_t": "Cafés looking for art",
+  "home.v2_b": "See which walls in Prague want art right now, and offer a work in one tap.",
+  "home.v3_t": "Sell with your own link",
+  "home.v3_b": "QR labels on the wall. Buyers pay you directly.",
+  "home.get_started": "Get started",
+  "home.have_account": "I have an account",
+  "home.p2_title": "What you get",
+  "home.free": "Free to start.",
+  "home.explore": "Explore art",
+  "home.page1": "Welcome",
+  "home.page2": "What you get",
+  "home.pages": "Pages",
 } as const;
 
 export type MessageKey = keyof typeof en;

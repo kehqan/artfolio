@@ -138,7 +138,9 @@ function Start({ mode }: { mode: StartMode }) {
     setBusy(true); setErr("");
     const sb = createClient();
     const full = name.trim().replace(/\s+/g, " ");
-    const p: Record<string, unknown> = { id: user.id, full_name: full, email: user.email, role, username: slug(handle), onboarding_done: true };
+    // No email here: the sign-up trigger already copied it from the account, and
+    // emails are column-protected (no SELECT), so an upsert that touches it is refused.
+    const p: Record<string, unknown> = { id: user.id, full_name: full, role, username: slug(handle), onboarding_done: true };
     if (role === "venue") p.venue_name = full;
     const ref = new URLSearchParams(window.location.search).get("ref");
     if (ref) {

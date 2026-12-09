@@ -203,10 +203,9 @@
   .am-press:active { transform: none; }
 }
 
-/* Sign-in art panel: works drifting slowly (StartFlow). */
-@keyframes am-drift-up { to { transform: translateY(-50%) } }
-@keyframes am-drift-left { to { transform: translateX(-50%) } }
-.am-drift-y { animation: am-drift-up 60s linear infinite; }
-.am-drift-y-slow { animation: am-drift-up 80s linear infinite; }
-.am-drift-x { animation: am-drift-left 45s linear infinite; }
-@media (prefers-reduced-motion: reduce) { .am-drift-y, .am-drift-y-slow, .am-drift-x { animation: none; } }
+/* Paintings: ink settles onto the paper, then a slow breeze. */
+@keyframes am-ink-in { from { opacity: 0; filter: blur(6px); transform: translateY(8px) } to { opacity: 1; filter: none; transform: none } }
+@keyframes am-sway { from { rotate: -0.6deg } to { rotate: 0.6deg } }
+.am-ink-in { animation: am-ink-in 1.4s cubic-bezier(.2,.7,.2,1) both; }
+.am-sway { animation: am-ink-in 1.4s cubic-bezier(.2,.7,.2,1) both, am-sway 9s ease-in-out 1.4s infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .am-ink-in, .am-sway { animation: none; } }

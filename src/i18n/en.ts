@@ -1087,6 +1087,7 @@ export const en = {
   "st.go": "Start",
   "st.hero": "Made for artists, not algorithms.",
   "st.hero_line": "Your own site in a minute. Cafés near you looking for art. Sell with your own link.",
+  "st.start_title": "Let's get your art out there.",
   "st.login_title": "Welcome back.",
   "st.login_line": "Sign in the way you joined. No password needed.",
   "st.use_password": "Use my password",

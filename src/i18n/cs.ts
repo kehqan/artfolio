@@ -1087,6 +1087,7 @@ export const cs: Record<MessageKey, string> = {
   "st.go": "Začít",
   "st.hero": "Pro umělce, ne pro algoritmy.",
   "st.hero_line": "Vlastní web za minutu. Kavárny poblíž, které hledají umění. Prodávejte přes vlastní odkaz.",
+  "st.start_title": "Ukažte své umění světu.",
   "st.login_title": "Vítejte zpět.",
   "st.login_line": "Přihlaste se tak, jak jste se registrovali. Heslo není potřeba.",
   "st.use_password": "Použít heslo",

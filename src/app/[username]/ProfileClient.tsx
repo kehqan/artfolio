@@ -2,11 +2,12 @@
 // The public page of an artist or a venue: their personal site, in the
 // look they picked in "Your site". With ?preview=1 the editor sends the
 // look it is showing, so the owner sees changes before saving.
+import { Painting } from "@/components/brand/Painting";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import MessageModal from "@/components/MessageModal";
 import { BlockDialog } from "@/components/BlockDialog";
-import { ButtonLink, EmptyState, Skeleton, cn } from "@/components/ui";
+import { ButtonLink, Skeleton, cn } from "@/components/ui";
 import { PublicHeader, formatPrice, publicWrap } from "@/components/public/PublicChrome";
 import { Site } from "@/components/site/Site";
 import { WorkDetail } from "@/components/site/WorkDetail";
@@ -73,13 +74,12 @@ export default function ProfileClient({ username, initial }: { username: string;
     return (
       <div className="min-h-screen bg-page">
         <PublicHeader />
-        <div className={cn(publicWrap, "py-20")}>
-          <EmptyState
-            title="No one here by that name"
-            description={`We couldn't find a page at /${username}. The link may be old, or the name may have changed.`}
-            action={<ButtonLink href="/explore" variant="secondary">Explore artists</ButtonLink>}
-          />
-        </div>
+        <main className="mx-auto flex max-w-md flex-col items-center gap-4 px-5 pb-24 pt-12 text-center">
+          <Painting name="heron" eager className="-mb-2 h-auto w-44 sm:w-52" />
+          <h1 className="font-display text-h1 text-fg">No one here by that name</h1>
+          <p className="font-ui text-body text-fg-2">{`We couldn't find a page at /${username}. The link may be old, or the name may have changed.`}</p>
+          <ButtonLink href="/explore" variant="secondary" className="mt-2">Explore artists</ButtonLink>
+        </main>
       </div>
     );
   }

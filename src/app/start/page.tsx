@@ -25,7 +25,8 @@ import { track } from "@/lib/analytics";
 
 type Role = "artist" | "venue" | "curator";
 type Step = "in" | "email" | "code" | "role" | "you";
-const PROVIDERS = (process.env.NEXT_PUBLIC_AUTH_PROVIDERS || "").split(",").map(s => s.trim()).filter(Boolean) as ("apple" | "google")[];
+// Forgiving about how the value was typed: "google", "Google", "apple, google", with quotes.
+const PROVIDERS = (process.env.NEXT_PUBLIC_AUTH_PROVIDERS || "").toLowerCase().replace(/["'\s]/g, "").split(/[,;]/).filter(Boolean) as ("apple" | "google")[];
 
 const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 24);
 

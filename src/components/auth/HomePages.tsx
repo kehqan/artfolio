@@ -103,12 +103,12 @@ export function HomeAside() {
         <div className="am-tab-in px-14 pt-16">
           <h1 className="max-w-[560px] font-display text-[64px] font-extrabold leading-[0.92] tracking-[-0.01em] text-fg">{t("st.hero")}</h1>
           <p className="max-w-[460px] pt-4 font-ui text-[16px] leading-[1.5] text-fg-2">{t("home.line")}</p>
-          <div className="w-[430px] pt-10"><Ecosystem /></div>
+          <div className="w-[540px] -ml-3 pt-2"><Ecosystem /></div>
         </div>
       </div>
       {/* The sparrow rests in the bottom right corner, same scale */}
       <div className="pointer-events-none absolute bottom-0 right-0 origin-bottom-right" style={board}>
-        <Painting name="sparrow" eager sizes="40vw" className="absolute -bottom-8 -right-8 h-auto w-[450px]" />
+        <Painting name="sparrow" eager sizes="40vw" className="absolute -bottom-12 -right-10 h-auto w-[350px]" />
       </div>
     </aside>
   );

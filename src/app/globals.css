@@ -209,6 +209,3 @@
 .am-ink-in { animation: am-ink-in .5s ease-out both; }
 .am-sway { animation: am-ink-in .5s ease-out both, am-sway 9s ease-in-out .5s infinite alternate; }
 @media (prefers-reduced-motion: reduce) { .am-ink-in, .am-sway { animation: none; } }
-@keyframes am-flow { to { stroke-dashoffset: -32 } }
-.am-flow { animation: am-flow 2.4s linear infinite; }
-@media (prefers-reduced-motion: reduce) { .am-flow { animation: none; } }

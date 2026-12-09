@@ -1117,4 +1117,5 @@ export const cs: Record<MessageKey, string> = {
   "home.r_curator_b": "vyberou do výstavy",
   "home.r_scanner": "Návštěvníci",
   "home.r_scanner_b": "naskenují a koupí od umělce",
+  "home.see_how": "Jak to celé funguje",
 };

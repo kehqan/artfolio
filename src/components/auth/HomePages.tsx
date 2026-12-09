@@ -86,7 +86,7 @@ export function HomeAside() {
         <p className="max-w-[40ch] pt-4 font-ui text-body text-fg-2">{t("home.line")}</p>
         <div className="max-w-[27rem] pt-8"><Ecosystem /></div>
       </div>
-      <Painting name="sparrow" eager sizes="40vw" className="pointer-events-none absolute -bottom-8 -right-8 h-auto max-h-[46vh] w-auto max-w-[62%]" />
+      <Painting name="sparrow" eager sizes="40vw" className="pointer-events-none absolute -bottom-8 -right-8 h-auto max-h-[46vh] w-auto max-w-[62%] [@media(max-height:820px)]:hidden" />
     </aside>
   );
 }

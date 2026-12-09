@@ -12,6 +12,7 @@ import { ChevronLeft, ChevronRight, FolderOpen, LayoutGrid, Mail, MonitorSmartph
 import type { User } from "@supabase/supabase-js";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { Painting } from "@/components/brand/Painting";
+import { HomeAside, HomePager, HomeFooter } from "@/components/auth/HomePages";
 import { LangSwitch } from "@/components/public/BuyBar";
 import { Captcha, captchaOptions, captchaWaiting } from "@/components/auth/Captcha";
 import { cn } from "@/components/ui";
@@ -31,7 +32,7 @@ const PROVIDERS = (process.env.NEXT_PUBLIC_AUTH_PROVIDERS || "").toLowerCase().r
 
 const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 24);
 
-export type StartMode = "start" | "login";
+export type StartMode = "start" | "login" | "home";
 
 export function StartFlow({ mode = "start" }: { mode?: StartMode }) {
   return <I18nProvider><Start mode={mode} /></I18nProvider>;
@@ -62,7 +63,7 @@ function Start({ mode }: { mode: StartMode }) {
     (async () => {
       await signInFromEmailLink(sb, "email");
       const { data: { user: u } } = await sb.auth.getUser();
-      if (u) after(u);
+      if (u) { if (mode === "home") router.replace("/dashboard"); else after(u); }
     })();
     const r = new URLSearchParams(window.location.search).get("role");
     if (r === "venue" || r === "artist" || r === "curator") setRole(r);
@@ -155,40 +156,11 @@ function Start({ mode }: { mode: StartMode }) {
   const back = step === "email" || step === "password" ? "in" : step === "code" ? "email" : step === "you" ? "role" : null;
   const roles: { key: Role; Icon: typeof LayoutGrid }[] = [{ key: "artist", Icon: LayoutGrid }, { key: "venue", Icon: MonitorSmartphone }, { key: "curator", Icon: FolderOpen }];
 
-  return (
-    <div className="grid min-h-screen grid-cols-1 overflow-x-hidden bg-page lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      {/* Desktop: one painting on the same paper, the promise in its empty space.
-          Start = sparrow on linden (rests below the words); Login = blossom (hangs from the top). */}
-      <aside className={cn("relative hidden overflow-hidden border-r-hair border-line bg-sunken lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:p-14", mode === "login" ? "lg:justify-end" : "lg:justify-between")}>
-        {mode === "login" && <Painting name="blossom" eager sizes="45vw" className="absolute -right-10 -top-6 h-auto w-[min(92%,760px)]" />}
-        <div className="relative max-w-[30rem] am-tab-in">
-          <p className="font-display text-[56px] font-extrabold leading-[0.92] tracking-[-0.01em] text-fg">{t("st.hero")}</p>
-          <p className="max-w-[40ch] pt-4 font-ui text-body text-fg-2">{t("st.hero_line")}</p>
-        </div>
-        {mode !== "login" && <Painting name="sparrow" eager sizes="43vw" className="-mb-6 -mr-6 h-auto w-[min(86%,660px)] self-end" />}
-      </aside>
-
-      <div className="flex min-h-screen min-w-0 flex-col overflow-x-hidden">
-      <header className="mx-auto flex h-16 w-full max-w-[460px] items-center justify-between px-4">
-        {back ? (
-          <button type="button" onClick={() => { setErr(""); setStep(back); }} className="am-press inline-flex items-center gap-1 font-ui text-label font-semibold text-fg-2 hover:text-fg">
-            <ChevronLeft size={18} aria-hidden /> {t("common.back")}
-          </button>
-        ) : <Wordmark />}
-        <LangSwitch />
-      </header>
-
-      <main key={step} className={cn("mx-auto flex w-full max-w-[460px] flex-1 flex-col gap-5 px-4 pb-10 pt-2 lg:justify-center lg:pt-0", step === "in" ? "am-tab-in" : "am-push-in")}>
-        {step === "in" && (
-          <>
-            {/* Phone: the painting grows from the screen edge, behind nothing */}
-            <div aria-hidden className="relative -mx-4 -mt-2 h-40 lg:hidden">
-              {mode === "login"
-                ? <Painting name="blossom" eager sizes="92vw" className="absolute -right-6 -top-2 h-auto w-[92%] max-w-[420px]" />
-                : <Painting name="sparrow" eager sizes="200px" className="absolute -right-4 top-0 h-full w-auto" />}
-            </div>
+  // The sign-in choices: the whole of /start and /login, and the last page of the home pager.
+  const inBody = (
+    <>
             <div>
-              <h1 className="font-display text-[40px] font-extrabold leading-[0.95] tracking-[-0.01em] text-fg">{mode === "login" ? t("st.login_title") : <><span className="lg:hidden">{t("st.hero")}</span><span className="hidden lg:inline">{t("st.start_title")}</span></>}</h1>
+              <h1 className="font-display text-[40px] font-extrabold leading-[0.95] tracking-[-0.01em] text-fg">{mode === "login" ? t("st.login_title") : mode === "home" ? t("st.start_title") : <><span className="lg:hidden">{t("st.hero")}</span><span className="hidden lg:inline">{t("st.start_title")}</span></>}</h1>
               <p className="pt-2 font-ui text-body text-fg-2">{t(mode === "login" ? "st.login_line" : "st.line")}</p>
             </div>
             <div className="flex flex-col gap-3">
@@ -214,7 +186,7 @@ function Start({ mode }: { mode: StartMode }) {
               </button>
             )}
             {err && <p role="alert" className="font-ui text-body-sm font-semibold text-bad">{err}</p>}
-            {mode === "start" && (
+            {mode !== "login" && (
               <p className="text-center font-ui text-caption text-fg-3">
                 {t("st.agree", { age: MIN_AGE })} <Link href="/terms" className="underline">{t("settings.terms")}</Link> · <Link href="/privacy" className="underline">{t("settings.privacy")}</Link>
               </p>
@@ -224,6 +196,46 @@ function Start({ mode }: { mode: StartMode }) {
                 ? <>{t("st.new_here")} <Link href="/start" className="font-semibold text-fg underline underline-offset-4">{t("st.start_free")}</Link></>
                 : <>{t("st.have_account")} <Link href="/login" className="font-semibold text-fg underline underline-offset-4">{t("st.sign_in")}</Link></>}
             </p>
+    </>
+  );
+  const pager = mode === "home" && step === "in";
+
+  return (
+    <div className={cn("grid min-h-screen grid-cols-1 overflow-x-hidden bg-page lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]", mode === "home" && "lg:h-screen lg:overflow-hidden")}>
+      {pager && <HomePager signup={inBody} />}
+      {/* Desktop: one painting on the same paper, the promise in its empty space.
+          Start = sparrow on linden (rests below the words); Login = blossom (hangs from the top). */}
+      {mode === "home" ? <HomeAside /> : (
+      <aside className={cn("relative hidden overflow-hidden border-r-hair border-line bg-sunken lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:p-14", mode === "login" ? "lg:justify-end" : "lg:justify-between")}>
+        {mode === "login" && <Painting name="blossom" eager sizes="45vw" className="absolute -right-10 -top-6 h-auto w-[min(92%,760px)]" />}
+        <div className="relative max-w-[30rem] am-tab-in">
+          <p className="font-display text-[56px] font-extrabold leading-[0.92] tracking-[-0.01em] text-fg">{t("st.hero")}</p>
+          <p className="max-w-[40ch] pt-4 font-ui text-body text-fg-2">{t("st.hero_line")}</p>
+        </div>
+        {mode !== "login" && <Painting name="sparrow" eager sizes="43vw" className="-mb-6 -mr-6 h-auto w-[min(86%,660px)] self-end" />}
+      </aside>
+      )}
+
+      <div className={cn("min-h-screen min-w-0 flex-col overflow-x-hidden", pager ? "hidden lg:flex" : "flex", mode === "home" && "lg:h-screen lg:min-h-0")}>
+      <header className="mx-auto flex h-16 w-full max-w-[460px] items-center justify-between px-4">
+        {back ? (
+          <button type="button" onClick={() => { setErr(""); setStep(back); }} className="am-press inline-flex items-center gap-1 font-ui text-label font-semibold text-fg-2 hover:text-fg">
+            <ChevronLeft size={18} aria-hidden /> {t("common.back")}
+          </button>
+        ) : <Wordmark />}
+        <LangSwitch />
+      </header>
+
+      <main key={step} className={cn("mx-auto flex w-full max-w-[460px] flex-1 flex-col gap-5 px-4 pb-10 pt-2 lg:justify-center lg:pt-0", step === "in" ? "am-tab-in" : "am-push-in")}>
+        {step === "in" && (
+          <>
+            {/* Phone: the painting grows from the screen edge, behind nothing */}
+            <div aria-hidden className="relative -mx-4 -mt-2 h-40 lg:hidden">
+              {mode === "login"
+                ? <Painting name="blossom" eager sizes="92vw" className="absolute -right-6 -top-2 h-auto w-[92%] max-w-[420px]" />
+                : <Painting name="sparrow" eager sizes="200px" className="absolute -right-4 top-0 h-full w-auto" />}
+            </div>
+            {inBody}
           </>
         )}
 
@@ -335,6 +347,7 @@ function Start({ mode }: { mode: StartMode }) {
           </form>
         )}
       </main>
+      {mode === "home" && <HomeFooter className="hidden lg:flex" />}
       </div>
     </div>
   );

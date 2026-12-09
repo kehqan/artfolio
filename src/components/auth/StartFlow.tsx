@@ -160,12 +160,12 @@ function Start({ mode }: { mode: StartMode }) {
       {/* Desktop: one painting on the same paper, the promise in its empty space.
           Start = sparrow on linden (rests below the words); Login = blossom (hangs from the top). */}
       <aside className={cn("relative hidden overflow-hidden border-r-hair border-line bg-sunken lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:p-14", mode === "login" ? "lg:justify-end" : "lg:justify-between")}>
-        {mode === "login" && <Painting name="blossom" eager className="absolute -right-10 -top-6 h-auto w-[min(92%,760px)]" />}
+        {mode === "login" && <Painting name="blossom" eager sizes="45vw" className="absolute -right-10 -top-6 h-auto w-[min(92%,760px)]" />}
         <div className="relative max-w-[30rem] am-tab-in">
           <p className="font-display text-[56px] font-extrabold leading-[0.92] tracking-[-0.01em] text-fg">{t("st.hero")}</p>
           <p className="max-w-[40ch] pt-4 font-ui text-body text-fg-2">{t("st.hero_line")}</p>
         </div>
-        {mode !== "login" && <Painting name="sparrow" eager className="-mb-6 -mr-6 h-auto w-[min(86%,660px)] self-end" />}
+        {mode !== "login" && <Painting name="sparrow" eager sizes="43vw" className="-mb-6 -mr-6 h-auto w-[min(86%,660px)] self-end" />}
       </aside>
 
       <div className="flex min-h-screen min-w-0 flex-col overflow-x-hidden">
@@ -184,8 +184,8 @@ function Start({ mode }: { mode: StartMode }) {
             {/* Phone: the painting grows from the screen edge, behind nothing */}
             <div aria-hidden className="relative -mx-4 -mt-2 h-40 lg:hidden">
               {mode === "login"
-                ? <Painting name="blossom" eager className="absolute -right-6 -top-2 h-auto w-[92%] max-w-[420px]" />
-                : <Painting name="sparrow" eager className="absolute -right-4 top-0 h-full w-auto" />}
+                ? <Painting name="blossom" eager sizes="92vw" className="absolute -right-6 -top-2 h-auto w-[92%] max-w-[420px]" />
+                : <Painting name="sparrow" eager sizes="200px" className="absolute -right-4 top-0 h-full w-auto" />}
             </div>
             <div>
               <h1 className="font-display text-[40px] font-extrabold leading-[0.95] tracking-[-0.01em] text-fg">{mode === "login" ? t("st.login_title") : <><span className="lg:hidden">{t("st.hero")}</span><span className="hidden lg:inline">{t("st.start_title")}</span></>}</h1>

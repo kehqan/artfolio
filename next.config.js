@@ -54,6 +54,8 @@ const nextConfig = {
       ] },
       { source: "/demo/:path*", headers: [{ key: "Cache-Control", value: PUBLIC_CACHE }] },
       { source: "/brand/:path*", headers: [{ key: "Cache-Control", value: PUBLIC_CACHE }] },
+      // Paintings: never re-checked. A changed painting gets a new file name (sparrow-2.webp).
+      { source: "/art/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       { source: "/:file(favicon\\.ico|favicon\\.svg|favicon-16\\.png|favicon-32\\.png|apple-touch-icon\\.png|icon-192\\.png|icon-512\\.png|icon-maskable-192\\.png|icon-maskable-512\\.png|logo\\.png|manifest\\.json)", headers: [{ key: "Cache-Control", value: PUBLIC_CACHE }] },
     ];
   },

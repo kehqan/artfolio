@@ -1085,6 +1085,20 @@ export const en = {
   "st.taken": "That link is taken. Try another.",
   "st.go_artist": "Add my first work",
   "st.go": "Start",
+  "st.hero": "Made for artists, not algorithms.",
+  "st.hero_line": "Your own site in a minute. Cafés near you looking for art. Sell with your own link.",
+  "st.login_title": "Welcome back.",
+  "st.login_line": "Sign in the way you joined. No password needed.",
+  "st.use_password": "Use my password",
+  "st.new_here": "New to Artomango?",
+  "st.start_free": "Start free",
+  "st.have_account": "Already have an account?",
+  "st.sign_in": "Sign in",
+  "st.pw_title": "Sign in with your password",
+  "st.pw_placeholder": "Password",
+  "st.pw_wrong": "That email and password don't match. Check both, or get a code instead.",
+  "st.pw_forgot": "Forgot password?",
+  "st.code_instead": "Email me a code",
 } as const;
 
 export type MessageKey = keyof typeof en;

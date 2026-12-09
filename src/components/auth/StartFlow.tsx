@@ -205,14 +205,13 @@ function Start({ mode }: { mode: StartMode }) {
       {pager && <HomePager signup={inBody} />}
       {/* Desktop: one painting on the same paper, the promise in its empty space.
           Start = sparrow on linden (rests below the words); Login = blossom (hangs from the top). */}
-      {mode === "home" ? <HomeAside /> : (
+      {mode !== "login" ? <HomeAside /> : (
       <aside className={cn("relative hidden overflow-hidden border-r-hair border-line bg-sunken lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:p-14", mode === "login" ? "lg:justify-end" : "lg:justify-between")}>
         {mode === "login" && <Painting name="blossom" eager sizes="45vw" className="absolute -right-10 -top-6 h-auto w-[min(92%,760px)]" />}
         <div className="relative max-w-[30rem] am-tab-in">
           <p className="font-display text-[56px] font-extrabold leading-[0.92] tracking-[-0.01em] text-fg">{t("st.hero")}</p>
           <p className="max-w-[40ch] pt-4 font-ui text-body text-fg-2">{t("st.hero_line")}</p>
         </div>
-        {mode !== "login" && <Painting name="sparrow" eager sizes="43vw" className="-mb-6 -mr-6 h-auto w-[min(86%,660px)] self-end" />}
       </aside>
       )}
 

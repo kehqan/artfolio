@@ -80,7 +80,7 @@ function Node({ Icon }: { Icon: typeof Brush }) {
 export function HomeAside() {
   const { t } = useT();
   return (
-    <aside className="relative hidden h-screen flex-col justify-between overflow-hidden border-r-hair border-line bg-sunken p-12 lg:flex xl:p-14">
+    <aside className="relative hidden h-screen flex-col lg:sticky lg:top-0 justify-between overflow-hidden border-r-hair border-line bg-sunken p-12 lg:flex xl:p-14">
       <div className="relative z-[1] max-w-[32rem] am-tab-in">
         <h1 className="font-display text-[clamp(44px,4.4vw,64px)] font-extrabold leading-[0.92] tracking-[-0.01em] text-fg">{t("st.hero")}</h1>
         <p className="max-w-[40ch] pt-4 font-ui text-body text-fg-2">{t("home.line")}</p>

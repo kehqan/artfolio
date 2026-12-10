@@ -5,10 +5,10 @@ import Link from "next/link";
 import { ScanStats } from "@/components/labels/ScanStats";
 import { SellSheet } from "@/components/buy/SellSheet";
 import { createClient } from "@/lib/supabase/client";
-import { loadPrivate, savePrivate } from "@/lib/artwork-private";
+import { loadPrivate } from "@/lib/artwork-private";
 import {
-  ArrowLeft, BadgeCheck, Check, ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign, Copy,
-  ExternalLink, ImageIcon, MapPin, MoreHorizontal, Share, Shield, Tags, X,
+  ArrowLeft, BadgeCheck, Check, ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign,
+  Archive, ExternalLink, ImageIcon, MapPin, Megaphone, MoreHorizontal, Shield, Tags, Trash2, X,
 } from "lucide-react";
 import { Badge, Button, ButtonLink, EmptyState, Menu, Sheet, Skeleton, buttonClasses, cn } from "@/components/ui";
 import { Gallery } from "@/components/public/Gallery";
@@ -18,6 +18,7 @@ import { SaleFlow } from "@/app/dashboard/sales/SaleFlow";
 import { toStageKey, formatPrice } from "@/lib/artwork-stage";
 import { isSold, missingForWall } from "@/lib/places";
 import { asDate, localDay } from "@/lib/dates";
+import { SHARE_KINDS, promoUrl } from "@/lib/promote";
 
 const ART_TYPE_LABEL: Record<string, string> = {
   physical: "Physical",
@@ -62,10 +63,12 @@ export default function ArtworkDetailPage() {
   const [lightbox,   setLightbox]   = useState<number | null>(null);
   const [activeImg,  setActiveImg]  = useState(0);
   const [onShow,     setOnShow]     = useState<{ venue: string; until: string | null; contract: string } | null>(null);
-  const [sheet,      setSheet]      = useState<null | "sell" | "share">(null);
+  const [sheet,      setSheet]      = useState<null | "sell" | "share" | "delete">(null);
+  const [seen,       setSeen]       = useState<{ seen: number; things: number } | null>(null);
+  const [sharing,    setSharing]    = useState(false);
   const [recording,  setRecording]  = useState(false);
   const [username,   setUsername]   = useState<string | null>(null);
-  const { t, locale } = useT();
+  const { t, tn, locale } = useT();
   const { later, toast } = useJourney();
 
   useEffect(() => { load(); }, [id]);
@@ -81,6 +84,14 @@ export default function ArtworkDetailPage() {
         if (!c || (c.end_date && c.end_date < localDay())) return;
         setOnShow({ venue: c.venue_name || "a venue", until: c.end_date, contract: cid });
       });
+  }, [id]);
+
+  // "Seen 87 times": promotions and wall labels together (database/migrations/20261210_promotions.sql).
+  useEffect(() => {
+    createClient().rpc("works_seen", { p_artwork_ids: [id] }).then(({ data }) => {
+      const r = (data as { seen: number; things: number }[] | null)?.[0];
+      if (r) setSeen({ seen: Number(r.seen) || 0, things: Number(r.things) || 0 });
+    });
   }, [id]);
 
   async function load() {
@@ -116,18 +127,18 @@ export default function ArtworkDetailPage() {
       undo: () => setArtwork((p: any) => ({ ...p, status: before })) });
   }
 
-  async function handleDuplicate() {
+  async function shareTo(kind: (typeof SHARE_KINDS)[number]) {
+    if (!username) return;
+    setSharing(true);
     const sb = createClient();
-    const { data: { user } } = await sb.auth.getUser();
-    if (!user || !artwork) return;
-    const { id: _id, created_at, updated_at, certificate_id, notes, materials_cost, time_spent, digital_file_url, ...rest } = artwork;
-    const { data } = await sb.from("artworks").insert({ ...rest, user_id: user.id, title: `${artwork.title} (copy)`, status: "concept" }).select().single();
-    if (data) {
-      if (notes || materials_cost || time_spent || digital_file_url) {
-        await savePrivate(sb, data.id, user.id, { notes: notes ?? null, materials_cost: materials_cost ?? null, time_spent: time_spent ?? null, digital_file_url: digital_file_url ?? null });
-      }
-      router.push(`/dashboard/artworks/${data.id}`);
-    }
+    const { data } = await sb.from("promotions").insert({ artwork_id: id, kind, source: "share" }).select("code").single();
+    setSharing(false);
+    // Without its own link (database not updated yet), share the page itself.
+    const url = data?.code ? promoUrl(data.code) : `${window.location.origin}/${username}/${id}`;
+    setSheet(null);
+    try { if (navigator.share) { await navigator.share({ title: artwork?.title, url }); return; } } catch { return; }
+    await navigator.clipboard?.writeText(url).catch(() => {});
+    toast({ title: t("aw.copied") });
   }
 
   const images: string[] = Array.isArray(artwork?.images) ? artwork.images.filter(Boolean) : [];
@@ -223,10 +234,9 @@ export default function ArtworkDetailPage() {
               </p>
             </div>
             <Menu label={t("aw.more")} trigger={<MoreHorizontal size={20} aria-hidden />} items={[
+              { label: t("work.share"), onSelect: () => setSheet("share") },
               { label: t("aw.edit"), onSelect: () => router.push(`/dashboard/artworks/${id}/edit`) },
-              { label: t("aw.duplicate"), onSelect: handleDuplicate },
-              { label: t("aw.archive"), onSelect: () => archive() },
-              { label: t("aw.delete"), onSelect: () => remove(), danger: true },
+              { label: t("aw.delete"), onSelect: () => setSheet("delete"), danger: true },
             ]} />
           </div>
 
@@ -234,9 +244,18 @@ export default function ArtworkDetailPage() {
           <div className="am-stagger grid grid-cols-4 gap-2.5">
             <Action icon={<MapPin size={22} aria-hidden />} label={t("work.place")} href={`/dashboard/places?work=${id}`} disabled={isSold(artwork)} />
             <Action icon={<CircleDollarSign size={22} aria-hidden />} label={t("work.sell")} onClick={() => setSheet("sell")} />
+            <Action icon={<Megaphone size={22} aria-hidden />} label={t("work.promote")} href={`/dashboard/artworks/${id}/promote`} />
             <Action icon={<Tags size={22} aria-hidden />} label={t("work.label")} href={`/dashboard/labels/make?work=${id}`} />
-            <Action icon={<Share size={22} aria-hidden />} label={t("work.share")} onClick={() => setSheet("share")} />
           </div>
+
+          {/* Out in the world: how often it was seen, one line into Promote. */}
+          {seen && (seen.seen > 0 || seen.things > 0) && (
+            <Link href={`/dashboard/artworks/${id}/promote`} className="am-press flex items-center gap-2.5 rounded-control border-hair border-line bg-surface px-4 py-3 font-ui text-body-sm text-fg">
+              <Megaphone size={18} aria-hidden className="shrink-0" />
+              <span className="min-w-0 flex-1">{seen.seen > 0 ? <b className="font-semibold">{tn("pr.h_seen", seen.seen)}</b> : t("pr.line_none")}</span>
+              <ChevronRight size={18} aria-hidden className="shrink-0 text-fg-3" />
+            </Link>
+          )}
 
           {/* One line that says where this work stands. */}
           {onShow ? (
@@ -309,24 +328,40 @@ export default function ArtworkDetailPage() {
         onPrice={(p, c) => setArtwork((a: any) => ({ ...a, price: p, currency: c }))}
         onRecord={() => { setSheet(null); setRecording(true); }} />
 
-      {/* Share (P3): the work's own public page. */}
-      <Sheet open={sheet === "share"} onClose={() => setSheet(null)} title={t("work.share")} description={publicUrl ? publicUrl.replace(/^https?:\/\//, "") : t("aw.share_no_name")}>
+      {/* Share: the work's own page. Asking where it goes gives the share its
+          own link, so it shows up by itself in the work's journey (Promote). */}
+      <Sheet open={sheet === "share"} onClose={() => setSheet(null)} title={t("work.share")} description={publicUrl ? t("pr.share_where") : t("aw.share_no_name")}>
         <div className="flex flex-col gap-3">
           {publicUrl ? (
             <>
-              <Button variant="primary" className="am-press h-14 w-full text-body shadow-hard-2" onClick={async () => {
-                try { if (navigator.share) { await navigator.share({ title: artwork.title, url: publicUrl }); return; } } catch { return; }
-                await navigator.clipboard?.writeText(publicUrl).catch(() => {});
-                toast({ title: t("aw.copied") }); setSheet(null);
-              }}><Share size={18} aria-hidden /> {t("aw.share_link")}</Button>
-              <Button variant="secondary" className="am-press w-full" onClick={async () => { await navigator.clipboard?.writeText(publicUrl).catch(() => {}); toast({ title: t("aw.copied") }); setSheet(null); }}>
-                <Copy size={16} aria-hidden /> {t("aw.copy")}
-              </Button>
+              <div className="grid grid-cols-2 gap-2">
+                {SHARE_KINDS.map(k => (
+                  <button key={k} type="button" disabled={sharing} onClick={() => shareTo(k)}
+                    className="am-press h-14 rounded-control border-outline border-ink bg-surface px-3 text-left font-ui text-label font-bold text-fg shadow-hard-1 disabled:opacity-60">
+                    {t(`pr.share.${k}` as const)}
+                  </button>
+                ))}
+              </div>
+              <p className="font-ui text-caption text-fg-3">{t("pr.share_hint")}</p>
               <a href={publicUrl} target="_blank" rel="noopener" className={buttonClasses("ghost") + " w-full"}><ExternalLink size={16} aria-hidden /> {t("aw.open_page")}</a>
             </>
           ) : (
             <ButtonLink href="/dashboard/profile" variant="primary" className="w-full">{t("aw.pick_name")}</ButtonLink>
           )}
+        </div>
+      </Sheet>
+
+      {/* Delete: archiving is the kinder default, deleting is for good. */}
+      <Sheet open={sheet === "delete"} onClose={() => setSheet(null)} title={t("aw.delete_q", { title: artwork.title })} description={t("aw.delete_sub")}>
+        <div className="flex flex-col gap-2.5">
+          <Button variant="primary" className="am-press h-14 w-full text-body shadow-hard-2" onClick={() => { setSheet(null); archive(); }}>
+            <Archive size={18} aria-hidden /> {t("aw.archive_instead")}
+          </Button>
+          <button type="button" onClick={() => { setSheet(null); remove(); }}
+            className="am-press inline-flex h-14 w-full items-center justify-center gap-2 rounded-control border-outline border-bad bg-surface font-ui text-control font-bold text-bad">
+            <Trash2 size={18} aria-hidden /> {t("aw.delete_forever")}
+          </button>
+          <button type="button" onClick={() => setSheet(null)} className="am-press h-11 font-ui text-label font-semibold text-fg-2">{t("pub.cancel")}</button>
         </div>
       </Sheet>
 

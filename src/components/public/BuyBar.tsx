@@ -80,7 +80,7 @@ function Option({ icon, title, sub, href, onClick }: { icon: ReactNode; title: s
     : <button type="button" onClick={onClick} className={cls}>{inner}</button>;
 }
 
-export function BuyBar({ work, artist, price, sub, sale, buyHost, place, code, source, here }: {
+export function BuyBar({ work, artist, price, sub, sale, buyHost, place, code, via, source, here }: {
   work: { id: string; title: string; image?: string | null; href: string };
   artist: { id: string; first: string };
   /** "35 000 Kč", or null for price on request. */
@@ -91,6 +91,8 @@ export function BuyBar({ work, artist, price, sub, sale, buyHost, place, code, s
   buyHost?: string | null;
   place?: string;
   code?: string;
+  /** Came through a promotion's link (/p/CODE). */
+  via?: string;
   source: BuySource;
   /** On the QR page: the guest stands in front of it. */
   here?: boolean;
@@ -211,7 +213,7 @@ export function BuyBar({ work, artist, price, sub, sale, buyHost, place, code, s
       </Sheet>
 
       <AskSheet kind={ask} onClose={() => setAsk(null)} artistId={artist.id} artistFirst={artist.first}
-        workId={work.id} title={work.title} place={place} code={code} where={where} />
+        workId={work.id} title={work.title} place={place} code={code} via={via} where={where} />
     </>
   );
 }

@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { publicClient } from "@/lib/supabase/public";
 import { loadSiteData } from "@/lib/site";
-import WorkPage from "./WorkPage";
+import WorkPage, { type PublicStop } from "./WorkPage";
 
 export const revalidate = 60;
 export async function generateStaticParams() { return []; }
@@ -14,7 +14,10 @@ const decode = (u: string) => { try { return decodeURIComponent(u); } catch { re
 const load = cache(async (username: string, id: string) => {
   const d = await loadSiteData(publicClient(), { username });
   const work = d?.works.find(w => w.id === id);
-  return d && work ? { data: d, work } : null;
+  if (!d || !work) return null;
+  // "Where it has been": only when the artist turned it on (places and dates, no numbers).
+  const { data: journey } = await publicClient().rpc("public_journey", { p_artwork: id }).then(r => r, () => ({ data: null }));
+  return { data: d, work, journey: (Array.isArray(journey) ? journey : []) as PublicStop[] };
 });
 
 type Params = { params: { username: string; workId: string } };
@@ -34,5 +37,5 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function Page({ params }: Params) {
   const r = await load(decode(params.username), params.workId);
   if (!r) notFound();
-  return <WorkPage data={r.data} work={r.work} />;
+  return <WorkPage data={r.data} work={r.work} journey={r.journey} />;
 }

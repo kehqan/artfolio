@@ -3,8 +3,9 @@
 // edge, title and facts, the story, more by the artist, and the bar with
 // price, ♡, Ask and Buy pinned to the bottom. Czech or English.
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { ChevronLeft } from "lucide-react";
-import { Avatar } from "@/components/ui";
+import { Avatar, cn } from "@/components/ui";
 import { Mat } from "@/components/public/PublicChrome";
 import { BuyBar, LangSwitch } from "@/components/public/BuyBar";
 import { ShelfChip } from "@/components/public/ShelfChip";
@@ -13,11 +14,14 @@ import { I18nProvider, useT } from "@/lib/i18n";
 import { formatMoney } from "@/lib/format";
 import { type SiteData, type SiteWork, isSoldWork, isVenueRole } from "@/lib/site";
 
-export default function WorkPage(props: { data: SiteData; work: SiteWork }) {
+/** One place on the public "Where it has been" (database: public_journey). */
+export type PublicStop = { place: string; city?: string | null; kind: string; from: string; to?: string | null; photo?: string | null };
+
+export default function WorkPage(props: { data: SiteData; work: SiteWork; journey?: PublicStop[] }) {
   return <I18nProvider><View {...props} /></I18nProvider>;
 }
 
-function View({ data, work: w }: { data: SiteData; work: SiteWork }) {
+function View({ data, work: w, journey = [] }: { data: SiteData; work: SiteWork; journey?: PublicStop[] }) {
   const { t, tn, locale } = useT();
   const p = data.profile;
   const name = p.full_name || p.username;
@@ -34,6 +38,15 @@ function View({ data, work: w }: { data: SiteData; work: SiteWork }) {
   const price = noSale ? t("pub.not_for_sale") : reserved ? t("pub.reserved") : onRequest ? null : formatMoney(w.price, w.currency);
   const canBuy = !sold && !reserved && !noSale && !onRequest && w.price != null;
   const more = data.works.filter(x => x.id !== w.id && x.images?.[0]).slice(0, 6);
+  // Came through one of the artist's promotion links (/p/CODE): an ask then
+  // tells the artist which one worked. Kept for this work while browsing.
+  const [via, setVia] = useState<string | undefined>();
+  useEffect(() => {
+    const key = `am_via_${w.id}`;
+    const q = new URLSearchParams(window.location.search).get("via")?.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+    try { if (q) sessionStorage.setItem(key, q); setVia(q || sessionStorage.getItem(key) || undefined); } catch { setVia(q || undefined); }
+  }, [w.id]);
+  const month = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString(locale === "cs" ? "cs-CZ" : "en-GB", { month: "long", year: "numeric" });
 
   return (
     <div className="min-h-screen bg-page pb-32 text-fg">
@@ -57,6 +70,31 @@ function View({ data, work: w }: { data: SiteData; work: SiteWork }) {
           </div>
 
           {w.description && <p className="whitespace-pre-line font-ui text-body text-fg">{w.description}</p>}
+
+          {journey.length > 0 && (
+            <section className="flex flex-col border-t-hair border-line pt-5">
+              <h2 className="mb-3 font-display text-h3 font-extrabold text-fg">{t("pr.pub_title")}</h2>
+              <ol className="flex flex-col">
+                {journey.map((j, i) => (
+                  <li key={i} className="flex gap-3.5">
+                    <div className="flex w-12 shrink-0 flex-col items-center">
+                      {j.photo
+                        // eslint-disable-next-line @next/next/no-img-element
+                        ? <img src={j.photo} alt="" loading="lazy" className="h-12 w-12 rounded-control border-outline border-ink object-cover" />
+                        : <span className="grid h-12 w-12 place-items-center"><span className={cn("h-3.5 w-3.5 rounded-pill border-2 border-ink", i === 0 ? "bg-mango" : "bg-surface")} /></span>}
+                      {i < journey.length - 1 && <span className="min-h-3 w-0.5 flex-1 bg-line" />}
+                    </div>
+                    <p className="flex-1 pb-4 pt-1.5 font-ui text-body text-fg">
+                      <b className="font-semibold">{j.kind === "wall" ? t("pr.pub_wall", { place: j.place }) : j.place}</b>{j.city ? `, ${j.city}` : ""}
+                      <span className="block font-ui text-caption text-fg-3">
+                        {j.kind === "wall" && (!j.to || j.to >= new Date().toISOString().slice(0, 10)) ? t("pr.pub_since", { date: month(j.from) }) : month(j.from)}
+                      </span>
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
 
           {more.length > 0 && (
             <section className="flex flex-col gap-3 border-t-hair border-line pt-5">
@@ -101,6 +139,7 @@ function View({ data, work: w }: { data: SiteData; work: SiteWork }) {
           sub={canBuy ? t("pub.direct") : undefined}
           sale={sold ? "sold" : canBuy ? "buy" : "ask"}
           buyHost={canBuy ? data.buy?.[w.id] : null}
+          via={via}
           source="site"
         />
       )}

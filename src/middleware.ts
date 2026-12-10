@@ -2,11 +2,12 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function middleware(request: NextRequest) {
-  // QR codes on wall labels are upper case (lib/labels qrUrl): /S/CODE is served by /s/CODE,
+  // QR codes are upper case (lib/labels qrUrl, lib/promote): /S/CODE is served by /s/CODE
+  // and /P/CODE by /p/CODE,
   // before anything else so a scan opens as fast as possible.
-  if (request.nextUrl.pathname.startsWith("/S/")) {
+  if (request.nextUrl.pathname.startsWith("/S/") || request.nextUrl.pathname.startsWith("/P/")) {
     const url = request.nextUrl.clone();
-    url.pathname = "/s/" + request.nextUrl.pathname.slice(3);
+    url.pathname = "/" + request.nextUrl.pathname[1].toLowerCase() + "/" + request.nextUrl.pathname.slice(3);
     return NextResponse.rewrite(url);
   }
   const path = request.nextUrl.pathname;

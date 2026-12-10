@@ -17,13 +17,15 @@ export function useMe() {
 
 export type AskKind = "buy" | "ask";
 
-export function AskSheet({ kind, onClose, artistId, artistFirst, workId, title, place, code, where }: {
+export function AskSheet({ kind, onClose, artistId, artistFirst, workId, title, place, code, via, where }: {
   kind: AskKind | null; onClose: () => void;
   artistId: string; artistFirst: string; workId: string; title: string;
   /** Where the visitor saw it ("Kavárna Mlýnek, Praha"), for the message. */
   place?: string;
   /** The wall label's code, when asked from a QR page. */
   code?: string;
+  /** The promotion link the visitor came through (/p/CODE), for the artist's Promote page. */
+  via?: string;
   where: "label" | "site";
 }) {
   const { t } = useT();
@@ -50,7 +52,7 @@ export function AskSheet({ kind, onClose, artistId, artistFirst, workId, title, 
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         recipient_id: artistId, context_type: "artwork_inquiry", context_id: workId, context_title: title,
-        context_meta: { label: code || null, place: place || null, buy: kind === "buy", work_id: workId },
+        context_meta: { label: code || null, place: place || null, buy: kind === "buy", work_id: workId, promo: via || null },
         initial_message: body.trim(),
         guest_name: me ? undefined : name.trim(), guest_email: me ? undefined : email.trim(),
       }),

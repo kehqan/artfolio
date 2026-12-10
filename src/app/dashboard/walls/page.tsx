@@ -17,14 +17,16 @@ import { type DealView, dealLink, isClosed, needsMe } from "@/lib/deals";
 import { formatMoney, shortDay } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { useJourney } from "@/components/journey/JourneyProvider";
+import { useKept, useRefresh } from "@/lib/kept";
 
 type Pane = null | "now" | "next" | "past";
 
 export default function WallsPage() {
   const { t, tn, locale } = useT();
   const { later } = useJourney();
-  const [v, setV] = useState<VenueData | null>(null);
-  const [role, setRole] = useState<string | null | undefined>(undefined);
+  // Kept across tab switches (lib/kept).
+  const [v, setV] = useKept<VenueData | null>("walls:data", null);
+  const [role, setRole] = useKept<string | null | undefined>("walls:role", undefined);
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState("");
   const [pane, setPane] = useState<Pane>(null);
@@ -36,8 +38,8 @@ export default function WallsPage() {
     const data = await loadVenue(sb, user.id, { works: 0 });
     setRole(data?.profile.role ?? null);
     if (data) setV(data); else setError(t("common.load_failed"));
-  }, [t]);
-  useEffect(() => { load(); }, [load]);
+  }, [t, setRole, setV]);
+  useRefresh("walls", load);
 
   // Close or reopen a call: the card changes now, the database after Undo.
   function setPostStatus(p: WallPost, status: "open" | "closed") {

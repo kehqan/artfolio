@@ -9,6 +9,7 @@ import { useJourney } from "@/components/journey/JourneyProvider";
 import { useT } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import { fetchJson, forget, timeoutSignal } from "@/lib/fetch-json";
+import { keep, peek, useKept } from "@/lib/kept";
 import { ArrowLeft, Archive, ArchiveRestore, Ban, Check, CheckCheck, ChevronRight, Flag, MessageSquare, Send, Sparkles } from "lucide-react";
 import { BlockDialog, reportPersonHref } from "@/components/BlockDialog";
 import Link from "next/link";
@@ -119,11 +120,14 @@ function ChatsView({ top }: { top?: React.ReactNode }) {
   const { later } = useJourney();
   const [showArchived, setShowArchived] = useState(false);
   const [back, setBack] = useState(false);
-  const [myId, setMyId] = useState("");
-  const [convos, setConvos] = useState<Conversation[]>([]);
+  // Kept across tab switches (lib/kept): Inbox opens with the list it had.
+  const [myId, setMyId] = useKept<string>("inbox:me", "");
+  const [convos, setConvos] = useKept<Conversation[]>("inbox:convos", []);
   const [active, setActive] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useKept<boolean>("inbox:loaded", false);
+  const loading = !loaded;
+  const setLoading = (on: boolean) => setLoaded(!on);
   const [msgLoading, setMsgLoading] = useState(false);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -177,6 +181,7 @@ function ChatsView({ top }: { top?: React.ReactNode }) {
       if (seen.current.id !== convoId || seen.current.n !== msgs.length) {
         changed = true;
         seen.current = { id: convoId, n: msgs.length };
+        keep(`chat:${convoId}`, msgs);
         setMessages(prev => (prev.some(m => String(m.id).startsWith("tmp-")) && quiet ? prev : msgs));
       }
     } catch { /* keep what we have */ }
@@ -197,8 +202,10 @@ function ChatsView({ top }: { top?: React.ReactNode }) {
   }, [messages]);
 
   function openConvo(c: Conversation) {
-    setBack(false); setActive(c); setShowQuick(false); setMessages([]); setSendError("");
-    loadMessages(c.id);
+    // A chat opened before shows its messages at once, then catches up.
+    const kept = peek<Message[]>(`chat:${c.id}`);
+    setBack(false); setActive(c); setShowQuick(false); setMessages(kept || []); setSendError("");
+    loadMessages(c.id, !!kept);
   }
 
   async function send(body?: string) {

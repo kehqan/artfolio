@@ -5,6 +5,7 @@
 // menu: Inbox holds conversations, You holds your page, business and
 // account. Pages a level below a tab show a small Back to that tab.
 "use client";
+import { useKept } from "@/lib/kept";
 import { useDealPins } from "@/components/inbox/DealPins";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -222,8 +223,9 @@ function roleOf(p: Profile | null): Role {
 function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { t } = useT();
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [unread, setUnread] = useState(0);
+  // Kept for the visit (lib/kept): a reload doesn't flash the wrong tabs.
+  const [profile, setProfile] = useKept<Profile | null>("shell:profile", null);
+  const [unread, setUnread] = useKept<number>("shell:unread", 0);
   // Deals waiting on me count on the Inbox badge too (they sit on top of Inbox).
   const pins = useDealPins();
   const badge = unread + (pins?.mine.length ?? 0);

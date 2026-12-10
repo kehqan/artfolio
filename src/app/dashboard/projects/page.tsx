@@ -10,22 +10,23 @@ import { type ProjectView, loadProjects } from "@/lib/projects";
 import { ProjectCard } from "./ProjectCard";
 import { offersOf } from "../home/CuratorHome";
 import { useT } from "@/lib/i18n";
+import { useKept, useRefresh } from "@/lib/kept";
 
 export default function ProjectsPage() {
   const { t } = useT();
-  const [projects, setProjects] = useState<ProjectView[] | null>(null);
+  const [projects, setProjects] = useKept<ProjectView[] | null>("projects:list", null);
   const [off, setOff] = useState(false);
   const sheet = useSheet("new");
 
-  useEffect(() => {
+  useRefresh("projects", () => {
     const sb = createClient();
-    sb.auth.getUser().then(async ({ data: { user } }) => {
+    return sb.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
       const list = await loadProjects(sb, user.id);
       if (!list) { setOff(true); setProjects([]); return; }
       setProjects(list);
     });
-  }, []);
+  });
 
   const live = (projects || []).filter(p => p.status !== "done").sort((a, b) => offersOf(b).length - offersOf(a).length);
   const done = (projects || []).filter(p => p.status === "done");

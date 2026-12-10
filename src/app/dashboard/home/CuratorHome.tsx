@@ -11,18 +11,20 @@ import { dealLink } from "@/lib/deals";
 import { pragueHour, shortDay } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { useGlow } from "@/components/home/useGlow";
+import { useKept, useRefresh } from "@/lib/kept";
 
 /** Artists who offered work to an open project and wait for an answer. */
 export const offersOf = (p: ProjectView) => p.deals.filter(d => d.status === "sent" && d.started_by === d.artist_id);
 
 export function CuratorHome() {
   const { t, tn, locale } = useT();
-  const [name, setName] = useState("");
-  const [projects, setProjects] = useState<ProjectView[] | null>(null);
+  // Kept across tab switches (lib/kept); the projects list is shared with Projects.
+  const [name, setName] = useKept<string>("home:curator:name", "");
+  const [projects, setProjects] = useKept<ProjectView[] | null>("projects:list", null);
 
-  useEffect(() => {
+  useRefresh("home:curator", () => {
     const sb = createClient();
-    sb.auth.getUser().then(async ({ data: { user } }) => {
+    return sb.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
       const [{ data: prof }, list] = await Promise.all([
         sb.from("profiles").select("full_name").eq("id", user.id).single(),
@@ -31,7 +33,7 @@ export function CuratorHome() {
       setName((prof?.full_name || "").trim().split(/\s+/)[0] || "");
       setProjects(list || []);
     });
-  }, []);
+  });
 
   const live = (projects || []).filter(p => p.status !== "done");
   const offers = live.reduce((n, p) => n + offersOf(p).length, 0);

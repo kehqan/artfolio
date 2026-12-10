@@ -17,6 +17,7 @@ import { wallReady, type PlaceArtwork } from "@/lib/places";
 import { useT } from "@/lib/i18n";
 import type { MessageKey } from "@/i18n/en";
 import { useJourney } from "@/components/journey/JourneyProvider";
+import { useKept, useRefresh } from "@/lib/kept";
 
 type Work = PlaceArtwork & { year?: number | null; created_at: string; updated_at?: string | null };
 type GroupKey = "needs" | "available" | "wall" | "reserved" | "sold" | "studio" | "archived";
@@ -52,9 +53,11 @@ function parseQuery(q: string) {
 
 export default function WorksPage() {
   const { t, tn } = useT();
-  const [works, setWorks] = useState<Work[] | null>(null);
-  const [onWall, setOnWall] = useState<Map<string, string>>(new Map());
-  const [soldYear, setSoldYear] = useState<number>(0);
+  // Kept across tab switches (lib/kept): Works opens with what was there.
+  const [works, setWorks] = useKept<Work[] | null>("works:list", null);
+  const [wallPairs, setWallPairs] = useKept<[string, string][]>("works:wall", []);
+  const onWall = useMemo(() => new Map(wallPairs), [wallPairs]);
+  const [soldYear, setSoldYear] = useKept<number>("works:soldYear", 0);
   const [view, setView] = useState<View>("grid");
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [q, setQ] = useState("");
@@ -88,11 +91,11 @@ export default function WorksPage() {
     }
     const wall = new Map<string, string>();
     (deals || []).forEach((d: any) => (d.artwork_ids || []).forEach((id: string) => wall.set(id, names.get(d.venue_id) || "")));
-    setOnWall(wall);
+    setWallPairs(Array.from(wall.entries()));
     setSoldYear((sales || []).filter((s: any) => !s.currency || String(s.currency).toUpperCase() === "CZK").reduce((n: number, s: any) => n + (Number(s.sale_price) || 0), 0));
     setWorks((ws || []) as Work[]);
-  }, []);
-  useEffect(() => { load(); }, [load]);
+  }, [setWallPairs, setSoldYear, setWorks]);
+  useRefresh("works", load);
 
   const groups = useMemo(() => {
     const g: Record<GroupKey, Work[]> = { needs: [], available: [], wall: [], reserved: [], sold: [], studio: [], archived: [] };

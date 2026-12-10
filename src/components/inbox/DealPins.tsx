@@ -2,7 +2,7 @@
 // Inbox's top (handoff AR-INBOX): deals where it's your turn, pinned above
 // the conversations, each with its 4-step track. "All deals" opens the full
 // list one level down.
-import { useEffect, useState } from "react";
+import { useKept, useRefresh } from "@/lib/kept";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { type DealView, dealLink, isClosed, loadDeals, needsMe, stepIndex } from "@/lib/deals";
@@ -11,13 +11,14 @@ import { Handshake } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import type { MessageKey } from "@/i18n/en";
 
-type Pins = { me: string; mine: DealView[]; open: number; unsigned: Set<string> };
+type Pins = { me: string; mine: DealView[]; open: number; unsigned: string[] };
 
 export function useDealPins() {
-  const [p, setP] = useState<Pins | null>(null);
-  useEffect(() => {
+  // Shared by the tab bar badge and Inbox, kept across tab switches (lib/kept).
+  const [p, setP] = useKept<Pins | null>("deals:pins", null);
+  useRefresh("deals:pins", async () => {
     const sb = createClient();
-    sb.auth.getUser().then(async ({ data: { user } }) => {
+    await sb.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
       const list = (await loadDeals(sb, user.id).catch(() => null)) || [];
       const contracts = list.filter(d => d.status === "agreement_sent" && d.contract_id).map(d => d.contract_id!) as string[];
@@ -32,9 +33,9 @@ export function useDealPins() {
       }
       const live = list.filter(d => !isClosed(d) && d.status !== "signed");
       const mine = live.filter(d => needsMe(d, user.id) && (d.status !== "agreement_sent" || (d.contract_id && unsigned.has(d.contract_id))));
-      setP({ me: user.id, mine, open: live.length, unsigned });
+      setP({ me: user.id, mine, open: live.length, unsigned: Array.from(unsigned) });
     });
-  }, []);
+  });
   return p;
 }
 

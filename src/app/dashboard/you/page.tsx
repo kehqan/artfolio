@@ -11,20 +11,22 @@ import { useT } from "@/lib/i18n";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { QrCode } from "@/components/labels/QrCode";
 import { Avatar, ListSection, Row, RowIcon, Sheet, Skeleton } from "@/components/ui";
+import { useKept, useRefresh } from "@/lib/kept";
 
 type Profile = { full_name?: string | null; role?: string | null; avatar_url?: string | null; username?: string | null };
 
 export default function YouPage() {
   const { t } = useT();
   const { toast } = useJourney();
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [unread, setUnread] = useState(0);
+  // Kept across tab switches (lib/kept).
+  const [profile, setProfile] = useKept<Profile | null>("you:profile", null);
+  const [loaded, setLoaded] = useKept<boolean>("you:loaded", false);
+  const [unread, setUnread] = useKept<number>("you:unread", 0);
   const [qr, setQr] = useState(false);
 
-  useEffect(() => {
+  useRefresh("you", () => {
     const supabase = createClient();
-    supabase.auth.getUser().then(async ({ data: { user } }) => {
+    return supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) { setLoaded(true); return; }
       const [{ data }, { count }] = await Promise.all([
         supabase.from("profiles").select("full_name,role,avatar_url,username").eq("id", user.id).single(),
@@ -34,7 +36,7 @@ export default function YouPage() {
       setUnread(count || 0);
       setLoaded(true);
     });
-  }, []);
+  });
 
   const role = profile?.role === "venue" || profile?.role === "gallery" ? "venue" : profile?.role === "curator" ? "curator" : "artist";
   const origin = typeof window !== "undefined" ? window.location.origin : "https://artomango.com";

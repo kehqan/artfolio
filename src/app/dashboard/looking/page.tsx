@@ -8,6 +8,7 @@
 // gives the artist something useful to do: get their works ready, and
 // tell us which café to invite.
 import { useEffect, useMemo, useState } from "react";
+import { peek, useKept, useRefresh } from "@/lib/kept";
 import Link from "next/link";
 import { ArrowRight, Check, Crosshair, ImageOff, MapPin, MessageSquare, Plus, Send, Store } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -41,13 +42,16 @@ function km(a: Spot, b: Spot) {
 }
 
 export default function LookingPage() {
-  const [userId, setUserId] = useState<string | null>(null);
-  const [role, setRole] = useState<string | null>(null);
-  const [city, setCity] = useState("");
-  const [items, setItems] = useState<FeedItem[]>([]);
-  const [myWorks, setMyWorks] = useState<PlaceArtwork[]>([]);
-  const [openWorks, setOpenWorks] = useState<OpenWork[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Kept across tab switches (lib/kept): Places opens with what it showed.
+  const [userId, setUserId] = useKept<string | null>("places:me", null);
+  const [role, setRole] = useKept<string | null>("places:role", null);
+  const [city, setCity] = useKept<string>("places:city", "");
+  const [items, setItems] = useKept<FeedItem[]>("places:feed", []);
+  const [myWorks, setMyWorks] = useKept<PlaceArtwork[]>("places:mine", []);
+  const [openWorks, setOpenWorks] = useKept<OpenWork[]>("places:open", []);
+  const [loaded, setLoaded] = useKept<boolean>("places:loaded", false);
+  const loading = !loaded;
+  const setLoading = (on: boolean) => setLoaded(!on);
   const [error, setError] = useState("");
 
   const { t, tn, locale } = useT();
@@ -73,13 +77,17 @@ export default function LookingPage() {
   const [projectId, setProjectId] = useState<string | null>(null);
   // Artists: curators' projects open to them (open, or they were invited).
   type Joinable = Project & { owner?: Artist; offered: boolean };
-  const [joinable, setJoinable] = useState<Joinable[]>([]);
+  const [joinable, setJoinable] = useKept<Joinable[]>("places:joinable", []);
 
   useEffect(() => {
     setWorkId(new URLSearchParams(window.location.search).get("work"));
     setProjectId(new URLSearchParams(window.location.search).get("project"));
+    if (peek<string>("places:city") === "" && peek<boolean>("places:loaded")) setScope("everywhere");
+  }, []);
+
+  useRefresh("places", async () => {
     const sb = createClient();
-    sb.auth.getUser().then(async ({ data: { user } }) => {
+    await sb.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) { setLoading(false); return; }
       setUserId(user.id);
       const [{ data: prof }, feed, { data: mine }] = await Promise.all([
@@ -126,7 +134,7 @@ export default function LookingPage() {
       }
       setLoading(false);
     });
-  }, []);
+  });
 
   function locateMe() {
     if (!navigator.geolocation) { setError("Your browser can't share your location."); return; }

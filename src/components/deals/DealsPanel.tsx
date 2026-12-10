@@ -12,6 +12,7 @@ import { Hint } from "@/components/journey/Hint";
 import { AgreementSheet } from "./AgreementSheet";
 import { type DealView, STEPS, headline, isClosed, loadDeals, needsMe, nextLine, setStatus, stepIndex } from "@/lib/deals";
 import { workLine } from "@/lib/places";
+import { useKept, useRefresh } from "@/lib/kept";
 
 type Filter = "needs" | "waiting" | "done";
 
@@ -24,11 +25,12 @@ const ago = (iso: string) => {
 };
 
 export function DealsPanel({ onOpenChat, onCount }: { onOpenChat: (conversationId: string) => void; onCount?: (n: number) => void }) {
-  const [me, setMe] = useState<string | null>(null);
-  const [role, setRole] = useState<string | null>(null);
-  const [deals, setDeals] = useState<DealView[] | null>(null);
-  const [signedByMe, setSignedByMe] = useState<Record<string, boolean>>({});
-  const [cancelled, setCancelled] = useState<Record<string, boolean>>({});
+  // Kept across tab switches (lib/kept): All deals opens with what it showed.
+  const [me, setMe] = useKept<string | null>("deals:me", null);
+  const [role, setRole] = useKept<string | null>("deals:role", null);
+  const [deals, setDeals] = useKept<DealView[] | null>("deals:list", null);
+  const [signedByMe, setSignedByMe] = useKept<Record<string, boolean>>("deals:signed", {});
+  const [cancelled, setCancelled] = useKept<Record<string, boolean>>("deals:cancelled", {});
   const [filter, setFilter] = useState<Filter>("needs");
   const [showClosed, setShowClosed] = useState(false);
   const [error, setError] = useState("");
@@ -63,7 +65,7 @@ export function DealsPanel({ onOpenChat, onCount }: { onOpenChat: (conversationI
       setSignedByMe(mine);
       setCancelled(off);
     }
-  }, []);
+  }, [setDeals, setSignedByMe, setCancelled]);
 
   // After a signed deal, the venue can close its wall post in one tap.
   async function fillPost(d: DealView) {
@@ -76,15 +78,17 @@ export function DealsPanel({ onOpenChat, onCount }: { onOpenChat: (conversationI
     const q = new URLSearchParams(window.location.search);
     const want = q.get("deal");
     if (want) setFocus(want);
+  }, []);
+  useRefresh("deals", () => {
     const sb = createClient();
-    sb.auth.getUser().then(async ({ data: { user } }) => {
+    return sb.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
       setMe(user.id);
       const { data: prof } = await sb.from("profiles").select("role").eq("id", user.id).single();
       setRole(prof?.role || null);
-      reload(user.id);
+      await reload(user.id);
     });
-  }, [reload]);
+  });
 
   const mineToDo = useCallback((d: DealView) => {
     if (!me || isClosed(d)) return false;

@@ -1,7 +1,7 @@
 "use client";
 // Home: two reasons to come back. "Out in the world" (how often people look
 // at your work on walls, and tap Buy) and the next open-call deadlines.
-import { useEffect, useState } from "react";
+import { useKept, useRefresh } from "@/lib/kept";
 import { createClient } from "@/lib/supabase/client";
 import { loadStats } from "@/lib/labels";
 import { loadTaps } from "@/lib/buy";
@@ -17,11 +17,11 @@ export type Reach = {
 };
 
 export function useReach(me: string | null) {
-  const [r, setR] = useState<Reach | null>(null);
-  useEffect(() => {
+  const [r, setR] = useKept<Reach | null>("home:reach", null);
+  useRefresh("home:reach", async () => {
     if (!me) return;
     const sb = createClient();
-    (async () => {
+    await (async () => {
       const [{ data: ls }, taps, { count: links }] = await Promise.all([
         sb.from("wall_labels").select("id, place_name, artwork_id"),
         loadTaps(sb),
@@ -51,18 +51,20 @@ export function useReach(me: string | null) {
       setR({ labels: labels.length, scans30, top, taps30: taps.filter(t => new Date(t.hour).getTime() > since).length, links: links || 0,
         scans7, taps7: taps.filter(t => new Date(t.hour).getTime() > week).length, top7 });
     })();
-  }, [me]);
+  }, { ready: !!me });
   return r;
 }
 
 export function useNextCalls(me: string | null) {
-  const [calls, setCalls] = useState<OpenCall[] | null>(null);
-  const [saved, setSaved] = useState<Record<string, string>>({});
-  useEffect(() => {
+  const [calls, setCalls] = useKept<OpenCall[] | null>("home:calls", null);
+  const [saved, setSaved] = useKept<Record<string, string>>("home:calls:saved", {});
+  useRefresh("home:calls", async () => {
     if (!me) return;
     const sb = createClient();
-    loadCalls(sb, { limit: 4 }).then(c => setCalls((c || []).filter(x => x.published)));
-    loadSaved(sb, me).then(setSaved).catch(() => {});
-  }, [me]);
+    await Promise.all([
+      loadCalls(sb, { limit: 4 }).then(c => setCalls((c || []).filter(x => x.published))),
+      loadSaved(sb, me).then(setSaved).catch(() => {}),
+    ]);
+  }, { ready: !!me });
   return { calls, saved };
 }

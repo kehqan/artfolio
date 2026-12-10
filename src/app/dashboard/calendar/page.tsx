@@ -12,6 +12,7 @@ import { localDay } from "@/lib/dates";
 import { TIME_ZONE } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import type { MessageKey } from "@/i18n/en";
+import { useKept, useRefresh } from "@/lib/kept";
 
 type Item = {
   id: string; kind: "event" | "task"; title: string; day: string; time: string | null;
@@ -40,8 +41,9 @@ export default function CalendarPage() {
   const { t, locale } = useT();
   const { toast, later } = useJourney();
   const today = localDay();
-  const [me, setMe] = useState<string | null>(null);
-  const [items, setItems] = useState<Item[] | null>(null);
+  // Kept across tab switches (lib/kept).
+  const [me, setMe] = useKept<string | null>("cal:me", null);
+  const [items, setItems] = useKept<Item[] | null>("cal:items", null);
   const [week, setWeek] = useState(mondayOf(today));
   const [day, setDay] = useState(today);
   const [adding, setAdding] = useState(false);
@@ -68,8 +70,8 @@ export default function CalendarPage() {
       ...((tk || []) as any[]).map(x => ({ id: x.id, kind: "task" as const, title: x.title, day: x.due_date, time: null, where: null, tag: "todo" as const })),
     ].sort((a, b) => (a.day + (a.time || "")).localeCompare(b.day + (b.time || "")));
     setItems(list);
-  }, [today]);
-  useEffect(() => { load(); }, [load]);
+  }, [today, setMe, setItems]);
+  useRefresh("cal", load);
 
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week]);
   const busy = useMemo(() => new Set((items || []).map(i => i.day)), [items]);

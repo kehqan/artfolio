@@ -14,6 +14,7 @@ import { Gallery } from "@/components/public/Gallery";
 import { type PlaceArtwork, isSold, sameCity, sizeLine } from "@/lib/places";
 import { formatMoney } from "@/lib/format";
 import { useT } from "@/lib/i18n";
+import { useKept, useRefresh } from "@/lib/kept";
 
 type Artist = { id: string; full_name?: string | null; avatar_url?: string | null; location?: string | null; username?: string | null };
 type Work = PlaceArtwork & { artist?: Artist; near: boolean; description?: string | null; year?: number | null };
@@ -30,8 +31,9 @@ const short = (n?: string | null) => {
 export default function ArtistsTab() {
   const { t } = useT();
   const router = useRouter();
-  const [works, setWorks] = useState<Work[] | null>(null);
-  const [curator, setCurator] = useState(false);
+  // Kept across tab switches (lib/kept).
+  const [works, setWorks] = useKept<Work[] | null>("artists:works", null);
+  const [curator, setCurator] = useKept<boolean>("artists:curator", false);
   const [on, setOn] = useState<Set<Filter>>(new Set());
   const [searching, setSearching] = useState(false);
   const [q, setQ] = useState("");
@@ -41,13 +43,13 @@ export default function ArtistsTab() {
   const [handing, setHanding] = useState(false);
   const [offer, setOffer] = useState<OfferTarget | null>(null);
   const [pick, setPick] = useState<string[]>([]);
-  const [asks, setAsks] = useState<Ask[]>([]);
+  const [asks, setAsks] = useKept<Ask[]>("artists:asks", []);
   const [askOpen, setAskOpen] = useState<Ask | null>(null);
   const lastAsk = useRef<Ask | null>(null);
   if (askOpen) lastAsk.current = askOpen;
 
-  useEffect(() => {
-    (async () => {
+  useRefresh("artists", () => {
+    return (async () => {
       const sb = createClient();
       const { data: { user } } = await sb.auth.getUser();
       if (!user) return;
@@ -82,7 +84,7 @@ export default function ArtistsTab() {
         return { ...a, artist, near: parts.some((c: string) => sameCity(artist?.location, c)) };
       }).sort((a, b) => Number(b.near) - Number(a.near)));
     })();
-  }, [router]);
+  });
 
   const toggle = (f: Filter) => setOn(prev => { const n = new Set(prev); if (n.has(f)) n.delete(f); else n.add(f); return n; });
   const terms = (w: Work) => (w.wall_terms === "loan" ? t("art.lends") : w.wall_terms === "sale" ? t("art.sells") : w.wall_terms === "either" ? t("art.either") : null);

@@ -17,18 +17,20 @@ import { type DealView, dealLink, isClosed, loadDeals } from "@/lib/deals";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { useT } from "@/lib/i18n";
 import { NextStepCard, type Progress } from "./NextStepCard";
+import { useKept, useRefresh } from "@/lib/kept";
 
 export type ArtistHomeState = {
   me: string; name: string; city: string; username: string | null;
   works: PlaceArtwork[]; near: FeedItem[]; deals: DealView[];
-  unsigned: Set<string>;  // contract ids still waiting for my signature
+  unsigned: string[];  // contract ids still waiting for my signature
   hasSite: boolean;
   /** Buyers holding a work (Getting paid); claimed first. */
   holds: { id: string; claimed: boolean; title: string; image: string | null }[];
 };
 
 export function useArtistHome() {
-  const [s, setS] = useState<ArtistHomeState | null>(null);
+  // Kept across tab switches (lib/kept): Home opens with what it showed last.
+  const [s, setS] = useKept<ArtistHomeState | null>("home:artist", null);
   const load = useCallback(async () => {
     const sb = createClient();
     const { data: { user } } = await sb.auth.getUser();
@@ -60,17 +62,17 @@ export function useArtistHome() {
       me: user.id, name: (prof?.full_name || "").trim().split(/\s+/)[0] || "", city, username: prof?.username || null,
       works: ((works || []) as PlaceArtwork[]).filter(a => !isSold(a) && (a.status || "") !== "archived"),
       near: feed.filter(i => i.userId !== user.id && isLive(i) && !isPast(i) && wantsArt(i) && !!city && sameCity(i.where, city)),
-      deals: list, unsigned, hasSite: !!site, holds,
+      deals: list, unsigned: Array.from(unsigned), hasSite: !!site, holds,
     });
-  }, []);
-  useEffect(() => { load(); }, [load]);
-  return { s, reload: load };
+  }, [setS]);
+  const reload = useRefresh("home:artist", load);
+  return { s, reload };
 }
 
 /** Deals where the next move is mine: an agreement to sign, a request to answer. */
 export function myTurn(s: ArtistHomeState) {
   const live = s.deals.filter(d => !isClosed(d));
-  const toSign = live.filter(d => d.status === "agreement_sent" && d.contract_id && s.unsigned.has(d.contract_id));
+  const toSign = live.filter(d => d.status === "agreement_sent" && d.contract_id && s.unsigned.includes(d.contract_id));
   const asked = live.filter(d => d.status === "sent" && d.started_by !== s.me);
   return { toSign, asked, count: toSign.length + asked.length };
 }

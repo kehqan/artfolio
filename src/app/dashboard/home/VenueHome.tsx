@@ -15,13 +15,15 @@ import { NextStepCard } from "@/components/home/NextStepCard";
 import { useT } from "@/lib/i18n";
 import { pragueHour, shortDay } from "@/lib/format";
 import { useGlow } from "@/components/home/useGlow";
+import { useKept, useRefresh } from "@/lib/kept";
 
 const SEEN_KEY = "artomango.venue-setup-seen";
 
 
 export function VenueHome() {
   const { t, tn, locale } = useT();
-  const [v, setV] = useState<VenueData | null>(null);
+  // Kept across tab switches (lib/kept): Home opens with what it showed last.
+  const [v, setV] = useKept<VenueData | null>("home:venue", null);
   const [failed, setFailed] = useState(false);
   const [setup, setSetup] = useState<null | "name" | "photos">(null);
   const [posting, setPosting] = useState(false);
@@ -34,10 +36,9 @@ export function VenueHome() {
     if (!data) { setFailed(true); return null; }
     setV(data);
     return data;
-  }, []);
+  }, [setV]);
 
-  useEffect(() => {
-    load().then(data => {
+  useRefresh("home:venue", () => load().then(data => {
       if (!data) return;
       // First visit with nothing set up: open the setup steps once.
       const d = setupDone(data);
@@ -47,8 +48,7 @@ export function VenueHome() {
         try { localStorage.setItem(SEEN_KEY, "1"); } catch {}
         setSetup("name");
       }
-    });
-  }, [load]);
+    }));
 
   const deals = v?.deals || [];
   const toDo = v ? deals.filter(d => !isClosed(d) && needsMe(d, v.me)) : [];

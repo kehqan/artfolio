@@ -3,7 +3,8 @@
 // and three rows (places, calendar, this week). Everything else lives in
 // its tab.
 "use client";
-import { useEffect, useState } from "react";
+import { useKept, useRefresh } from "@/lib/kept";
+import { useMe } from "@/lib/me";
 import { CalendarDays, MapPin, ScanLine } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ListSection, Row, RowIcon, Skeleton } from "@/components/ui";
@@ -19,20 +20,11 @@ import { useT } from "@/lib/i18n";
 
 /** Venues and curators get their own Home (home/VenueHome.tsx, home/CuratorHome.tsx); artists get the Atelier. */
 export default function DashboardPage() {
-  const [venue, setVenue] = useState<boolean | null>(null);
-  const [curator, setCurator] = useState(false);
-  useEffect(() => {
-    const sb = createClient();
-    sb.auth.getUser().then(async ({ data: { user } }) => {
-      if (!user) { setVenue(false); return; }
-      const { data } = await sb.from("profiles").select("role").eq("id", user.id).single();
-      setCurator(data?.role === "curator");
-      setVenue(isVenueRole(data?.role));
-    });
-  }, []);
-  if (venue === null) return <div aria-hidden className="h-[60vh]" />;
-  if (curator) return <CuratorHome />;
-  return venue ? <VenueHome /> : <ArtistHome />;
+  // The role is kept for the visit (lib/me), so coming back to Home is instant.
+  const me = useMe();
+  if (me === undefined) return <div aria-hidden className="h-[60vh]" />;
+  if (me?.role === "curator") return <CuratorHome />;
+  return isVenueRole(me?.role) ? <VenueHome /> : <ArtistHome />;
 }
 
 type NextEvent = { title: string; start_date: string; start_time: string | null; all_day: boolean | null } | null;
@@ -41,16 +33,16 @@ function ArtistHome() {
   const { t, tn, locale } = useT();
   const { s, reload } = useArtistHome();
   const reach = useReach(s?.me ?? null);
-  const [next, setNext] = useState<NextEvent | undefined>(undefined);
+  const [next, setNext] = useKept<NextEvent | undefined>("home:next", undefined);
 
-  useEffect(() => {
+  useRefresh("home:next", async () => {
     if (!s?.me) return;
-    createClient().from("calendar_events")
+    const { data } = await createClient().from("calendar_events")
       .select("title,start_date,start_time,all_day")
       .eq("user_id", s.me).gte("start_date", localDay())
-      .order("start_date", { ascending: true }).limit(1)
-      .then(({ data }) => setNext(((data || [])[0] as NextEvent) ?? null));
-  }, [s?.me]);
+      .order("start_date", { ascending: true }).limit(1);
+    setNext(((data || [])[0] as NextEvent) ?? null);
+  }, { ready: !!s?.me });
 
   const hour = pragueHour();
   const hello = hour < 12 ? "home.morning" : hour < 18 ? "home.afternoon" : "home.evening";

@@ -24,6 +24,7 @@ import { normEmail } from "@/lib/email-address";
 import { nextPath, rememberNext, takeRememberedNext } from "@/lib/next-path";
 import { RESERVED } from "@/lib/usernames";
 import { track } from "@/lib/analytics";
+import { focusOnDesktop } from "@/lib/focus";
 
 type Role = "artist" | "venue" | "curator";
 type Step = "in" | "email" | "code" | "role" | "you" | "password";
@@ -110,7 +111,7 @@ function Start({ mode }: { mode: StartMode }) {
     setTries(x => x + 1); setBusy(false);
     if (error) { setErr(/rate|too many/i.test(error.message) ? t("st.too_many") : t("st.failed")); return; }
     setEmail(em); setCode(""); setWait(45); setStep("code");
-    setTimeout(() => codeRef.current?.focus(), 350);
+    setTimeout(() => focusOnDesktop(codeRef.current), 350);
   }
 
   async function verify(v: string) {
@@ -244,7 +245,7 @@ function Start({ mode }: { mode: StartMode }) {
         {step === "password" && (
           <form onSubmit={withPassword} className="flex flex-col gap-4">
             <h1 className="font-display text-h1 leading-tight text-fg">{t("st.pw_title")}</h1>
-            <input type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoFocus value={email} onChange={e => setEmail(e.target.value)} placeholder="jana@seznam.cz"
+            <input type="email" inputMode="email" autoComplete="email" autoCapitalize="none" value={email} onChange={e => setEmail(e.target.value)} placeholder="jana@seznam.cz"
               className="h-14 rounded-control border-outline border-ink bg-surface px-4 font-ui text-body text-fg" />
             <input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder={t("st.pw_placeholder")}
               className="h-14 rounded-control border-outline border-ink bg-surface px-4 font-ui text-body text-fg" />
@@ -263,7 +264,7 @@ function Start({ mode }: { mode: StartMode }) {
         {step === "email" && (
           <form onSubmit={sendCode} className="flex flex-col gap-4">
             <h1 className="font-display text-h1 leading-tight text-fg">{t("st.email_title")}</h1>
-            <input type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoFocus value={email} onChange={e => setEmail(e.target.value)} placeholder="jana@seznam.cz"
+            <input type="email" inputMode="email" autoComplete="email" autoCapitalize="none" value={email} onChange={e => setEmail(e.target.value)} placeholder="jana@seznam.cz"
               className="h-14 rounded-control border-outline border-ink bg-surface px-4 font-ui text-body text-fg" />
             <Captcha onToken={setCaptcha} resetKey={tries} />
             {err && <p role="alert" className="font-ui text-body-sm font-semibold text-bad">{err}</p>}
@@ -329,7 +330,7 @@ function Start({ mode }: { mode: StartMode }) {
             <h1 className="font-display text-h1 leading-tight text-fg">{t(role === "venue" ? "st.you_title_venue" : "st.you_title")}</h1>
             <label className="flex flex-col gap-1.5">
               <span className="font-ui text-label font-semibold text-fg">{t(role === "venue" ? "st.place_name" : "st.name")}</span>
-              <input value={name} autoFocus={!name} onChange={e => { const v = e.target.value; if (slug(name) === handle || !handle) setHandle(slug(v)); setName(v); }}
+              <input value={name} onChange={e => { const v = e.target.value; if (slug(name) === handle || !handle) setHandle(slug(v)); setName(v); }}
                 placeholder={role === "venue" ? "Kavárna Mlýnek" : "Lena Nováková"} className="h-14 rounded-control border-outline border-ink bg-surface px-4 font-ui text-body text-fg" />
             </label>
             <label className="flex flex-col gap-1.5">

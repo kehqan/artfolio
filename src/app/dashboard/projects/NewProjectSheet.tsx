@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Sheet, cn } from "@/components/ui";
 import { type ProjectKind } from "@/lib/projects";
 import { useT } from "@/lib/i18n";
+import { focusOnDesktop } from "@/lib/focus";
 
 type Pick = { key: "exhibition" | "collection" | "event" | "cafe"; kind: ProjectKind };
 const PICKS: Pick[] = [
@@ -36,7 +37,7 @@ export function NewProjectSheet({ open, onClose }: { open: boolean; onClose: () 
   useEffect(() => {
     if (!open) return;
     setError("");
-    const id = setTimeout(() => nameRef.current?.focus(), 380);
+    const id = setTimeout(() => focusOnDesktop(nameRef.current), 380);
     return () => clearTimeout(id);
   }, [open]);
 

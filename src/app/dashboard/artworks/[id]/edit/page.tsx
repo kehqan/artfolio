@@ -1,299 +1,411 @@
 "use client";
-import { useState, useEffect } from "react";
-import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
+// Edit a work (AR-WORK edit), in the app's own way of doing things: no long
+// form and no "Save changes" at the bottom of a scroll. The work's photos sit
+// on top; under them, one short list of what there is to say about it. Tap a
+// line, a sheet opens with just that, Save, done: it is saved right away and
+// the line shows the new value. Same pattern as Your site and You.
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useParams } from "next/navigation";
+import {
+  BookText, Brush, CalendarDays, CircleDollarSign, FileDigit, Frame, Hash, ImagePlus, Layers, Lock, Ruler, Shield, Store, Tag, Type, X,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { loadPrivate, savePrivate } from "@/lib/artwork-private";
-import { ArrowLeft, ChevronRight, Shield } from "lucide-react";
-import { Button, ButtonLink, Eyebrow, Heading, Skeleton } from "@/components/ui";
-import {
-  ART_TYPES, ArtTypeSwitch, ArtworkFields, Dropzone, FormSection, ImageThumb, MAX_IMAGES, UploadProgress,
-  type ArtType,
-} from "../../_form/parts";
+import { Button, Input, ListSection, Row, RowIcon, Sheet, Skeleton, Textarea, cn } from "@/components/ui";
+import { ART_TYPES, MAX_IMAGES, WALL_TERMS, type ArtType } from "../../_form/parts";
+import { formatPrice, STAGES, toStageKey } from "@/lib/artwork-stage";
 import { IMAGE_CACHE_SECONDS, prepareImage } from "@/lib/image";
+import { useJourney } from "@/components/journey/JourneyProvider";
+import { useT } from "@/lib/i18n";
+import type { MessageKey } from "@/i18n/en";
 
-function genEditionCode(num: string, total: string) {
-  return `AM-${String(num).padStart(3,"0")}/${String(total).padStart(3,"0")}`;
-}
+type Work = {
+  id: string; user_id: string; title: string | null; art_type: ArtType | null; medium: string | null; year: number | null;
+  description: string | null; width_cm: number | null; height_cm: number | null; depth_cm: number | null; framed: boolean | null;
+  price: number | null; currency: string | null; status: string | null; sale_method: string | null; wall_terms: string | null;
+  edition_number: number | null; edition_total: number | null; edition_code: string | null;
+  file_format: string | null; resolution: string | null; images: string[] | null;
+  location_name: string | null;
+};
+type Private = { notes: string | null; digital_file_url: string | null; materials_cost: number | null; time_spent: number | null };
+type Pane = null | "title" | "kind" | "medium" | "year" | "size" | "story" | "price" | "status" | "wall" | "edition" | "file" | "where" | "private";
 
-// ══════════════════════════════════════════════════════════════════
+const CURRENCIES = ["CZK", "EUR", "USD"];
+const STATUS_KEYS = [...STAGES.map(s => s.key), "archived"];
+const num = (v: string) => (v.trim() === "" || isNaN(Number(v.replace(",", "."))) ? null : Number(v.replace(",", ".")));
+const str = (v: number | null | undefined) => (v == null ? "" : String(v));
+
 export default function EditArtworkPage() {
   const { id } = useParams<{ id: string }>();
-  const router  = useRouter();
+  const { t } = useT();
+  const { toast } = useJourney();
+  const [w, setW] = useState<Work | null>(null);
+  const [pv, setPv] = useState<Private>({ notes: null, digital_file_url: null, materials_cost: null, time_spent: null });
+  const [missing, setMissing] = useState(false);
+  const [pane, setPane] = useState<Pane>(null);
+  const [uploading, setUploading] = useState(0);
+  const file = useRef<HTMLInputElement>(null);
 
-  const [artType, setArtType] = useState<ArtType>("physical");
-
-  const [form, setForm] = useState({
-    title: "", year: "", medium: "", description: "", notes: "",
-    width_cm: "", height_cm: "", depth_cm: "", framed: false,
-    file_format: "", resolution: "", digital_file_url: "",
-    edition_total: "", edition_number: "", edition_code: "",
-    authentication_status: "original",
-    price: "", currency: "EUR", status: "concept", sale_method: "", wall_terms: "",
-    venue_location: "", location_name: "",
-    materials_cost: "", time_spent: "",
-  });
-
-  const [venueCoords,    setVenueCoords]    = useState<{ lat: number; lng: number } | null>(null);
-  const [existingImages, setExistingImages] = useState<string[]>([]);
-  const [newFiles,       setNewFiles]       = useState<File[]>([]);
-  const [newPreviews,    setNewPreviews]     = useState<string[]>([]);
-  const [moodboards,     setMoodboards]     = useState<any[]>([]);
-  const [linkedMb,       setLinkedMb]       = useState<string[]>([]);
-  const [loading,        setLoading]        = useState(true);
-  const [saving,         setSaving]         = useState(false);
-  const [uploadPct,      setUploadPct]      = useState(0);
-
-  const sf = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
-    setForm(p => ({ ...p, [k]: e.target.value }));
-
-  // Auto-generate edition code
-  useEffect(() => {
-    if (form.edition_number && form.edition_total) {
-      setForm(p => ({ ...p, edition_code: genEditionCode(p.edition_number, p.edition_total) }));
-    }
-  }, [form.edition_number, form.edition_total]);
-
-  // Load artwork + moodboards
   useEffect(() => {
     if (!id) return;
     const sb = createClient();
-
-    sb.from("artworks").select("*").eq("id", id).single().then(({ data }) => {
-      if (!data) { setLoading(false); return; }
-
-      setArtType((data.art_type as ArtType) || "physical");
-      setForm({
-        title:                 data.title                || "",
-        year:                  data.year                 ? String(data.year)                 : "",
-        medium:                data.medium               || "",
-        description:           data.description          || "",
-        notes:                 data.notes                || "",
-        width_cm:              data.width_cm             ? String(data.width_cm)             : "",
-        height_cm:             data.height_cm            ? String(data.height_cm)            : "",
-        depth_cm:              data.depth_cm             ? String(data.depth_cm)             : "",
-        framed:                data.framed               || false,
-        file_format:           data.file_format          || "",
-        resolution:            data.resolution           || "",
-        digital_file_url:      data.digital_file_url     || "",
-        edition_total:         data.edition_total        ? String(data.edition_total)        : "",
-        edition_number:        data.edition_number       ? String(data.edition_number)       : "",
-        edition_code:          data.edition_code         || "",
-        authentication_status: data.authentication_status || "original",
-        price:                 data.price                ? String(data.price)                : "",
-        currency:              data.currency             || "EUR",
-        status:                data.status               || "concept",
-        sale_method:           data.sale_method          || "",
-        venue_location:        data.venue_location       || "",
-        location_name:         data.location_name        || data.venue_location || "",
-        materials_cost:        data.materials_cost       ? String(data.materials_cost)       : "",
-        time_spent:            data.time_spent           ? String(data.time_spent)           : "",
-        wall_terms:            data.wall_terms           || "",
-      });
-
-      // Private details live in their own table; fill them in when they arrive.
-      loadPrivate(sb, data.id, data).then(pv => setForm(f => ({
-        ...f,
-        notes: pv.notes || "",
-        digital_file_url: pv.digital_file_url || "",
-        materials_cost: pv.materials_cost != null ? String(pv.materials_cost) : "",
-        time_spent: pv.time_spent != null ? String(pv.time_spent) : "",
-      })));
-
-      if (data.location_lat && data.location_lng) {
-        setVenueCoords({ lat: data.location_lat, lng: data.location_lng });
-      }
-      setExistingImages(Array.isArray(data.images) ? data.images.filter(Boolean) : []);
-      if (Array.isArray(data.linked_moodboard_ids)) setLinkedMb(data.linked_moodboard_ids);
-      setLoading(false);
-    });
-
-    // Load user's moodboards
-    sb.auth.getUser().then(async ({ data: { user } }) => {
-      if (!user) return;
-      const { data: mb } = await sb.from("moodboards").select("id,title,provider,thumbnail_url,og_image,url").eq("user_id", user.id).order("created_at", { ascending: false });
-      setMoodboards(mb || []);
+    sb.from("artworks").select("*").eq("id", id).single().then(async ({ data }) => {
+      if (!data) { setMissing(true); return; }
+      setW(data as Work);
+      const p = await loadPrivate(sb, data.id, data);
+      setPv({ notes: p.notes ?? null, digital_file_url: p.digital_file_url ?? null, materials_cost: p.materials_cost ?? null, time_spent: p.time_spent ?? null });
     });
   }, [id]);
 
-  // Image helpers
-  function addImages(files: FileList | null) {
-    if (!files) return;
-    const max = 8 - existingImages.length - newFiles.length;
-    const list = Array.from(files).slice(0, max);
-    setNewFiles(p => [...p, ...list]);
-    list.forEach(f => {
-      const reader = new FileReader();
-      reader.onload = e => setNewPreviews(p => [...p, e.target?.result as string]);
-      reader.readAsDataURL(f);
-    });
+  /** Save part of the work now; the line updates at once. */
+  async function save(patch: Partial<Work>) {
+    if (!w) return false;
+    const before = w;
+    setW({ ...w, ...patch });
+    const { error } = await createClient().from("artworks").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", w.id);
+    if (error) { setW(before); toast({ title: t("common.try_again"), tone: "plain" }); return false; }
+    return true;
   }
-  function removeExisting(i: number) { setExistingImages(p => p.filter((_: string, idx: number) => idx !== i)); }
-  function removeNew(i: number) { setNewFiles(p => p.filter((_: File, idx: number) => idx !== i)); setNewPreviews(p => p.filter((_: string, idx: number) => idx !== i)); }
-  function toggleMb(mbId: string) { setLinkedMb(p => p.includes(mbId) ? p.filter(x => x !== mbId) : [...p, mbId]); }
+  async function savePv(patch: Partial<Private>) {
+    if (!w) return false;
+    const next = { ...pv, ...patch };
+    setPv(next);
+    await savePrivate(createClient(), w.id, w.user_id, next);
+    return true;
+  }
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
-    if (!form.title.trim()) return;
-    setSaving(true);
-
+  // Photos: added ones upload at once; tap one to make it the cover.
+  async function addPhotos(files: FileList | null) {
+    if (!w || !files?.length) return;
     const sb = createClient();
-    const { data: { user } } = await sb.auth.getUser();
-    if (!user) { setSaving(false); return; }
-
-    // Upload new images using the avatars bucket (same as new page)
-    const uploadedUrls: string[] = [];
-    for (let i = 0; i < newFiles.length; i++) {
-      const file = await prepareImage(newFiles[i]);
-      const ext  = file.name.split(".").pop();
-      const path = `artworks/${user.id}/${Date.now()}-${i}.${ext}`;
-      const { data } = await sb.storage.from("avatars").upload(path, file, { upsert: true, contentType: file.type, cacheControl: IMAGE_CACHE_SECONDS });
-      if (data) {
-        const { data: pub } = sb.storage.from("avatars").getPublicUrl(path);
-        uploadedUrls.push(pub.publicUrl);
-      }
-      setUploadPct(Math.round(((i + 1) / newFiles.length) * 80));
+    const list = Array.from(files).slice(0, MAX_IMAGES - (w.images?.length || 0));
+    setUploading(list.length);
+    const urls: string[] = [];
+    for (let i = 0; i < list.length; i++) {
+      try {
+        const f = await prepareImage(list[i]);
+        const path = `artworks/${w.user_id}/${Date.now()}-${i}.${f.name.split(".").pop()}`;
+        const { data } = await sb.storage.from("avatars").upload(path, f, { upsert: true, contentType: f.type, cacheControl: IMAGE_CACHE_SECONDS });
+        if (data) urls.push(sb.storage.from("avatars").getPublicUrl(path).data.publicUrl);
+      } catch { /* skip that one */ }
+      setUploading(list.length - i - 1);
     }
-
-    const numOrNull = (v: string) => v.trim() === "" || isNaN(Number(v)) ? null : Number(v);
-
-    await sb.from("artworks").update({
-      art_type:              artType,
-      title:                 form.title,
-      year:                  numOrNull(form.year),
-      medium:                form.medium               || null,
-      description:           form.description          || null,
-      width_cm:              numOrNull(form.width_cm),
-      height_cm:             numOrNull(form.height_cm),
-      depth_cm:              numOrNull(form.depth_cm),
-      framed:                form.framed,
-      file_format:           form.file_format          || null,
-      resolution:            form.resolution           || null,
-      edition_total:         numOrNull(form.edition_total),
-      edition_number:        numOrNull(form.edition_number),
-      edition_code:          form.edition_code         || null,
-      authentication_status: form.authentication_status || "original",
-      price:                 numOrNull(form.price),
-      currency:              form.currency,
-      status:                form.status,
-      sale_method:           form.sale_method          || null,
-      venue_location:        form.venue_location       || form.location_name || null,
-      location_name:         form.location_name        || form.venue_location || null,
-      location_lat:          venueCoords?.lat          ?? null,
-      location_lng:          venueCoords?.lng          ?? null,
-      linked_moodboard_ids:  linkedMb.length > 0 ? linkedMb : null,
-      images:                [...existingImages, ...uploadedUrls],
-      updated_at:            new Date().toISOString(),
-    }).eq("id", id);
-    // Only the artist can read these, so they're saved apart from the work.
-    if (user) await savePrivate(sb, id, user.id, {
-      notes: form.notes.trim() || null,
-      digital_file_url: form.digital_file_url.trim() || null,
-      materials_cost: numOrNull(form.materials_cost),
-      time_spent: numOrNull(form.time_spent),
-    });
-    // Saved on its own so a database without this column still saves the work.
-    try { await sb.from("artworks").update({ wall_terms: form.wall_terms || null }).eq("id", id); } catch { /* ignore */ }
-
-    setUploadPct(100);
-    setSaving(false);
-    router.push(`/dashboard/artworks/${id}`);
+    setUploading(0);
+    if (urls.length) await save({ images: [...(w.images || []), ...urls] });
   }
+  const images = w?.images?.filter(Boolean) || [];
+  const removePhoto = (src: string) => save({ images: images.filter(x => x !== src) });
+  const makeCover = (src: string) => save({ images: [src, ...images.filter(x => x !== src)] });
 
-  const atCfg    = ART_TYPES.find(t => t.key === artType) || ART_TYPES[0];
-  const isDigital = artType === "digital" || artType === "mixed";
-  const isPrint   = artType === "print";
-  const totalImgs = existingImages.length + newFiles.length;
+  const kind = ART_TYPES.find(k => k.key === (w?.art_type || "physical")) || ART_TYPES[0];
+  const size = w?.width_cm && w?.height_cm ? `${w.width_cm} × ${w.height_cm}${w.depth_cm ? ` × ${w.depth_cm}` : ""} cm${w.framed ? ` · ${t("ed.framed")}` : ""}` : null;
+  const price = w ? (w.sale_method === "not_for_sale" ? t("ed.nfs") : w.sale_method === "price_on_request" ? t("ed.on_request") : formatPrice(w.price, w.currency || "CZK")) : null;
+  const status = w ? (w.status === "archived" ? t("ed.st.archived") : t(`ed.st.${toStageKey(w.status)}` as MessageKey)) : "";
+  const wall = w?.wall_terms ? WALL_TERMS.find(x => x.key === w.wall_terms)?.key : null;
 
-  const patch = (p: Partial<typeof form>) => setForm(f => ({ ...f, ...p }));
-  const canSave = !saving && !!form.title.trim();
-  const saveLabel = saving ? <><Spinner /> {uploadPct > 0 ? `${uploadPct}%` : "Saving…"}</> : "Save changes";
-
-  if (loading) return (
-    <div className="flex flex-col gap-6" aria-busy="true">
-      <span className="sr-only">Loading…</span>
-      <Skeleton className="h-10 w-72" />
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <Skeleton className="h-96 rounded-card" />
-        <Skeleton className="h-72 rounded-card" />
-      </div>
+  if (missing) return <p className="font-ui text-body text-fg-2">{t("common.load_failed")}</p>;
+  if (!w) return (
+    <div className="mx-auto flex w-full max-w-[640px] flex-col gap-5" aria-busy="true">
+      <Skeleton className="h-10 w-2/3" />
+      <Skeleton className="h-28 w-full rounded-card" />
+      <Skeleton className="h-72 w-full rounded-card" />
     </div>
   );
 
+  const icon = (I: typeof Type) => <RowIcon><I size={18} aria-hidden /></RowIcon>;
+  const empty = (k: MessageKey) => <span className="text-fg-3">{t(k)}</span>;
+
   return (
-    <form onSubmit={handleSave} className="flex flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-[640px] flex-col gap-5">
+      <header className="flex flex-col gap-1 pt-2">
+        <p className="font-ui text-label font-semibold text-fg-3">{t("ed.eyebrow")}</p>
+        <h1 className="font-display text-display leading-none text-fg [overflow-wrap:anywhere]">{w.title || t("works.untitled")}</h1>
+      </header>
 
-      {/* ── Header ── */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 items-start gap-3">
-          <Link href={`/dashboard/artworks/${id}`} aria-label="Back to artwork"
-            className="mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-control border-hair border-line bg-surface text-fg-2 transition-colors hover:border-ink hover:text-fg">
-            <ArrowLeft size={17} aria-hidden />
-          </Link>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <Eyebrow>Edit artwork · {atCfg.label}</Eyebrow>
-            <Heading level={1} className="break-words">{form.title.trim() || "Untitled"}</Heading>
-          </div>
+      {/* Photos */}
+      <section aria-label={t("ed.photos")} className="flex flex-col gap-2">
+        <div className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+          {images.map((src, i) => (
+            <div key={src} className="relative h-28 w-24 shrink-0 snap-start overflow-hidden rounded-control border-outline border-ink bg-sunken">
+              <button type="button" onClick={() => i > 0 && makeCover(src)} aria-label={i === 0 ? t("ed.cover") : t("ed.make_cover")} className="block h-full w-full">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={src} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+              </button>
+              {i === 0 && <span className="pointer-events-none absolute bottom-1 left-1 rounded-chip bg-mango px-1.5 py-0.5 font-ui text-caption font-bold text-on-mango">{t("ed.cover")}</span>}
+              <button type="button" onClick={() => removePhoto(src)} aria-label={t("ed.remove_photo")}
+                className="am-press absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-pill border border-line bg-white text-fg shadow-sm"><X size={14} aria-hidden /></button>
+            </div>
+          ))}
+          {images.length < MAX_IMAGES && (
+            <button type="button" onClick={() => file.current?.click()} disabled={uploading > 0}
+              className="am-press grid h-28 w-24 shrink-0 snap-start place-items-center rounded-control border-outline border-dashed border-line-strong bg-surface text-fg-2">
+              <span className="flex flex-col items-center gap-1 font-ui text-caption font-semibold">
+                <ImagePlus size={22} aria-hidden /> {uploading ? t("ed.uploading", { n: uploading }) : t("ed.add_photo")}
+              </span>
+            </button>
+          )}
+          <input ref={file} type="file" accept="image/*" multiple hidden onChange={e => { addPhotos(e.target.files); e.target.value = ""; }} />
         </div>
-        <div className="flex w-full items-center gap-2 sm:w-auto">
-          <ButtonLink href={`/dashboard/artworks/${id}`} variant="ghost" className="flex-1 sm:flex-none">Cancel</ButtonLink>
-          <Button type="submit" variant="primary" disabled={!canSave} className="flex-1 sm:flex-none">{saveLabel}</Button>
-        </div>
-      </div>
+        {images.length > 1 && <p className="font-ui text-caption text-fg-3">{t("ed.photos_hint")}</p>}
+      </section>
 
-      {saving && uploadPct > 0 && <UploadProgress pct={uploadPct} />}
+      <ListSection>
+        <Row lead={icon(Type)} title={t("ed.title")} sub={w.title || empty("ed.add")} onClick={() => setPane("title")} />
+        <Row lead={icon(Layers)} title={t("ed.kind")} sub={t(`ed.kind.${kind.key}` as MessageKey)} onClick={() => setPane("kind")} />
+        <Row lead={icon(Brush)} title={t("ed.medium")} sub={w.medium || empty("ed.add")} onClick={() => setPane("medium")} />
+        <Row lead={icon(CalendarDays)} title={t("ed.year")} sub={w.year ? String(w.year) : empty("ed.add")} onClick={() => setPane("year")} />
+        {kind.key !== "digital" && <Row lead={icon(Ruler)} title={t("ed.size")} sub={size || empty("ed.size_need")} onClick={() => setPane("size")} />}
+        <Row lead={icon(BookText)} title={t("ed.story")} sub={w.description ? <span className="line-clamp-2">{w.description}</span> : empty("ed.story_add")} onClick={() => setPane("story")} />
+        {kind.key === "print" && <Row lead={icon(Hash)} title={t("ed.edition")} sub={w.edition_number && w.edition_total ? `${w.edition_number} / ${w.edition_total}` : empty("ed.add")} onClick={() => setPane("edition")} />}
+        {(kind.key === "digital" || kind.key === "mixed") && <Row lead={icon(FileDigit)} title={t("ed.file")} sub={[w.file_format, w.resolution].filter(Boolean).join(" · ") || empty("ed.add")} onClick={() => setPane("file")} />}
+      </ListSection>
 
-      <div className="flex flex-col gap-2">
-        <span className="font-ui text-label font-semibold text-fg">Kind of work</span>
-        <ArtTypeSwitch value={artType} onChange={setArtType} />
-      </div>
+      <ListSection>
+        <Row lead={<RowIcon tone="mango"><CircleDollarSign size={18} aria-hidden /></RowIcon>} title={t("ed.price")} sub={price || empty("ed.price_add")} onClick={() => setPane("price")} />
+        <Row lead={icon(Tag)} title={t("ed.status")} sub={status} onClick={() => setPane("status")} />
+        <Row lead={icon(Store)} title={t("ed.wall")} sub={wall ? t(`ed.wall.${wall}` as MessageKey) : t("ed.wall_off")} onClick={() => setPane("wall")} />
+        <Row lead={icon(Frame)} title={t("ed.where")} sub={w.location_name || empty("ed.where_add")} onClick={() => setPane("where")} />
+      </ListSection>
 
-      <ArtworkFields
-        artType={artType}
-        form={form}
-        patch={patch}
-        sf={sf}
-        venueCoords={venueCoords}
-        setVenueCoords={setVenueCoords}
-        moodboards={moodboards}
-        linkedMb={linkedMb}
-        toggleMb={toggleMb}
-        editionHint="Change the number or the run to make a new code."
-        images={
-          <FormSection title="Images" description="The first image is the cover. New ones upload when you save."
-            right={<span className="font-ui text-label tabular-nums text-fg-3">{totalImgs}/{MAX_IMAGES}</span>}>
-            {totalImgs > 0 && (
-              <div className="grid grid-cols-3 gap-2">
-                {existingImages.map((src, i) => (
-                  <ImageThumb key={src} src={src} main={i === 0} onRemove={() => removeExisting(i)} />
-                ))}
-                {newPreviews.map((src, i) => (
-                  <ImageThumb key={`new-${i}`} src={src} main={existingImages.length === 0 && i === 0} pending={!(existingImages.length === 0 && i === 0)} onRemove={() => removeNew(i)} />
-                ))}
-              </div>
-            )}
-            {totalImgs < MAX_IMAGES && <Dropzone onFiles={addImages} remaining={MAX_IMAGES - totalImgs} />}
-          </FormSection>
-        }
-        asideExtra={<>
-          <Link href={`/dashboard/artworks/${id}/passport`}
-            className="group flex items-center gap-3 rounded-card border-hair border-line bg-surface p-4 transition-[transform,box-shadow,border-color] duration-base ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 hover:border-ink hover:shadow-hard-2">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-control bg-sunken text-fg-2">
-              <Shield size={18} aria-hidden />
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="font-ui text-body-sm font-semibold text-fg">Digital passport</span>
-              <span className="font-ui text-caption text-fg-3">Authentication, provenance and certificate</span>
-            </span>
-            <ChevronRight size={17} aria-hidden className="shrink-0 text-fg-3 transition-transform group-hover:translate-x-0.5" />
-          </Link>
-          <Button type="submit" variant="primary" disabled={!canSave} className="w-full lg:hidden">{saveLabel}</Button>
-        </>}
-      />
-    </form>
+      <ListSection>
+        <Row lead={icon(Lock)} title={t("ed.private")} sub={pv.notes ? <span className="line-clamp-1">{pv.notes}</span> : t("ed.private_sub")} onClick={() => setPane("private")} />
+        <Row lead={icon(Shield)} title={t("ed.passport")} sub={t("ed.passport_sub")} href={`/dashboard/artworks/${w.id}/passport`} />
+      </ListSection>
+
+      {/* ── One sheet per line ── */}
+      <TextSheet open={pane === "title"} onClose={() => setPane(null)} title={t("ed.title")} value={w.title || ""} placeholder={t("ed.title_ph")} max={200}
+        onSave={v => save({ title: v.trim() || "Untitled" })} />
+      <TextSheet open={pane === "medium"} onClose={() => setPane(null)} title={t("ed.medium")} value={w.medium || ""} placeholder="Oil on canvas" max={120}
+        chips={["Oil on canvas", "Acrylic", "Watercolour", "Ink on paper", "Photography"]} onSave={v => save({ medium: v.trim() || null })} />
+      <TextSheet open={pane === "year"} onClose={() => setPane(null)} title={t("ed.year")} value={str(w.year)} placeholder={String(new Date().getFullYear())} numeric
+        chips={[String(new Date().getFullYear()), String(new Date().getFullYear() - 1)]} onSave={v => save({ year: num(v) })} />
+      <TextSheet open={pane === "story"} onClose={() => setPane(null)} title={t("ed.story")} hint={t("ed.story_hint")} value={w.description || ""} placeholder={t("ed.story_ph")} long max={4000}
+        onSave={v => save({ description: v.trim() || null })} />
+      <TextSheet open={pane === "where"} onClose={() => setPane(null)} title={t("ed.where")} hint={t("ed.where_hint")} value={w.location_name || ""} placeholder={t("ed.where_ph")} max={200}
+        onSave={v => save({ location_name: v.trim() || null })} />
+
+      <ChoiceSheet open={pane === "kind"} onClose={() => setPane(null)} title={t("ed.kind")} value={kind.key}
+        options={ART_TYPES.map(k => ({ key: k.key, label: t(`ed.kind.${k.key}` as MessageKey) }))}
+        onPick={k => save({ art_type: k as ArtType })} />
+      <ChoiceSheet open={pane === "status"} onClose={() => setPane(null)} title={t("ed.status")} hint={t("ed.status_hint")} value={w.status === "archived" ? "archived" : toStageKey(w.status)}
+        options={STATUS_KEYS.map(k => ({ key: k, label: t(`ed.st.${k}` as MessageKey) }))}
+        onPick={k => save({ status: k })} />
+      <ChoiceSheet open={pane === "wall"} onClose={() => setPane(null)} title={t("ed.wall")} hint={t("ed.wall_hint")} value={w.wall_terms || ""}
+        options={[...WALL_TERMS.map(x => ({ key: x.key, label: t(`ed.wall.${x.key}` as MessageKey) })), { key: "", label: t("ed.wall_off") }]}
+        onPick={k => save({ wall_terms: k || null })} />
+
+      <SizeSheet open={pane === "size"} onClose={() => setPane(null)} w={w} onSave={p => save(p)} />
+      <PriceSheet open={pane === "price"} onClose={() => setPane(null)} w={w} onSave={p => save(p)} />
+      <EditionSheet open={pane === "edition"} onClose={() => setPane(null)} w={w} onSave={p => save(p)} />
+      <FileSheet open={pane === "file"} onClose={() => setPane(null)} w={w} pv={pv} onSave={(p, q) => Promise.all([save(p), savePv(q)]).then(r => r.every(Boolean))} />
+      <PrivateSheet open={pane === "private"} onClose={() => setPane(null)} pv={pv} onSave={q => savePv(q)} />
+    </div>
   );
 }
 
-function Spinner() {
-  return <span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-ink border-t-transparent" />;
+// ── Sheets ────────────────────────────────────────────────────────────
+
+function useSaver(onClose: () => void) {
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<boolean | void> | boolean | void) => {
+    setBusy(true);
+    const ok = await fn();
+    setBusy(false);
+    if (ok !== false) onClose();
+  };
+  return { busy, run };
+}
+
+function SaveButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+  const { t } = useT();
+  return <Button variant="primary" className="am-press h-12 w-full sm:w-auto" disabled={busy} onClick={onClick}>{busy ? t("common.one_moment") : t("sell.save")}</Button>;
+}
+
+function Label({ children }: { children: ReactNode }) {
+  return <span className="font-ui text-label font-semibold text-fg-2">{children}</span>;
+}
+
+function Chips({ options, value, onPick }: { options: string[]; value: string; onPick: (v: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map(o => (
+        <button key={o} type="button" aria-pressed={value === o} onClick={() => onPick(o)}
+          className={cn("am-press h-10 rounded-pill border-outline px-4 font-ui text-label font-bold",
+            value === o ? "border-ink bg-ink text-on-inverse" : "border-line-strong bg-surface text-fg-2")}>{o}</button>
+      ))}
+    </div>
+  );
+}
+
+function TextSheet({ open, onClose, title, hint, value, placeholder, max, long, numeric, chips, onSave }: {
+  open: boolean; onClose: () => void; title: string; hint?: string; value: string; placeholder?: string; max?: number;
+  long?: boolean; numeric?: boolean; chips?: string[]; onSave: (v: string) => Promise<boolean | void>;
+}) {
+  const [v, setV] = useState(value);
+  useEffect(() => { if (open) setV(value); }, [open, value]);
+  const { busy, run } = useSaver(onClose);
+  const go = () => run(() => onSave(v));
+  return (
+    <Sheet open={open} onClose={onClose} title={title} description={hint} footer={<SaveButton busy={busy} onClick={go} />}>
+      <form className="flex flex-col gap-3" onSubmit={e => { e.preventDefault(); go(); }}>
+        {long
+          ? <Textarea value={v} rows={6} maxLength={max} placeholder={placeholder} aria-label={title} onChange={e => setV(e.target.value)} className="text-[16px]" />
+          : <Input value={v} maxLength={max} placeholder={placeholder} aria-label={title} enterKeyHint="done"
+              inputMode={numeric ? "numeric" : undefined} onChange={e => setV(numeric ? e.target.value.replace(/\D/g, "").slice(0, 4) : e.target.value)} className="h-12 text-[16px]" />}
+        {chips && <Chips options={chips} value={v} onPick={setV} />}
+      </form>
+    </Sheet>
+  );
+}
+
+function ChoiceSheet({ open, onClose, title, hint, value, options, onPick }: {
+  open: boolean; onClose: () => void; title: string; hint?: string; value: string;
+  options: { key: string; label: string }[]; onPick: (k: string) => Promise<boolean | void>;
+}) {
+  // One tap picks and closes: nothing to type, so nothing to save.
+  return (
+    <Sheet open={open} onClose={onClose} title={title} description={hint}>
+      <ul className="flex flex-col gap-2" role="radiogroup" aria-label={title}>
+        {options.map(o => (
+          <li key={o.key || "none"}>
+            <button type="button" role="radio" aria-checked={value === o.key} onClick={async () => { if (value !== o.key) await onPick(o.key); onClose(); }}
+              className={cn("am-press flex h-14 w-full items-center justify-between rounded-control border-outline px-4 text-left font-ui text-body font-semibold",
+                value === o.key ? "border-ink bg-mango-soft text-fg shadow-hard-1" : "border-line bg-surface text-fg-2")}>
+              {o.label}
+              <span aria-hidden className={cn("h-5 w-5 rounded-pill border-outline", value === o.key ? "border-ink bg-ink" : "border-line-strong")} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Sheet>
+  );
+}
+
+function Cm({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <Label>{label}</Label>
+      <span className="relative">
+        <Input inputMode="decimal" enterKeyHint="next" value={value} onChange={e => onChange(e.target.value.replace(/[^\d.,]/g, ""))} className="h-12 pr-10 text-[16px]" />
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-ui text-label text-fg-3">cm</span>
+      </span>
+    </label>
+  );
+}
+
+function SizeSheet({ open, onClose, w, onSave }: { open: boolean; onClose: () => void; w: Work; onSave: (p: Partial<Work>) => Promise<boolean> }) {
+  const { t } = useT();
+  const [f, setF] = useState({ wd: "", h: "", d: "", framed: false });
+  useEffect(() => { if (open) setF({ wd: str(w.width_cm), h: str(w.height_cm), d: str(w.depth_cm), framed: !!w.framed }); }, [open, w]);
+  const { busy, run } = useSaver(onClose);
+  return (
+    <Sheet open={open} onClose={onClose} title={t("ed.size")} description={t("ed.size_hint")}
+      footer={<SaveButton busy={busy} onClick={() => run(() => onSave({ width_cm: num(f.wd), height_cm: num(f.h), depth_cm: num(f.d), framed: f.framed }))} />}>
+      <div className="flex flex-col gap-4">
+        <div className="grid grid-cols-2 gap-3">
+          <Cm label={t("ed.width")} value={f.wd} onChange={v => setF(x => ({ ...x, wd: v }))} />
+          <Cm label={t("ed.height")} value={f.h} onChange={v => setF(x => ({ ...x, h: v }))} />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Cm label={t("ed.depth")} value={f.d} onChange={v => setF(x => ({ ...x, d: v }))} />
+        </div>
+        <Chips options={[t("ed.framed"), t("ed.unframed")]} value={f.framed ? t("ed.framed") : t("ed.unframed")} onPick={v => setF(x => ({ ...x, framed: v === t("ed.framed") }))} />
+      </div>
+    </Sheet>
+  );
+}
+
+function PriceSheet({ open, onClose, w, onSave }: { open: boolean; onClose: () => void; w: Work; onSave: (p: Partial<Work>) => Promise<boolean> }) {
+  const { t } = useT();
+  const [p, setP] = useState(""); const [cur, setCur] = useState("CZK"); const [mode, setMode] = useState<"price" | "request" | "nfs">("price");
+  useEffect(() => {
+    if (!open) return;
+    setP(str(w.price)); setCur((w.currency || "CZK").toUpperCase());
+    setMode(w.sale_method === "not_for_sale" ? "nfs" : w.sale_method === "price_on_request" ? "request" : "price");
+  }, [open, w]);
+  const { busy, run } = useSaver(onClose);
+  const modes = useMemo(() => [["price", t("ed.price_set")], ["request", t("ed.on_request")], ["nfs", t("ed.nfs")]] as const, [t]);
+  const go = () => run(() => onSave({
+    price: mode === "price" ? num(p.replace(/\s/g, "")) : w.price, currency: cur,
+    sale_method: mode === "nfs" ? "not_for_sale" : mode === "request" ? "price_on_request" : (w.sale_method === "not_for_sale" || w.sale_method === "price_on_request" ? null : w.sale_method),
+  }));
+  return (
+    <Sheet open={open} onClose={onClose} title={t("ed.price")} footer={<SaveButton busy={busy} onClick={go} />}>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("ed.price")}>
+          {modes.map(([k, label]) => (
+            <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)}
+              className={cn("am-press h-10 rounded-pill border-outline px-4 font-ui text-label font-bold", mode === k ? "border-ink bg-ink text-on-inverse" : "border-line-strong bg-surface text-fg-2")}>{label}</button>
+          ))}
+        </div>
+        {mode === "price" && (
+          <form className="flex flex-col gap-3" onSubmit={e => { e.preventDefault(); go(); }}>
+            <span className="relative">
+              <Input inputMode="decimal" enterKeyHint="done" value={p} placeholder="12 500" aria-label={t("ed.price")}
+                onChange={e => setP(e.target.value.replace(/[^\d\s.,]/g, ""))} className="h-14 pr-14 font-display text-h2" />
+              <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 font-ui text-label font-semibold text-fg-3">{cur === "CZK" ? "Kč" : cur}</span>
+            </span>
+            <Chips options={CURRENCIES} value={cur} onPick={setCur} />
+          </form>
+        )}
+        {mode === "request" && <p className="font-ui text-body-sm text-fg-2">{t("ed.on_request_sub")}</p>}
+        {mode === "nfs" && <p className="font-ui text-body-sm text-fg-2">{t("ed.nfs_sub")}</p>}
+      </div>
+    </Sheet>
+  );
+}
+
+function EditionSheet({ open, onClose, w, onSave }: { open: boolean; onClose: () => void; w: Work; onSave: (p: Partial<Work>) => Promise<boolean> }) {
+  const { t } = useT();
+  const [n, setN] = useState(""); const [of, setOf] = useState("");
+  useEffect(() => { if (open) { setN(str(w.edition_number)); setOf(str(w.edition_total)); } }, [open, w]);
+  const { busy, run } = useSaver(onClose);
+  const code = n && of ? `AM-${n.padStart(3, "0")}/${of.padStart(3, "0")}` : null;
+  return (
+    <Sheet open={open} onClose={onClose} title={t("ed.edition")} description={code ? t("ed.edition_code", { code }) : undefined}
+      footer={<SaveButton busy={busy} onClick={() => run(() => onSave({ edition_number: num(n), edition_total: num(of), edition_code: code }))} />}>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="flex flex-col gap-1.5"><Label>{t("ed.edition_n")}</Label><Input inputMode="numeric" value={n} onChange={e => setN(e.target.value.replace(/\D/g, ""))} className="h-12 text-[16px]" /></label>
+        <label className="flex flex-col gap-1.5"><Label>{t("ed.edition_of")}</Label><Input inputMode="numeric" value={of} onChange={e => setOf(e.target.value.replace(/\D/g, ""))} className="h-12 text-[16px]" /></label>
+      </div>
+    </Sheet>
+  );
+}
+
+function FileSheet({ open, onClose, w, pv, onSave }: {
+  open: boolean; onClose: () => void; w: Work; pv: Private; onSave: (p: Partial<Work>, q: Partial<Private>) => Promise<boolean>;
+}) {
+  const { t } = useT();
+  const [f, setF] = useState({ format: "", res: "", url: "" });
+  useEffect(() => { if (open) setF({ format: w.file_format || "", res: w.resolution || "", url: pv.digital_file_url || "" }); }, [open, w, pv]);
+  const { busy, run } = useSaver(onClose);
+  return (
+    <Sheet open={open} onClose={onClose} title={t("ed.file")}
+      footer={<SaveButton busy={busy} onClick={() => run(() => onSave({ file_format: f.format || null, resolution: f.res.trim() || null }, { digital_file_url: f.url.trim() || null }))} />}>
+      <div className="flex flex-col gap-4">
+        <Chips options={["PNG", "JPG", "TIFF", "MP4", "PDF", "GLB"]} value={f.format} onPick={v => setF(x => ({ ...x, format: v }))} />
+        <label className="flex flex-col gap-1.5"><Label>{t("ed.resolution")}</Label><Input value={f.res} placeholder="4000 × 3000 px" onChange={e => setF(x => ({ ...x, res: e.target.value }))} className="h-12 text-[16px]" /></label>
+        <label className="flex flex-col gap-1.5"><Label>{t("ed.file_link")}</Label><Input type="url" inputMode="url" value={f.url} placeholder="https://drive.google.com/…" onChange={e => setF(x => ({ ...x, url: e.target.value }))} className="h-12 text-[16px]" /></label>
+      </div>
+    </Sheet>
+  );
+}
+
+function PrivateSheet({ open, onClose, pv, onSave }: { open: boolean; onClose: () => void; pv: Private; onSave: (q: Partial<Private>) => Promise<boolean> }) {
+  const { t } = useT();
+  const [f, setF] = useState({ notes: "", cost: "", time: "" });
+  useEffect(() => { if (open) setF({ notes: pv.notes || "", cost: str(pv.materials_cost), time: str(pv.time_spent) }); }, [open, pv]);
+  const { busy, run } = useSaver(onClose);
+  return (
+    <Sheet open={open} onClose={onClose} title={t("ed.private")} description={t("ed.private_sub")}
+      footer={<SaveButton busy={busy} onClick={() => run(() => onSave({ notes: f.notes.trim() || null, materials_cost: num(f.cost), time_spent: num(f.time) }))} />}>
+      <div className="flex flex-col gap-4">
+        <label className="flex flex-col gap-1.5"><Label>{t("ed.notes")}</Label><Textarea rows={3} value={f.notes} placeholder={t("ed.notes_ph")} onChange={e => setF(x => ({ ...x, notes: e.target.value }))} className="text-[16px]" /></label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="flex flex-col gap-1.5"><Label>{t("ed.cost")}</Label><Input inputMode="decimal" value={f.cost} onChange={e => setF(x => ({ ...x, cost: e.target.value.replace(/[^\d.,]/g, "") }))} className="h-12 text-[16px]" /></label>
+          <label className="flex flex-col gap-1.5"><Label>{t("ed.hours")}</Label><Input inputMode="decimal" value={f.time} onChange={e => setF(x => ({ ...x, time: e.target.value.replace(/[^\d.,]/g, "") }))} className="h-12 text-[16px]" /></label>
+        </div>
+      </div>
+    </Sheet>
+  );
 }

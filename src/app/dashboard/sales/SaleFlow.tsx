@@ -250,7 +250,7 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
       body = (
         <div className="flex gap-2">
           <div className="min-w-0 flex-1">
-            <Input autoFocus inputMode="decimal" value={price} onChange={e => setPrice(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0" aria-label="Price" className="!h-14 !font-display !text-h2 tabular-nums" />
+            <Input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0" aria-label="Price" className="!h-14 !font-display !text-h2 tabular-nums" />
           </div>
           <div className="w-28 shrink-0">
             <Select aria-label="Currency" value={currency} onChange={e => setCurrency(e.target.value)} className="!h-14">

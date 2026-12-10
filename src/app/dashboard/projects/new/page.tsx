@@ -167,7 +167,7 @@ export default function NewProjectPage() {
         <Screen title="What's it called?" hint="A working title is fine. Artists see it on your invitation."
           onSubmit={() => title.trim() && answer({ title: title.trim(), kind })}
           primary={<Button type="submit" variant="primary" disabled={!title.trim() || busy}>{busy ? "Saving…" : <>Continue <ArrowRight size={15} aria-hidden /></>}</Button>}>
-          <Input autoFocus value={title} maxLength={160} onChange={e => setTitle(e.target.value)}
+          <Input value={title} maxLength={160} onChange={e => setTitle(e.target.value)}
             placeholder={kind === "collection" ? "e.g. Works on paper for the new office" : kind === "event" ? "e.g. Night of Small Works" : "e.g. Spring Light"} className="h-12 text-body" />
         </Screen>
       );
@@ -216,7 +216,7 @@ export default function NewProjectPage() {
           onSubmit={() => answer({ about: about.trim() || null })}
           primary={<Button type="submit" variant="primary" disabled={busy}>{busy ? "Saving…" : <>Continue <ArrowRight size={15} aria-hidden /></>}</Button>}
           secondary={<Button variant="ghost" onClick={() => answer({})}>Skip</Button>}>
-          <Textarea autoFocus rows={5} maxLength={4000} value={about} onChange={e => setAbout(e.target.value)}
+          <Textarea rows={5} maxLength={4000} value={about} onChange={e => setAbout(e.target.value)}
             placeholder="Light, water and the first warm weeks of the year. Small works, mostly on paper, by artists from the city." aria-label="About the project" />
         </Screen>
       );

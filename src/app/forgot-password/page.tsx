@@ -47,7 +47,7 @@ export default function ForgotPasswordPage() {
         {error && <Alert tone="bad">{error}</Alert>}
         <Field label="Email">
           {(p) => (
-            <Input {...p} type="email" required autoFocus autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="you@example.com"
+            <Input {...p} type="email" required autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="you@example.com"
               value={email} onChange={(e) => setEmail(e.target.value)} />
           )}
         </Field>

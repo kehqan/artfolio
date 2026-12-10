@@ -365,7 +365,7 @@ export function PostFlow({ open, onClose, onPosted, start }: Props) {
 
   switch (step) {
     case "showType": q = "What kind of event is it?"; body = chips(SHOW_TYPES.map(s => s.label), SHOW_TYPES.find(s => s.key === a.showType)?.label || "", v => set("showType", SHOW_TYPES.find(s => s.label === v)!.key)); break;
-    case "title": q = "What's it called?"; hint = "The name people will see."; body = <Input autoFocus value={a.title} maxLength={120} onChange={e => setA(p => ({ ...p, title: e.target.value, titleTouched: true }))} placeholder="Paper and light, a group show" aria-label="Name" className="h-12 text-body" />; break;
+    case "title": q = "What's it called?"; hint = "The name people will see."; body = <Input value={a.title} maxLength={120} onChange={e => setA(p => ({ ...p, title: e.target.value, titleTouched: true }))} placeholder="Paper and light, a group show" aria-label="Name" className="h-12 text-body" />; break;
     case "when": q = "When is it?"; hint = "Leave the end empty if it's one day.";
       body = (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -380,7 +380,7 @@ export function PostFlow({ open, onClose, onPosted, start }: Props) {
       body = photoPicker("Add"); break;
     case "note": q = kind === "place" ? "Anything venues should know?" : kind === "walls" ? "Anything artists should know?" : "Anything else to say?";
       hint = kind === "walls" ? "The feel of the place, the light, what kind of art fits." : kind === "place" ? "How you'd like to hang, what you can bring, when you're free." : "A few words are plenty.";
-      body = <Textarea autoFocus rows={4} value={a.note} onChange={e => set("note", e.target.value)} aria-label="Note" />; break;
+      body = <Textarea rows={4} value={a.note} onChange={e => set("note", e.target.value)} aria-label="Note" />; break;
     case "works": q = "Which works would you like to show?"; hint = "Pick up to 6. Venues see these with your post.";
       body = sortedWorks.length === 0 ? (
         <p className="font-ui text-body-sm text-fg-2">Add a work with a photo first, then come back. <a href="/dashboard/artworks/new" className="font-semibold text-fg underline underline-offset-2">Add a work</a></p>
@@ -415,13 +415,13 @@ export function PostFlow({ open, onClose, onPosted, start }: Props) {
       ); break;
     case "partner": q = "Who are you looking for?"; body = <>{chips(PARTNERS, a.partner, v => set("partner", v))}<Input value={PARTNERS.includes(a.partner) ? "" : a.partner} onChange={e => set("partner", e.target.value)} placeholder="Or write it, e.g. A ceramicist" aria-label="Who" /></>; break;
     case "idea": q = "What's the idea?"; hint = "A sentence or two is enough to start a conversation.";
-      body = <Textarea autoFocus rows={4} value={a.idea} onChange={e => set("idea", e.target.value)} placeholder="I paint water and evening light and want to try a small edition of prints." aria-label="Idea" />; break;
-    case "makes": q = "What do you make on commission?"; body = <Input autoFocus value={a.makes} maxLength={80} onChange={e => set("makes", e.target.value)} placeholder="Pet portraits in oil" aria-label="What you make" className="h-12 text-body" />; break;
+      body = <Textarea rows={4} value={a.idea} onChange={e => set("idea", e.target.value)} placeholder="I paint water and evening light and want to try a small edition of prints." aria-label="Idea" />; break;
+    case "makes": q = "What do you make on commission?"; body = <Input value={a.makes} maxLength={80} onChange={e => set("makes", e.target.value)} placeholder="Pet portraits in oil" aria-label="What you make" className="h-12 text-body" />; break;
     case "priceFrom": q = "From what price?"; hint = "Helps people know if it fits their budget.";
-      body = <Input autoFocus value={a.priceFrom} maxLength={30} onChange={e => set("priceFrom", e.target.value)} placeholder="€300" aria-label="Price from" className="h-12 max-w-[220px] text-body" />; break;
+      body = <Input value={a.priceFrom} maxLength={30} onChange={e => set("priceFrom", e.target.value)} placeholder="€300" aria-label="Price from" className="h-12 max-w-[220px] text-body" />; break;
     case "space": q = "Show artists the space"; hint = "A photo of the walls helps artists picture their work there."; body = photoPicker("Add photo"); break;
     case "wall": q = "How much wall space is there?"; hint = "Roughly is fine.";
-      body = <Input autoFocus value={a.wall} maxLength={80} onChange={e => set("wall", e.target.value)} placeholder="Two walls, about 4 × 2 m" aria-label="Wall space" className="h-12 text-body" />; break;
+      body = <Input value={a.wall} maxLength={80} onChange={e => set("wall", e.target.value)} placeholder="Two walls, about 4 × 2 m" aria-label="Wall space" className="h-12 text-body" />; break;
     case "duration": q = "For how long?"; body = <>{chips(DURATIONS, a.duration, v => set("duration", v))}<Input value={DURATIONS.includes(a.duration) ? "" : a.duration} onChange={e => set("duration", e.target.value)} placeholder="Or write it, e.g. March to May" aria-label="How long" /></>; break;
     case "selling": q = "Can guests buy the work?";
       body = (

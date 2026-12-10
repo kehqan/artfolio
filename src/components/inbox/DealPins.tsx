@@ -47,11 +47,29 @@ export function DealPins({ pins }: { pins: Pins | null }) {
   return (
     <div className="flex flex-col gap-3">
       {pins.mine.map(d => <DealCard key={d.id} d={d} me={pins.me} />)}
-      <ListSection>
-        <Row lead={<RowIcon><Handshake size={18} aria-hidden /></RowIcon>} title={t("inbox.deals")}
-          sub={pins.open ? tn("inbox.deals_sub", pins.open) : t("inbox.deals_none")} href="/dashboard/inbox/deals" />
-      </ListSection>
+      {/* Desktop: a row here. Phones: the round Deals button in the corner (DealsButton). */}
+      <div className="hidden md:block">
+        <ListSection>
+          <Row lead={<RowIcon><Handshake size={18} aria-hidden /></RowIcon>} title={t("inbox.deals")}
+            sub={pins.open ? tn("inbox.deals_sub", pins.open) : t("inbox.deals_none")} href="/dashboard/inbox/deals" />
+        </ListSection>
+      </div>
     </div>
+  );
+}
+
+/** Phones: All deals sits in the bottom corner, under the thumb, right above
+ *  the tab bar (like Instagram's corner button), instead of at the top. */
+export function DealsButton({ pins }: { pins: Pins | null }) {
+  const { t } = useT();
+  const n = pins?.open ?? 0;
+  return (
+    <Link href="/dashboard/inbox/deals" aria-label={t("inbox.deals")}
+      className="am-press am-pop fixed right-4 z-[80] inline-flex h-14 items-center gap-2 rounded-pill border-outline border-ink bg-mango pl-4 pr-5 font-ui text-label font-bold text-on-mango shadow-hard-2 md:hidden bottom-[calc(var(--tabbar-space)+1rem)]">
+      <Handshake size={20} aria-hidden />
+      {t("inbox.deals")}
+      {n > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-pill bg-ink px-1.5 text-caption tabular-nums text-on-inverse">{n}</span>}
+    </Link>
   );
 }
 

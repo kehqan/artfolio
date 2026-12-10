@@ -19,6 +19,12 @@
     font-family: var(--font-darker-grotesque), system-ui, sans-serif;
   }
 
+  /* Nothing may make the page wider than the phone. One long link in a
+     message used to widen the whole page: it could then be dragged sideways,
+     content slid off the left edge and the tab bar shifted with it.
+     "clip" (not "hidden") keeps sticky headers working. */
+  html, body { overflow-x: clip; max-width: 100%; }
+
   body {
     font-family: var(--font-darker-grotesque), system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -156,8 +162,12 @@
 @keyframes am-sheet-pop { from { opacity: 0; transform: translateY(16px) scale(.98) } to { opacity: 1; transform: none } }
 
 @layer utilities {
-  .am-tab-in { animation: am-fade var(--motion-small) ease-out both; }
-  .am-push-in { animation: am-push var(--motion-push) var(--ease-standard) both; }
+  /* Page transitions fill "backwards", never "both": an animation that stays
+     applied after it ends keeps the page acting as a frame for everything
+     "fixed" inside it. That is what trapped the camera, the full-screen site
+     preview and bottom bars inside the page instead of the screen. */
+  .am-tab-in { animation: am-fade var(--motion-small) ease-out backwards; }
+  .am-push-in { animation: am-push var(--motion-push) var(--ease-standard) backwards; }
   .am-sheet-scrim { animation: am-fade var(--motion-small) ease-out both; }
   .am-sheet-panel { animation: am-sheet-up var(--motion-sheet) var(--ease-sheet) both; }
   @media (min-width: 1024px) {
@@ -172,7 +182,7 @@
   .am-sheet-morph .am-sheet-scrim { animation: none; }
   .am-sheet-morph .am-sheet-panel { animation: am-morph var(--motion-push) var(--ease-standard) both; }
   .am-bar-up { animation: am-sheet-up var(--motion-sheet) var(--ease-sheet) both; }
-  .am-push-back { animation: am-push-left var(--motion-push) var(--ease-standard) both; }
+  .am-push-back { animation: am-push-left var(--motion-push) var(--ease-standard) backwards; }
   .am-pop { animation: am-pop 260ms var(--ease-standard) both; }
   /* Home "your turn" card: the done step slides away left, the next comes in. */
   .am-turn-out { animation: am-turn-out 180ms ease-in both; }

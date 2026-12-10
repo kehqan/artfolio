@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ScanStats } from "@/components/labels/ScanStats";
-import { BuyLinkCard } from "@/components/buy/BuyLinkCard";
+import { SellSheet } from "@/components/buy/SellSheet";
 import { createClient } from "@/lib/supabase/client";
 import { loadPrivate, savePrivate } from "@/lib/artwork-private";
 import {
@@ -304,15 +304,10 @@ export default function ArtworkDetailPage() {
       </div>
 
       {/* Sell it: price, the Buy button's link, record a sale. */}
-      <Sheet open={sheet === "sell"} onClose={() => setSheet(null)} title={t("work.sell")} description={price || t("aw.no_price")}>
-        <div className="flex flex-col gap-4">
-          {artwork.user_id && <BuyLinkCard workId={id} userId={artwork.user_id} sellable={sellable} />}
-          <Button variant="primary" className="am-press h-14 w-full text-body shadow-hard-2" onClick={() => { setSheet(null); setRecording(true); }}>
-            <BadgeCheck size={18} aria-hidden /> {t("aw.record_sale")}
-          </Button>
-          <ButtonLink href={`/dashboard/artworks/${id}/edit`} variant="secondary" className="am-press w-full">{t("aw.change_price")}</ButtonLink>
-        </div>
-      </Sheet>
+      <SellSheet open={sheet === "sell"} onClose={() => setSheet(null)} sellable={sellable}
+        work={{ id, user_id: artwork.user_id, price: artwork.price, currency: artwork.currency }}
+        onPrice={(p, c) => setArtwork((a: any) => ({ ...a, price: p, currency: c }))}
+        onRecord={() => { setSheet(null); setRecording(true); }} />
 
       {/* Share (P3): the work's own public page. */}
       <Sheet open={sheet === "share"} onClose={() => setSheet(null)} title={t("work.share")} description={publicUrl ? publicUrl.replace(/^https?:\/\//, "") : t("aw.share_no_name")}>

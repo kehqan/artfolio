@@ -111,6 +111,14 @@ export default function SiteEditorPage() {
 
   // Fit the preview frame to the space it has.
   const width = device === "desktop" ? 1280 : 390;
+  // Full screen: the preview fills the screen and scrolls inside, like the real page.
+  const [screenH, setScreenH] = useState(800);
+  useEffect(() => {
+    const sync = () => setScreenH(window.innerHeight);
+    sync(); window.addEventListener("resize", sync);
+    return () => window.removeEventListener("resize", sync);
+  }, []);
+  const frameH = full ? Math.max(480, (screenH - 72) / (scale || 1)) : device === "desktop" ? 800 : 780;
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -247,7 +255,7 @@ export default function SiteEditorPage() {
         {/* ── Live preview: a card on the phone, tap Preview for the whole page ── */}
         <div className="order-1 flex min-w-0 flex-col gap-3 lg:sticky lg:top-[calc(var(--shell-header)+1rem)] lg:order-2">
           {username ? (
-            <div className={cn(full ? "fixed inset-0 z-[60] flex flex-col bg-page" : "relative")}>
+            <div className={cn(full ? "fixed inset-0 z-modal flex flex-col bg-page pt-[env(safe-area-inset-top)]" : "relative")}>
               <div className={cn("flex items-center gap-2", full ? "border-b-hair border-line px-4 py-3" : "absolute right-3 top-3 z-10")}>
                 {full && <span className="font-ui text-label font-semibold text-fg">{t("site.preview")}{dirty ? ` · ${t("site.not_saved")}` : ""}</span>}
                 {full && (
@@ -264,9 +272,9 @@ export default function SiteEditorPage() {
                 </button>
               </div>
               <div ref={box} onClick={() => { if (!full && window.innerWidth < 1024) setFull(true); }} className={cn("overflow-hidden bg-surface", full ? "flex-1 overflow-y-auto" : "rounded-card border-outline border-ink shadow-hard-2 lg:max-h-none", !full && "max-h-[300px] lg:max-h-none")}>
-                <div className="mx-auto" style={{ width: width * scale, height: (device === "desktop" ? 800 : 780) * scale }}>
+                <div className="mx-auto" style={{ width: width * scale, height: frameH * scale }}>
                   <iframe ref={frame} title={t("site.preview")} src={`/${username}?preview=1`} onLoad={push}
-                    style={{ width, height: device === "desktop" ? 800 : 780, transform: `scale(${scale})`, transformOrigin: "0 0" }}
+                    style={{ width, height: frameH, transform: `scale(${scale})`, transformOrigin: "0 0" }}
                     className={cn("block border-0 bg-page", !full && "pointer-events-none lg:pointer-events-auto")} />
                 </div>
               </div>

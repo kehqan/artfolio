@@ -113,7 +113,7 @@ export function VenueSetup({ open, data, start = "name", onClose, onSaved, onPos
         <>
           <label className="flex flex-col gap-1.5">
             <span className="font-ui text-label font-semibold text-fg">Name of the place</span>
-            <Input autoFocus value={name} maxLength={120} onChange={e => setName(e.target.value)} placeholder="Mango Corner Café" className="h-12 text-body" />
+            <Input value={name} maxLength={120} onChange={e => setName(e.target.value)} placeholder="Mango Corner Café" className="h-12 text-body" />
           </label>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Kind of place">
             {VENUE_TYPES.map(t => <Chip key={t} selected={type === t} onClick={() => setType(type === t ? "" : t)}>{t}</Chip>)}
@@ -154,7 +154,7 @@ export function VenueSetup({ open, data, start = "name", onClose, onSaved, onPos
       break;
     case "hours":
       q = "When are you open?"; hint = "So artists know when they can come and look, and when to hang.";
-      body = <Textarea autoFocus rows={3} maxLength={200} value={hours} onChange={e => setHours(e.target.value)} placeholder={"Mon–Fri 8:00–20:00\nSat–Sun 10:00–18:00"} aria-label="Opening hours" />;
+      body = <Textarea rows={3} maxLength={200} value={hours} onChange={e => setHours(e.target.value)} placeholder={"Mon–Fri 8:00–20:00\nSat–Sun 10:00–18:00"} aria-label="Opening hours" />;
       break;
     case "done":
       q = "Your place is ready"; hint = "One last thing: tell artists what you're looking for. It takes about a minute.";

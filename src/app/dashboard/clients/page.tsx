@@ -302,9 +302,9 @@ function AddCollector({ open, userId, onClose, onSaved }: { open: boolean; userI
               {hints[step] && <p className="font-ui text-body-sm text-fg-2">{hints[step]}</p>}
             </div>
             <div key={step} className="flex flex-col gap-3 animate-drop-in">
-              {step === 0 && <Input autoFocus value={name} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && name.trim()) setStep(1); }} placeholder="Their full name" aria-label="Name" className="!h-14 !text-h3" />}
+              {step === 0 && <Input value={name} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && name.trim()) setStep(1); }} placeholder="Their full name" aria-label="Name" className="!h-14 !text-h3" />}
               {step === 1 && <>
-                <Input autoFocus type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Email" aria-label="Email" />
+                <Input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Email" aria-label="Email" />
                 <Input type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="Phone" aria-label="Phone" />
               </>}
               {step === 2 && <>
@@ -373,7 +373,7 @@ function CollectorForm({ state, userId, onClose, onSaved }: { state: { client: C
       )}>
       <div className="flex flex-col gap-4">
         {error && <Alert tone="bad">{error}</Alert>}
-        <Field label="Name">{p => <Input {...p} autoFocus value={f.name} onChange={e => setF(x => ({ ...x, name: e.target.value }))} />}</Field>
+        <Field label="Name">{p => <Input {...p} value={f.name} onChange={e => setF(x => ({ ...x, name: e.target.value }))} />}</Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Email" hint="Optional">{p => <Input {...p} type="email" value={f.email} onChange={e => setF(x => ({ ...x, email: e.target.value }))} />}</Field>
           <Field label="Phone" hint="Optional">{p => <Input {...p} type="tel" value={f.phone} onChange={e => setF(x => ({ ...x, phone: e.target.value }))} />}</Field>

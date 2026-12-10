@@ -155,7 +155,7 @@ function InviteSheet({ p, curator, onClose, onDone }: { p: ProjectView; curator:
       </>}>
       <form className="flex flex-col gap-4" onSubmit={e => { e.preventDefault(); create(); }}>
         {error && <Alert tone="bad">{error}</Alert>}
-        <Field label="Their name">{f => <Input {...f} autoFocus value={name} maxLength={160} onChange={e => setName(e.target.value)} placeholder="Lena Horak" />}</Field>
+        <Field label="Their name">{f => <Input {...f} value={name} maxLength={160} onChange={e => setName(e.target.value)} placeholder="Lena Horak" />}</Field>
         <Field label="Their email" hint="Optional. We fill it in for you in your email app.">{f => <Input {...f} type="email" value={email} maxLength={320} onChange={e => setEmail(e.target.value)} placeholder="lena@example.com" />}</Field>
         <button type="submit" hidden aria-hidden tabIndex={-1} />
       </form>

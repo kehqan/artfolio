@@ -11,6 +11,7 @@ import { createPortal } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
 import { cn } from "./cn";
+import { useKept, useRefresh } from "@/lib/kept";
 
 export interface SheetProps {
   open: boolean;
@@ -55,20 +56,42 @@ export function Sheet({ open, onClose, title, description, footer, children, hei
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  // Runs when the sheet opens and closes, never on a re-render: callers pass
+  // a new onClose arrow on every render, and re-running this used to hand
+  // focus back to the page while someone was typing in a field, which shut
+  // the phone keyboard the moment it opened ("fields you can't tap").
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
+    // Focus the panel (for Escape and screen readers), never a field: the
+    // keyboard opens only when the person taps a field.
     panel.current?.focus({ preventScroll: true });
-    const onKey = (e: globalThis.KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: globalThis.KeyboardEvent) => e.key === "Escape" && onCloseRef.current();
     document.addEventListener("keydown", onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
-      prev?.focus?.({ preventScroll: true });
+      if (window.matchMedia?.("(pointer: fine)").matches) prev?.focus?.({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
+
+  // A field tapped inside the sheet stays in view above the keyboard.
+  useEffect(() => {
+    const el = panel.current;
+    if (!mounted || !el) return;
+    const onFocus = (e: FocusEvent) => {
+      const f = e.target as HTMLElement;
+      if (!f.matches?.("input, textarea, select, [contenteditable]")) return;
+      // Wait for the keyboard to finish rising, then bring the field into view.
+      setTimeout(() => f.scrollIntoView({ block: "center", behavior: "smooth" }), 320);
+    };
+    el.addEventListener("focusin", onFocus);
+    return () => el.removeEventListener("focusin", onFocus);
+  }, [mounted]);
 
   // Touch: native listeners, because only a non-passive touchmove can stop
   // the content scrolling while the sheet is being pulled.
@@ -133,7 +156,7 @@ export function Sheet({ open, onClose, title, description, footer, children, hei
     const a = samples.current[0], b = samples.current[samples.current.length - 1];
     const v = a && b && b.t > a.t ? (b.y - a.y) / (b.t - a.t) : 0;
     const d = dragRef.current;
-    if (d > Math.min(DRAG_CLOSE_PX, h / 4) || (v > FLICK_PX_PER_MS && d > 24)) onClose();
+    if (d > Math.min(DRAG_CLOSE_PX, h / 4) || (v > FLICK_PX_PER_MS && d > 24)) onCloseRef.current();
     else { setSettling(true); dragRef.current = 0; setDrag(0); }
   };
   handlers.current = { begin, follow, end };
@@ -148,7 +171,9 @@ export function Sheet({ open, onClose, title, description, footer, children, hei
   // trap the sheet under the tab bar.
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className={cn("fixed inset-0 z-modal flex items-end justify-center lg:items-center lg:p-6", leaving && "am-sheet-leave pointer-events-none", enter === "morph" && "am-sheet-morph")}>
+    // Bottom edge sits on top of the phone keyboard (--kb, set by
+    // KeyboardInset), so the footer's main button is never hidden behind it.
+    <div className={cn("fixed inset-x-0 top-0 bottom-[var(--kb,0px)] z-modal flex items-end justify-center lg:items-center lg:p-6", leaving && "am-sheet-leave pointer-events-none", enter === "morph" && "am-sheet-morph")}>
       <div aria-hidden className="am-sheet-scrim absolute inset-0 bg-scrim" onClick={onClose}
         style={drag > 0 ? (leaving ? { opacity: 0, animation: "none", transition: "opacity 200ms ease-in" } : { opacity: fade, animation: "none" })
           : settling ? { transition: "opacity 260ms ease-out" } : undefined} />
@@ -164,7 +189,7 @@ export function Sheet({ open, onClose, title, description, footer, children, hei
           "am-sheet-panel relative flex w-full flex-col rounded-t-[22px] border-outline border-b-0 border-ink bg-surface shadow-hard-3 outline-none",
           "pb-[env(safe-area-inset-bottom)] transition-transform duration-base ease-out lg:rounded-card lg:border-b-outline lg:pb-0",
           !/max-w-/.test(className || "") && "max-w-[560px]",
-          height === "full" ? "h-[92dvh] lg:h-[min(820px,90dvh)]" : "max-h-[88dvh]",
+          height === "full" ? "h-[calc((100dvh-var(--kb,0px))*0.92)] lg:h-[min(820px,90dvh)]" : "max-h-[calc((100dvh-var(--kb,0px))*0.9)]",
           className,
         )}
       >

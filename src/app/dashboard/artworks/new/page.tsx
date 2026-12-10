@@ -16,7 +16,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera as CameraIcon, Check, X } from "lucide-react";
+import { createPortal } from "react-dom";
 import { createClient } from "@/lib/supabase/client";
 import { Alert, Button, ButtonLink, Chip, Input, Select, cn } from "@/components/ui";
 import { CURRENCIES, Dropzone, ImageThumb, MAX_IMAGES, WALL_TERMS, type ArtType } from "../_form/parts";
@@ -111,6 +112,9 @@ export default function AddWorkPage() {
   const { win } = useJourney();
   const [first, setFirst] = useState(false);
   const [camOk, setCamOk] = useState<boolean | null>(null);
+  // The camera opens only when the person taps "Take a photo" (never by itself).
+  const [cam, setCam] = useState(false);
+  const canCam = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
 
   // The very first work in the studio gets a small moment.
   useEffect(() => {
@@ -240,10 +244,12 @@ export default function AddWorkPage() {
   // ── Screens ──
   let body: React.ReactNode = null;
 
-  if (step === "photos" && camOk !== false && !finishId) {
-    return (
-      <Camera photos={photos} onShot={f => addPhotos([f])} onPick={addPhotos} onFail={() => setCamOk(false)}
-        onNext={() => (work ? savePhotosOnly() : next())} busy={uploading || busy} closeHref={work ? `/dashboard/artworks/${work.id}` : "/dashboard/works"} />
+  if (step === "photos" && cam && camOk !== false) {
+    // Portalled: full screen means the whole screen, whatever the page is doing.
+    return createPortal(
+      <Camera photos={photos} onShot={f => addPhotos([f])} onPick={f => { addPhotos(f); setCam(false); }} onFail={() => { setCamOk(false); setCam(false); }}
+        onNext={() => { setCam(false); if (work) savePhotosOnly(); else next(); }} busy={uploading || busy} onClose={() => setCam(false)} />,
+      document.body,
     );
   }
 
@@ -256,17 +262,17 @@ export default function AddWorkPage() {
         <h1 className="font-display text-display leading-none text-fg">{t("add.details")}</h1>
         <label className="flex flex-col gap-1.5">
           <span className="font-ui text-label font-semibold text-fg-2">{t("add.title")}</span>
-          <Input autoFocus value={title} maxLength={200} onChange={e => setTitle(e.target.value)} placeholder={t("add.title_ph")} className="h-14 rounded-card border-ink text-body" />
+          <Input value={title} maxLength={200} onChange={e => setTitle(e.target.value)} placeholder={t("add.title_ph")} className="h-14 rounded-card border-ink text-body" />
         </label>
         <Group label={t("add.medium")} tag={lastMedium ? t("add.same") : undefined}>
           {mediums.map(m => <BigChip key={m} on={!mediumOther && medium === m} onClick={() => { setMedium(m); setMediumOther(false); setArtType("physical"); }}>{m}</BigChip>)}
           <BigChip on={mediumOther} onClick={() => { setMediumOther(true); setMedium(""); }}>{t("add.other")}</BigChip>
-          {mediumOther && <Input autoFocus value={medium} onChange={e => setMedium(e.target.value)} placeholder={t("add.medium_ph")} className="h-12 basis-full" />}
+          {mediumOther && <Input value={medium} onChange={e => setMedium(e.target.value)} placeholder={t("add.medium_ph")} className="h-12 basis-full" />}
         </Group>
         <Group label={t("add.year")}>
           {[yearNow, yearNow - 1].map(y => <BigChip key={y} on={!yearOther && year === String(y)} onClick={() => { setYear(String(y)); setYearOther(false); }}>{y}</BigChip>)}
           <BigChip on={yearOther} onClick={() => { setYearOther(true); setYear(""); }}>{t("add.earlier")}</BigChip>
-          {yearOther && <Input autoFocus inputMode="numeric" maxLength={4} value={year} onChange={e => setYear(e.target.value.replace(/\D/g, ""))} className="h-12 max-w-[160px] basis-full" />}
+          {yearOther && <Input inputMode="numeric" maxLength={4} value={year} onChange={e => setYear(e.target.value.replace(/\D/g, ""))} className="h-12 max-w-[160px] basis-full" />}
         </Group>
         <Group label={t("add.price")} tag={range ? t("add.range", { range: range[0] === range[1] ? formatMoney(range[0], currency)! : `${formatMoney(range[0], currency)} – ${formatMoney(range[1], currency)}` }) : undefined}>
           {priceChips.map(v => <BigChip key={v} on={priceMode === "price" && !priceOther && price === String(v)} onClick={() => { setPrice(String(v)); setPriceMode("price"); setPriceOther(false); }}>{formatMoney(v, currency)}</BigChip>)}
@@ -314,6 +320,12 @@ export default function AddWorkPage() {
             ))}
           </div>
         )}
+        {photos.length < MAX_IMAGES && canCam && camOk !== false && (
+          <button type="button" onClick={() => setCam(true)}
+            className="am-press flex h-16 w-full items-center justify-center gap-3 rounded-card border-outline border-ink bg-mango font-ui text-body font-bold text-on-mango shadow-hard-2">
+            <CameraIcon size={22} aria-hidden /> {t("add.take_photo")}
+          </button>
+        )}
         {photos.length < MAX_IMAGES && <Dropzone onFiles={addPhotos} remaining={MAX_IMAGES - photos.length} />}
       </Screen>
     );
@@ -325,7 +337,7 @@ export default function AddWorkPage() {
         onSubmit={() => title.trim() && saveTitle(title.trim())}
         primary={<Button type="submit" variant="primary" disabled={!title.trim() || busy}>{busy ? "Saving…" : "Continue"} <ArrowRight size={16} aria-hidden /></Button>}
         secondary={<Button variant="ghost" disabled={busy} onClick={() => saveTitle("Untitled")}>It&rsquo;s untitled</Button>}>
-        <Input autoFocus value={title} maxLength={200} onChange={e => setTitle(e.target.value)} placeholder="Harbour at dusk" aria-label="Title" className="h-12 text-body" />
+        <Input value={title} maxLength={200} onChange={e => setTitle(e.target.value)} placeholder="Harbour at dusk" aria-label="Title" className="h-12 text-body" />
       </Screen>
     );
   }
@@ -365,7 +377,7 @@ export default function AddWorkPage() {
         primary={<Button type="submit" variant="primary" disabled={!num(w) || !num(h) || busy}>{t("add.next")} <ArrowRight size={16} aria-hidden /></Button>}
         secondary={<Button variant="ghost" onClick={skip}>{t("add.later")}</Button>}>
         <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
-          <Measure label={t("add.width")} value={w} onChange={setW} autoFocus />
+          <Measure label={t("add.width")} value={w} onChange={setW} />
           <span aria-hidden className="pb-3 font-ui text-body text-fg-3">×</span>
           <Measure label={t("add.height")} value={h} onChange={setH} />
         </div>
@@ -400,7 +412,7 @@ export default function AddWorkPage() {
           <Button variant="ghost" onClick={skip}>I don&rsquo;t know yet</Button>
         </>}>
         <div className="flex gap-2">
-          <Input autoFocus inputMode="decimal" value={price} onChange={e => setPrice(e.target.value.replace(/[^\d.]/g, ""))} placeholder="Price" aria-label="Price" className="h-12 flex-1 text-body" />
+          <Input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value.replace(/[^\d.]/g, ""))} placeholder="Price" aria-label="Price" className="h-12 flex-1 text-body" />
           <Select value={currency} onChange={e => setCurrency(e.target.value)} aria-label="Currency" className="h-12 w-28">
             {Array.from(new Set([currency, ...CURRENCIES])).map(c => <option key={c}>{c}</option>)}
           </Select>
@@ -526,7 +538,7 @@ function Measure({ label, value, onChange, autoFocus }: { label: string; value: 
     <label className="flex flex-col gap-1.5">
       <span className="font-ui text-label font-semibold text-fg">{label}</span>
       <span className="relative">
-        <Input autoFocus={autoFocus} inputMode="decimal" value={value} onChange={e => onChange(e.target.value.replace(/[^\d.]/g, ""))} className="h-12 pr-10 text-body" />
+        <Input inputMode="decimal" value={value} onChange={e => onChange(e.target.value.replace(/[^\d.]/g, ""))} className="h-12 pr-10 text-body" />
         <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-ui text-body-sm text-fg-3">cm</span>
       </span>
     </label>
@@ -555,9 +567,9 @@ function BigChip({ on, onClick, children }: { on: boolean; onClick: () => void; 
 }
 
 // ── Camera (W1): full screen, the work in the frame, one big shutter ──
-function Camera({ photos, onShot, onPick, onFail, onNext, busy, closeHref }: {
+function Camera({ photos, onShot, onPick, onFail, onNext, busy, onClose }: {
   photos: Photo[]; onShot: (f: File) => void; onPick: (f: FileList | null) => void; onFail: () => void;
-  onNext: () => void; busy: boolean; closeHref: string;
+  onNext: () => void; busy: boolean; onClose: () => void;
 }) {
   const { t } = useT();
   const video = useRef<HTMLVideoElement>(null);
@@ -594,11 +606,11 @@ function Camera({ photos, onShot, onPick, onFail, onNext, busy, closeHref }: {
         <video ref={video} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" />
         <div aria-hidden className={cn("pointer-events-none absolute inset-0 bg-white transition-opacity duration-150", flash ? "opacity-80" : "opacity-0")} />
         <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 px-4 pt-[calc(1rem+env(safe-area-inset-top))]">
-          <Link href={closeHref} aria-label={t("add.close")} className="am-press grid h-10 w-10 place-items-center rounded-pill bg-black/40"><X size={20} aria-hidden /></Link>
-          <div className="flex gap-1.5" role="radiogroup">
+          <button type="button" onClick={onClose} aria-label={t("add.close")} className="am-press grid h-10 w-10 place-items-center rounded-pill bg-black/40"><X size={20} aria-hidden /></button>
+          <div className="flex min-w-0 gap-1.5 overflow-x-auto" role="radiogroup">
             {(["whole", "detail", "wall"] as const).map(m => (
               <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}
-                className={cn("am-press h-10 rounded-pill px-4 font-ui text-label font-bold", mode === m ? "bg-mango text-on-mango" : "bg-black/40 text-white")}>
+                className={cn("am-press h-10 whitespace-nowrap rounded-pill px-3 font-ui text-label font-bold", mode === m ? "bg-mango text-on-mango" : "bg-black/40 text-white")}>
                 {t(m === "whole" ? "add.whole" : m === "detail" ? "add.detail" : "add.wall")}
               </button>
             ))}

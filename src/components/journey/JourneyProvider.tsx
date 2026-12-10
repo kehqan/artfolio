@@ -6,7 +6,7 @@
 //   celebrate() a short moment at a real milestone, once per milestone.
 //   hints       one-time page hints (see Hint.tsx).
 // Mounted once in the dashboard layout, so it survives page changes.
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Check, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -147,7 +147,10 @@ export function JourneyProvider({ children }: { children: ReactNode }) {
     if (uid) void saveJourney(createClient(), uid, { hints: [id] });
   }, [uid]);
 
-  const value: Ctx = { ready: !!j, toast, later, celebrate, win, has, hintOpen, closeHint };
+  // Memoised: a new object here re-rendered every screen that shows a toast
+  // whenever the shell re-rendered (for example when a field got focus).
+  const value: Ctx = useMemo(() => ({ ready: !!j, toast, later, celebrate, win, has, hintOpen, closeHint }),
+    [j, toast, later, celebrate, win, has, hintOpen, closeHint]);
 
   return (
     <JourneyCtx.Provider value={value}>

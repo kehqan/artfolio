@@ -313,7 +313,7 @@ export default function RegisterPage() {
       <form onSubmit={submit} className="flex flex-col gap-4">
         {err && <Alert tone="bad">{err}</Alert>}
         <Field label={role === "artist" ? "Full name" : "Your name"} hint={role === "venue" ? "The person running the account." : role === "curator" ? "As artists will see it on your invitations." : "As you sign your work."}>
-          {(p) => <Input {...p} required autoFocus autoComplete="name" maxLength={100} value={rawName} onChange={e => setName(e.target.value)} />}
+          {(p) => <Input {...p} required autoComplete="name" maxLength={100} value={rawName} onChange={e => setName(e.target.value)} />}
         </Field>
         <Field label="Email">
           {(p) => <Input {...p} type="email" required autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="you@example.com" value={rawEmail} onChange={e => setEmail(e.target.value)} />}

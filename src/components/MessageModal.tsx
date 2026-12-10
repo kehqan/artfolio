@@ -21,6 +21,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { X, Send, Sparkles, Check, MessageSquare, ArrowRight, User } from "lucide-react";
+import { focusOnDesktop } from "@/lib/focus";
 
 // ── Template sets per context ──────────────────────────────────────
 const TEMPLATES: Record<string, { label: string; body: string }[]> = {
@@ -89,7 +90,7 @@ export default function MessageModal({
     import("@/lib/supabase/client").then(({ createClient }) => {
       createClient().auth.getUser().then(({ data: { user } }) => setIsLoggedIn(!!user));
     }).catch(() => setIsLoggedIn(false));
-    setTimeout(() => textRef.current?.focus(), 80);
+    setTimeout(() => focusOnDesktop(textRef.current), 80);
   }, [isOpen]);
 
   if (!isOpen) return null;

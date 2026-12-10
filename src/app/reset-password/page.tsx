@@ -63,7 +63,7 @@ export default function ResetPasswordPage() {
       <form onSubmit={submit} className="flex flex-col gap-4">
         {error && <Alert tone="bad">{error}</Alert>}
         <Field label="New password">
-          {(p) => <PasswordInput {...p} required autoFocus autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
+          {(p) => <PasswordInput {...p} required autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
         </Field>
         <Field label="Repeat new password">
           {(p) => <PasswordInput {...p} required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />}

@@ -16,6 +16,8 @@ import { useKept, useRefresh } from "@/lib/kept";
 
 type Item = {
   id: string; kind: "event" | "task"; title: string; day: string; time: string | null;
+  /** Last day, for dates that run over several days (a show, a hang). */
+  end?: string | null;
   where: string | null; tag: "deal" | "call" | "show" | "place" | "todo" | "mine";
 };
 
@@ -60,13 +62,13 @@ export default function CalendarPage() {
     setMe(user.id);
     const from = addDays(today, -7);
     const [{ data: ev }, { data: tk }] = await Promise.all([
-      sb.from("calendar_events").select("id,title,type,start_date,start_time,all_day,location,source")
-        .eq("user_id", user.id).gte("start_date", from).order("start_date", { ascending: true }).limit(200),
+      sb.from("calendar_events").select("id,title,type,start_date,end_date,start_time,all_day,location,source")
+        .eq("user_id", user.id).or(`start_date.gte.${from},end_date.gte.${from}`).order("start_date", { ascending: true }).limit(200),
       sb.from("tasks").select("id,title,due_date,status").eq("user_id", user.id).neq("status", "done")
         .not("due_date", "is", null).gte("due_date", from).order("due_date", { ascending: true }).limit(100),
     ]);
     const list: Item[] = [
-      ...((ev || []) as any[]).map(e => ({ id: e.id, kind: "event" as const, title: e.title, day: e.start_date, time: e.all_day ? null : (e.start_time || "").slice(0, 5) || null, where: e.location, tag: tagOf(e) })),
+      ...((ev || []) as any[]).map(e => ({ id: e.id, kind: "event" as const, title: e.title, day: e.start_date, end: e.end_date && e.end_date > e.start_date ? e.end_date : null, time: e.all_day ? null : (e.start_time || "").slice(0, 5) || null, where: e.location, tag: tagOf(e) })),
       ...((tk || []) as any[]).map(x => ({ id: x.id, kind: "task" as const, title: x.title, day: x.due_date, time: null, where: null, tag: "todo" as const })),
     ].sort((a, b) => (a.day + (a.time || "")).localeCompare(b.day + (b.time || "")));
     setItems(list);
@@ -74,9 +76,15 @@ export default function CalendarPage() {
   useRefresh("cal", load);
 
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week]);
-  const busy = useMemo(() => new Set((items || []).map(i => i.day)), [items]);
-  const upcoming = useMemo(() => (items || []).filter(i => i.day >= day), [items, day]);
-  const onDay = upcoming.filter(i => i.day === day);
+  // A date over several days marks every day it covers (up to two months).
+  const busy = useMemo(() => {
+    const s = new Set<string>();
+    (items || []).forEach(i => { let d = i.day; for (let n = 0; n < 62; n++) { s.add(d); if (!i.end || d >= i.end) break; d = addDays(d, 1); } });
+    return s;
+  }, [items]);
+  const covers = (i: Item, d: string) => i.day <= d && d <= (i.end || i.day);
+  const upcoming = useMemo(() => (items || []).filter(i => (i.end || i.day) >= day), [items, day]);
+  const onDay = upcoming.filter(i => covers(i, day));
 
   const lc = locale === "cs" ? "cs-CZ" : "en-GB";
   const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(lc, { ...o, timeZone: TIME_ZONE }).format(new Date(`${iso}T12:00:00Z`));
@@ -156,12 +164,12 @@ export default function CalendarPage() {
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="font-ui text-body font-semibold text-fg">{i.title}</span>
-                  {(i.where || i.time) && <span className="font-ui text-body-sm text-fg-3">{[i.where, i.time].filter(Boolean).join(" · ")}</span>}
+                  {(i.where || i.time || i.end) && <span className="font-ui text-body-sm text-fg-3">{[i.end ? t("cal.until", { date: fmt(i.end, { day: "numeric", month: "short" }) }) : null, i.where, i.time].filter(Boolean).join(" · ")}</span>}
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">
                   <span className="rounded-pill bg-sunken px-2.5 py-0.5 font-ui text-caption font-semibold text-fg-2">{t(`cal.tag.${i.tag}` as MessageKey)}</span>
                   {(i.tag === "mine" || i.tag === "todo") && (
-                    <button type="button" onClick={() => remove(i)} className="font-ui text-caption text-fg-3 opacity-0 transition-opacity hover:text-bad focus:opacity-100 group-hover:opacity-100">{t("cal.delete")}</button>
+                    <button type="button" onClick={() => remove(i)} className="font-ui text-caption text-fg-3 transition-opacity hover:text-bad focus:opacity-100 group-hover:opacity-100 lg:opacity-0">{t("cal.delete")}</button>
                   )}
                 </span>
               </li>
@@ -180,10 +188,11 @@ export default function CalendarPage() {
 
 function AddSheet({ open, onClose, me, defaultDay, onSaved }: { open: boolean; onClose: () => void; me: string | null; defaultDay: string; onSaved: () => void }) {
   const { t } = useT();
-  const [f, setF] = useState({ title: "", day: defaultDay, time: "", where: "" });
+  const [f, setF] = useState({ title: "", day: defaultDay, end: "", time: "", where: "" });
+  const [many, setMany] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (open) { setF({ title: "", day: defaultDay, time: "", where: "" }); setErr(""); } }, [open, defaultDay]);
+  useEffect(() => { if (open) { setF({ title: "", day: defaultDay, end: "", time: "", where: "" }); setMany(false); setErr(""); } }, [open, defaultDay]);
 
   async function save() {
     if (!f.title.trim()) { setErr(t("cal.need_title")); return; }
@@ -191,7 +200,8 @@ function AddSheet({ open, onClose, me, defaultDay, onSaved }: { open: boolean; o
     setBusy(true);
     const { error } = await createClient().from("calendar_events").insert({
       user_id: me, title: f.title.trim().slice(0, 200), type: "personal", source: "private", is_public: false,
-      start_date: f.day, all_day: !f.time, start_time: f.time || null, location: f.where.trim() || null,
+      start_date: f.day, end_date: many && f.end && f.end > f.day ? f.end : null,
+      all_day: !f.time, start_time: f.time || null, location: f.where.trim() || null,
     });
     setBusy(false);
     if (error) { setErr(t("common.try_again")); return; }
@@ -202,11 +212,26 @@ function AddSheet({ open, onClose, me, defaultDay, onSaved }: { open: boolean; o
     <Sheet open={open} onClose={onClose} title={t("cal.new")}
       footer={<Button variant="primary" className="am-press w-full sm:w-auto" onClick={save} disabled={busy}>{busy ? t("common.one_moment") : t("cal.save")}</Button>}>
       <div className="flex flex-col gap-4">
-        <Field label={t("cal.f.title")} error={err || undefined}>{p => <Input {...p} autoFocus value={f.title} maxLength={200} placeholder={t("cal.f.title_ph")} onChange={e => setF(v => ({ ...v, title: e.target.value }))} />}</Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t("cal.f.date")}>{p => <Input {...p} type="date" value={f.day} onChange={e => setF(v => ({ ...v, day: e.target.value || defaultDay }))} />}</Field>
-          <Field label={t("cal.f.time")}>{p => <Input {...p} type="time" value={f.time} onChange={e => setF(v => ({ ...v, time: e.target.value }))} />}</Field>
+        <Field label={t("cal.f.title")} error={err || undefined}>{p => <Input {...p} value={f.title} maxLength={200} placeholder={t("cal.f.title_ph")} onChange={e => setF(v => ({ ...v, title: e.target.value }))} />}</Field>
+        <div className="flex gap-2" role="group" aria-label={t("cal.f.length")}>
+          {([false, true] as const).map(m => (
+            <button key={String(m)} type="button" aria-pressed={many === m} onClick={() => { setMany(m); if (m && !f.end) setF(v => ({ ...v, end: addDays(v.day, 1) })); }}
+              className={cn("am-press h-10 rounded-pill border-outline px-4 font-ui text-label font-bold", many === m ? "border-ink bg-ink text-on-inverse" : "border-line-strong bg-surface text-fg-2")}>
+              {t(m ? "cal.f.days" : "cal.f.one_day")}
+            </button>
+          ))}
         </div>
+        {many ? (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t("cal.f.from")}>{p => <Input {...p} type="date" value={f.day} onChange={e => setF(v => ({ ...v, day: e.target.value || defaultDay, end: v.end && v.end <= (e.target.value || defaultDay) ? addDays(e.target.value || defaultDay, 1) : v.end }))} />}</Field>
+            <Field label={t("cal.f.to")}>{p => <Input {...p} type="date" min={addDays(f.day, 1)} value={f.end} onChange={e => setF(v => ({ ...v, end: e.target.value }))} />}</Field>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t("cal.f.date")}>{p => <Input {...p} type="date" value={f.day} onChange={e => setF(v => ({ ...v, day: e.target.value || defaultDay }))} />}</Field>
+            <Field label={t("cal.f.time")}>{p => <Input {...p} type="time" value={f.time} onChange={e => setF(v => ({ ...v, time: e.target.value }))} />}</Field>
+          </div>
+        )}
         <Field label={t("cal.f.where")}>{p => <Input {...p} value={f.where} maxLength={200} placeholder={t("cal.f.where_ph")} onChange={e => setF(v => ({ ...v, where: e.target.value }))} />}</Field>
       </div>
     </Sheet>

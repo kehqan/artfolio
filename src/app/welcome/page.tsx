@@ -334,7 +334,7 @@ export default function WelcomePage() {
         primary={<Button type="submit" variant="primary" size="md" disabled={busy || uploading}>{busy ? "Saving…" : "Continue"} <ArrowRight size={16} aria-hidden /></Button>}>
         {works.map((x, i) => (
           <WorkRow key={x.key} src={x.preview}>
-            <Input autoFocus={i === 0} value={x.title} maxLength={200} placeholder="Untitled" aria-label={`Title of work ${i + 1}`}
+            <Input value={x.title} maxLength={200} placeholder="Untitled" aria-label={`Title of work ${i + 1}`}
               onChange={e => patchDraft(x.key, { title: e.target.value })} className="h-12 text-body" />
           </WorkRow>
         ))}
@@ -352,7 +352,7 @@ export default function WelcomePage() {
         {works.map((x, i) => (
           <WorkRow key={x.key} src={x.preview} title={x.title || "Untitled"}>
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-              <Cm autoFocus={i === 0} label={`Width of ${x.title || "work " + (i + 1)}`} placeholder="Width" value={x.w} onChange={v => patchDraft(x.key, { w: v })} />
+              <Cm label={`Width of ${x.title || "work " + (i + 1)}`} placeholder="Width" value={x.w} onChange={v => patchDraft(x.key, { w: v })} />
               <span aria-hidden className="font-ui text-body text-fg-3">×</span>
               <Cm label={`Height of ${x.title || "work " + (i + 1)}`} placeholder="Height" value={x.h} onChange={v => patchDraft(x.key, { h: v })} />
             </div>
@@ -380,7 +380,7 @@ export default function WelcomePage() {
         {works.map((x, i) => (
           <WorkRow key={x.key} src={x.preview} title={x.title || "Untitled"}>
             <span className="relative block">
-              <Input autoFocus={i === 0} inputMode="decimal" value={x.price} placeholder="Price" aria-label={`Price of ${x.title || "work " + (i + 1)}`}
+              <Input inputMode="decimal" value={x.price} placeholder="Price" aria-label={`Price of ${x.title || "work " + (i + 1)}`}
                 onChange={e => patchDraft(x.key, { price: e.target.value.replace(/[^\d.]/g, "") })} className="h-12 pr-14 text-body" />
               <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-ui text-body-sm text-fg-3">{currency}</span>
             </span>
@@ -584,7 +584,7 @@ function WorkRow({ src, title, children }: { src: string; title?: string; childr
 function Cm({ label, placeholder, value, onChange, autoFocus }: { label: string; placeholder: string; value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
   return (
     <span className="relative block">
-      <Input autoFocus={autoFocus} inputMode="decimal" aria-label={label} placeholder={placeholder} value={value}
+      <Input inputMode="decimal" aria-label={label} placeholder={placeholder} value={value}
         onChange={e => onChange(e.target.value.replace(/[^\d.]/g, ""))} className="h-12 pr-10 text-body" />
       <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-ui text-body-sm text-fg-3">cm</span>
     </span>

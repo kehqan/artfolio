@@ -3,7 +3,7 @@
 // On a phone the list and the chat take turns. A second tab, Deals, holds
 // every offer and request between artists and venues.
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { DealPins, useDealPins } from "./DealPins";
+import { DealPins, DealsButton, useDealPins } from "./DealPins";
 import { SwipeRow } from "./SwipeRow";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { useT } from "@/lib/i18n";
@@ -15,6 +15,7 @@ import { BlockDialog, reportPersonHref } from "@/components/BlockDialog";
 import Link from "next/link";
 import { Avatar, Badge, Button, ButtonLink, Chip, EmptyState, Menu, NeverEmpty, SearchField, Skeleton, Tabs, cn } from "@/components/ui";
 import type { BadgeTone } from "@/components/ui";
+import { MessageBody } from "./MessageBody";
 
 type OtherProfile = { id: string; full_name: string; username?: string; avatar_url?: string; role?: string };
 type Conversation = {
@@ -111,11 +112,11 @@ export default function InboxPage() {
         </header>
         <DealPins pins={pins} />
       </div>
-    } />
+    } fab={<DealsButton pins={pins} />} />
   );
 }
 
-function ChatsView({ top }: { top?: React.ReactNode }) {
+function ChatsView({ top, fab }: { top?: React.ReactNode; fab?: React.ReactNode }) {
   const { t, tn } = useT();
   const { later } = useJourney();
   const [showArchived, setShowArchived] = useState(false);
@@ -256,9 +257,13 @@ function ChatsView({ top }: { top?: React.ReactNode }) {
   const totalUnread = convos.reduce((n, c) => n + (c.unread_count || 0), 0);
 
   return (
-    <div className="-mx-4 sm:-mx-6 flex h-[calc(100dvh-var(--shell-header)-2rem-var(--tabbar-space,0px))] min-h-[420px] overflow-hidden md:mx-0 md:h-[calc(100dvh-var(--shell-header)-6rem)] md:rounded-card md:border-outline md:border-ink md:bg-surface md:shadow-hard-2">
+    // Phones: the list is an ordinary page (it scrolls with the page, no box
+    // inside a box), and an open chat is its own full screen that ends exactly
+    // on the tab bar, or on the keyboard while typing. No gaps, nothing sliding
+    // off the edge. Desktop keeps the two-pane card.
+    <div className="-mx-4 flex sm:-mx-6 md:mx-0 md:h-[calc(100dvh-var(--shell-header)-6rem)] md:min-h-[420px] md:overflow-hidden md:rounded-card md:border-outline md:border-ink md:bg-surface md:shadow-hard-2">
       {/* ── List ── */}
-      <section aria-label="Conversations" className={cn("flex w-full flex-col overflow-y-auto md:w-[400px] md:shrink-0 md:border-r-hair md:border-line", active && "hidden md:flex", back && !active && "am-push-back md:animate-none")}>
+      <section aria-label="Conversations" className={cn("flex w-full min-w-0 flex-col md:w-[400px] md:overflow-y-auto md:shrink-0 md:border-r-hair md:border-line", active && "hidden md:flex", back && !active && "am-push-back md:animate-none")}>
         {top && <div className="px-2 pt-2 md:px-2">{top}</div>}
         <div className="flex flex-col gap-3 px-4 pb-2 pt-3">
           <SearchField value={search} onChange={setSearch} placeholder={t("inbox.search")} />
@@ -336,8 +341,11 @@ function ChatsView({ top }: { top?: React.ReactNode }) {
         </ul>
       </section>
 
+      {!active && fab}
+
       {/* ── Chat ── */}
-      <section key={active?.id ?? "none"} aria-label="Conversation" className={cn("min-w-0 flex-1 flex-col bg-page", active ? "flex am-push-in md:animate-none" : "hidden md:flex")}>
+      <section key={active?.id ?? "none"} aria-label="Conversation" className={cn("min-w-0 flex-1 flex-col bg-page",
+        active ? "fixed inset-x-0 top-0 z-[90] flex bottom-[max(var(--tabbar-space),var(--kb,0px))] am-push-in md:static md:z-auto md:animate-none" : "hidden md:flex")}>
         {!active ? (
           <div className="grid flex-1 place-items-center p-6">
             <EmptyState icon={<MessageSquare size={20} aria-hidden />} title="Pick a conversation"
@@ -345,7 +353,7 @@ function ChatsView({ top }: { top?: React.ReactNode }) {
           </div>
         ) : (
           <>
-            <header className="flex items-center gap-3 border-b-hair border-line bg-surface px-4 py-3">
+            <header className="flex items-center gap-3 border-b-hair border-line bg-surface px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] md:pt-3">
               <button type="button" aria-label="Back to conversations" onClick={() => { setBack(true); setActive(null); }}
                 className="-ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-pill text-fg-2 hover:bg-sunken hover:text-fg md:hidden">
                 <ArrowLeft size={18} aria-hidden />
@@ -380,7 +388,7 @@ function ChatsView({ top }: { top?: React.ReactNode }) {
                 }} />
             )}
 
-            <div className="flex-1 overflow-y-auto px-4 py-4">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
               {hasContext(active) && <div className="mx-auto mb-4 max-w-md"><ContextCard convo={active} /></div>}
               {msgLoading ? (
                 <div className="flex flex-col gap-3">{[0, 1, 2].map(i => <Skeleton key={i} className={cn("h-10 w-2/3 rounded-card", i % 2 === 1 && "ml-auto")} />)}</div>
@@ -396,12 +404,12 @@ function ChatsView({ top }: { top?: React.ReactNode }) {
                     return (
                       <li key={m.id} className="flex flex-col">
                         {newDay && <span className="my-3 self-center font-ui text-caption font-semibold text-fg-3">{dayLabel(m.created_at)}</span>}
-                        <div className={cn("flex max-w-[78%] flex-col", mine ? "items-end self-end" : "items-start self-start")}>
+                        <div className={cn("flex min-w-0 max-w-[85%] flex-col md:max-w-[78%]", mine ? "items-end self-end" : "items-start self-start")}>
                           {m.template_key && m.template_key !== "deal" && <span className="mb-0.5 inline-flex items-center gap-1 font-ui text-caption text-fg-3"><Sparkles size={11} aria-hidden /> Quick reply</span>}
-                          <p className={cn("whitespace-pre-wrap break-words rounded-card border-outline px-3.5 py-2 font-ui text-body",
+                          <div className={cn("min-w-0 max-w-full rounded-card border-outline px-3.5 py-2 font-ui text-body [overflow-wrap:anywhere]",
                             mine ? "border-ink bg-mango text-on-mango" : "border-line bg-surface text-fg")}>
-                            {m.body}
-                          </p>
+                            <MessageBody body={m.body} mine={mine} me={myId} />
+                          </div>
                           {lastOfRun && (
                             <span className="mt-1 inline-flex items-center gap-1 px-1 font-ui text-caption tabular-nums text-fg-3">
                               {fmtTime(m.created_at)}
@@ -430,7 +438,7 @@ function ChatsView({ top }: { top?: React.ReactNode }) {
               </div>
             )}
 
-            <form onSubmit={e => { e.preventDefault(); send(); }} className="flex items-end gap-2 border-t-hair border-line bg-surface px-3 py-3">
+            <form onSubmit={e => { e.preventDefault(); send(); }} className="flex shrink-0 items-end gap-2 border-t-hair border-line bg-surface px-3 py-2.5">
               <button type="button" aria-label="Quick replies" aria-pressed={showQuick} onClick={() => setShowQuick(v => !v)}
                 className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-pill transition-colors duration-fast",
                   showQuick ? "bg-inverse text-on-inverse" : "text-fg-2 hover:bg-sunken hover:text-fg")}>
@@ -440,7 +448,8 @@ function ChatsView({ top }: { top?: React.ReactNode }) {
                 onChange={e => { setInput(e.target.value); e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 140) + "px"; }}
                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
                 placeholder="Write a message"
-                className="max-h-36 min-h-10 flex-1 resize-none rounded-control border-hair border-line-strong bg-surface px-3 py-2 font-ui text-control text-fg outline-none placeholder:text-fg-3 focus:border-ink focus:shadow-hard-1" />
+                autoComplete="off" enterKeyHint="send"
+                className="max-h-36 min-h-10 min-w-0 flex-1 resize-none rounded-control border-hair border-line-strong bg-surface px-3 py-2 font-ui text-[16px] text-fg outline-none placeholder:text-fg-3 focus:border-ink focus:shadow-hard-1" />
               <button type="submit" aria-label="Send" disabled={!input.trim() || sending}
                 className="grid h-10 w-10 shrink-0 place-items-center rounded-pill border-outline border-ink bg-mango text-on-mango shadow-hard-1 transition-transform duration-fast hover:-translate-y-px disabled:opacity-40 disabled:hover:translate-y-0">
                 <Send size={17} aria-hidden />

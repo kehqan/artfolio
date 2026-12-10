@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Darker_Grotesque, Instrument_Sans, Instrument_Serif } from "next/font/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@/components/analytics/Analytics";
+import { PhoneFit } from "@/components/device/PhoneFit";
 import "../styles/tokens.css";
 import "./globals.css";
 
@@ -41,6 +42,9 @@ export const viewport: Viewport = {
   // Lets pages reach under the iPhone home indicator; the phone tab bar
   // pads itself with env(safe-area-inset-bottom).
   viewportFit: "cover",
+  // Android: the keyboard shrinks the page instead of covering it, so
+  // whatever is pinned to the bottom (Send, Save) sits right above it.
+  interactiveWidget: "resizes-content",
 };
 
 // Full address for share images (og/twitter), so link previews point at the
@@ -114,6 +118,7 @@ export default function RootLayout({
         {children}
         {/* Real visitors' load times (Core Web Vitals), in the Vercel dashboard under Speed Insights. Loads after the page. */}
         <SpeedInsights />
+        <PhoneFit />
         {/* Cookieless page views and funnel steps (src/lib/analytics.ts). Off until NEXT_PUBLIC_POSTHOG_KEY is set. */}
         <Analytics />
       </body>

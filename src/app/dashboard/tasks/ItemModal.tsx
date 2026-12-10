@@ -136,7 +136,7 @@ export function ItemModal({ editing, userId, today, onClose, onSaved }: Props) {
         {kind === "task" ? (
           <>
             <Field label="To-do">
-              {p => <Input {...p} autoFocus value={t.title} maxLength={140} placeholder="Varnish the harbour painting" onChange={ev => setT(x => ({ ...x, title: ev.target.value }))} />}
+              {p => <Input {...p} value={t.title} maxLength={140} placeholder="Varnish the harbour painting" onChange={ev => setT(x => ({ ...x, title: ev.target.value }))} />}
             </Field>
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="Due" hint="Optional">
@@ -190,7 +190,7 @@ export function ItemModal({ editing, userId, today, onClose, onSaved }: Props) {
         ) : (
           <>
             <Field label="Event">
-              {p => <Input {...p} autoFocus value={e.title} maxLength={140} placeholder="Hang the show at Galerie Ost" onChange={ev => setE(x => ({ ...x, title: ev.target.value }))} />}
+              {p => <Input {...p} value={e.title} maxLength={140} placeholder="Hang the show at Galerie Ost" onChange={ev => setE(x => ({ ...x, title: ev.target.value }))} />}
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Type">

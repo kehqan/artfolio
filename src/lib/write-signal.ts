@@ -16,7 +16,7 @@ export function notifyWrite() {
 }
 
 /** Database functions that only read: calling them changes nothing. */
-const READ_RPC = /\/rpc\/(buy_links_for|contract_terms_hash|get_contract_for_signing|is_admin|label_page|label_stats|my_email_news|my_email_updates|my_storage_files|payment_options_for|public_project|public_wall_history|reservation|verify_certificate)\b/;
+const READ_RPC = /\/rpc\/(buy_links_for|contract_terms_hash|get_contract_for_signing|is_admin|label_page|label_stats|my_email_news|my_email_updates|my_storage_files|payment_options_for|public_journey|public_project|public_wall_history|reservation|verify_certificate|work_journey|works_seen)\b/;
 
 /** Is this request one that changes data? */
 export function isWrite(url: string, method: string) {

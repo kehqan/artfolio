@@ -13,6 +13,7 @@ const PLACES = [
   { href: "/admin/reports", label: "Reports" },
   { href: "/admin", label: "Everything else" },
   { href: "/admin/home", label: "Home page" },
+  { href: "/admin/widgets", label: "Widgets" },
   { href: "/dashboard/calls", label: "Open calls" },
 ];
 

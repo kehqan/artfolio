@@ -14,6 +14,8 @@ export type Reach = {
   taps30: number; links: number;
   /** The last 7 days, for Home's "This week" row. */
   scans7: number; taps7: number; top7: string | null;
+  /** Scans per day for the last 7 days, oldest first (today last). */
+  days7: number[];
 };
 
 export function useReach(me: string | null) {
@@ -35,11 +37,13 @@ export function useReach(me: string | null) {
       const perPlace7: Record<string, number> = {};
       const placeOf = new Map(labels.map(l => [l.id, l.place_name]));
       let scans30 = 0, scans7 = 0;
+      const days7 = [0, 0, 0, 0, 0, 0, 0];
+      const today0 = new Date(); today0.setHours(0, 0, 0, 0);
       rows.forEach(x => {
         if (x.action !== "scan") return;
         const at = new Date(x.hour).getTime();
         if (at > since) { scans30 += x.n; per[x.label_id] = (per[x.label_id] || 0) + x.n; }
-        if (at > week) { scans7 += x.n; const p = placeOf.get(x.label_id); if (p) perPlace7[p] = (perPlace7[p] || 0) + x.n; }
+        if (at > week) { scans7 += x.n; const ago = Math.floor((today0.getTime() - at) / 864e5) + 1; const di = 6 - Math.max(0, ago); if (di >= 0 && di < 7) days7[di] += x.n; const p = placeOf.get(x.label_id); if (p) perPlace7[p] = (perPlace7[p] || 0) + x.n; }
       });
       const top7 = Object.entries(perPlace7).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
       const best = labels.filter(l => per[l.id] && l.place_name).sort((a, b) => per[b.id] - per[a.id])[0];
@@ -49,7 +53,7 @@ export function useReach(me: string | null) {
         top = { place: best.place_name!, title: (w as { title?: string } | null)?.title || "your work", n: per[best.id] };
       }
       setR({ labels: labels.length, scans30, top, taps30: taps.filter(t => new Date(t.hour).getTime() > since).length, links: links || 0,
-        scans7, taps7: taps.filter(t => new Date(t.hour).getTime() > week).length, top7 });
+        scans7, taps7: taps.filter(t => new Date(t.hour).getTime() > week).length, top7, days7 });
     })();
   }, { ready: !!me });
   return r;

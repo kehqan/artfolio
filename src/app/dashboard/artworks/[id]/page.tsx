@@ -7,7 +7,7 @@ import { SellSheet } from "@/components/buy/SellSheet";
 import { createClient } from "@/lib/supabase/client";
 import { loadPrivate } from "@/lib/artwork-private";
 import {
-  ArrowLeft, BadgeCheck, Check, ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign,
+  ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign,
   Archive, ExternalLink, ImageIcon, MapPin, Megaphone, MoreHorizontal, Shield, Tags, Trash2, X,
 } from "lucide-react";
 import { Badge, Button, ButtonLink, EmptyState, Menu, Sheet, Skeleton, buttonClasses, cn } from "@/components/ui";
@@ -17,7 +17,8 @@ import { useT } from "@/lib/i18n";
 import { SaleFlow } from "@/app/dashboard/sales/SaleFlow";
 import { toStageKey, formatPrice } from "@/lib/artwork-stage";
 import { isSold, missingForWall } from "@/lib/places";
-import { asDate, localDay } from "@/lib/dates";
+import { WorkStatusLine } from "@/components/works/WorkStatusLine";
+import { localDay } from "@/lib/dates";
 import { SHARE_KINDS, promoUrl } from "@/lib/promote";
 
 const ART_TYPE_LABEL: Record<string, string> = {
@@ -185,7 +186,6 @@ export default function ArtworkDetailPage() {
   const price     = formatPrice(artwork.price, artwork.currency);
   const meta      = [artwork.medium, hasDims ? `${dims} cm` : null, artwork.year].filter(Boolean).join(" · ");
 
-  const ready = !isSold(artwork) && missingForWall(artwork).length === 0;
   const sellable = !["sold", "reserved", "concept", "in_progress"].includes(toStageKey(artwork.status)) && artwork.sale_method !== "not_for_sale";
   const publicUrl = typeof window !== "undefined" && username ? `${window.location.origin}/${username}/${id}` : "";
 
@@ -258,21 +258,7 @@ export default function ArtworkDetailPage() {
           )}
 
           {/* One line that says where this work stands. */}
-          {onShow ? (
-            <Link href={`/dashboard/contracts/${onShow.contract}`} className="am-press flex items-center gap-2.5 rounded-control bg-mango-soft px-4 py-3 font-ui text-body-sm font-semibold text-fg">
-              <MapPin size={18} aria-hidden className="shrink-0" /> {t("aw.on_show", { place: onShow.venue })}
-              {onShow.until && <span className="font-normal text-fg-2">· {t("aw.until", { date: asDate(onShow.until).toLocaleDateString(locale === "cs" ? "cs-CZ" : "en-GB", { day: "numeric", month: locale === "cs" ? "numeric" : "short" }) })}</span>}
-            </Link>
-          ) : isSold(artwork) ? (
-            <p className="flex items-center gap-2.5 rounded-control bg-sunken px-4 py-3 font-ui text-body-sm font-semibold text-fg"><BadgeCheck size={18} aria-hidden /> {t("aw.sold")}</p>
-          ) : ready ? (
-            <p className="flex items-center gap-2.5 rounded-control bg-ok-well px-4 py-3 font-ui text-body-sm font-semibold text-fg"><Check size={18} aria-hidden className="text-ok" /> {t("aw.ready")}</p>
-          ) : (
-            <Link href={`/dashboard/artworks/new?finish=${id}`} className="am-press flex items-center gap-2.5 rounded-control bg-mango-soft px-4 py-3 font-ui text-body-sm text-fg">
-              <span className="min-w-0 flex-1"><b className="font-semibold">{t("aw.almost")}</b> {t("aw.add_missing", { what: missingForWall(artwork).join(", ") })}</span>
-              <ChevronRight size={18} aria-hidden className="shrink-0" />
-            </Link>
-          )}
+          <WorkStatusLine onShow={onShow} sold={isSold(artwork)} missing={isSold(artwork) ? [] : missingForWall(artwork)} finishHref={`/dashboard/artworks/new?finish=${id}`} />
 
           {artwork.description && <p className="whitespace-pre-line font-ui text-body text-fg">{artwork.description}</p>}
 

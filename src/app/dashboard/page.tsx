@@ -1,21 +1,21 @@
 // src/app/dashboard/page.tsx — Home (handoff AR-HOME / VE-HOME / CU-HOME).
 // The artist's Home fits one screen: a greeting, the one "your turn" card,
-// and three rows (places, calendar, this week). Everything else lives in
+// and three small widgets (places, calendar, this week). Everything else lives in
 // its tab.
 "use client";
 import { useKept, useRefresh } from "@/lib/kept";
 import { useMe } from "@/lib/me";
-import { CalendarDays, MapPin, ScanLine } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { ListSection, Row, RowIcon, Skeleton } from "@/components/ui";
-import { ArtistNextStep, myTurn, useArtistHome } from "@/components/home/ArtistNextStep";
+import { Skeleton } from "@/components/ui";
+import { CalendarWidget, PlacesWidget, WeekWidget, type NextEvent } from "@/components/home/HomeWidgets";
+import { ArtistNextStep, todoCount, useArtistHome } from "@/components/home/ArtistNextStep";
 import { useReach } from "@/components/home/reach";
 import { useGlow } from "@/components/home/useGlow";
 import { VenueHome } from "./home/VenueHome";
 import { CuratorHome } from "./home/CuratorHome";
 import { isVenueRole } from "@/lib/site";
 import { localDay } from "@/lib/dates";
-import { formatDay, formatTime, pragueHour } from "@/lib/format";
+import { pragueHour } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 
 /** Venues and curators get their own Home (home/VenueHome.tsx, home/CuratorHome.tsx); artists get the Atelier. */
@@ -27,10 +27,9 @@ export default function DashboardPage() {
   return isVenueRole(me?.role) ? <VenueHome /> : <ArtistHome />;
 }
 
-type NextEvent = { title: string; start_date: string; start_time: string | null; all_day: boolean | null } | null;
 
 function ArtistHome() {
-  const { t, tn, locale } = useT();
+  const { t, tn } = useT();
   const { s, reload } = useArtistHome();
   const reach = useReach(s?.me ?? null);
   const [next, setNext] = useKept<NextEvent | undefined>("home:next", undefined);
@@ -46,27 +45,9 @@ function ArtistHome() {
 
   const hour = pragueHour();
   const hello = hour < 12 ? "home.morning" : hour < 18 ? "home.afternoon" : "home.evening";
-  const need = s ? myTurn(s).count : 0;
-  const icon = (I: typeof MapPin) => <RowIcon tone="mango"><I size={18} aria-hidden /></RowIcon>;
+  const need = s ? todoCount(s) : 0;
 
-  // Places row
   const near = s?.near ?? [];
-  const newest = near[0];
-  const placesRow = near.length
-    ? { title: tn("home.places", near.length), sub: t("home.places_newest", { name: [newest?.poster?.full_name, newest?.where].filter(Boolean).join(", ") }) }
-    : { title: t("home.places_none"), sub: t("home.places_none_sub") };
-
-  // Calendar row
-  const calRow = next
-    ? { title: `${formatDay(next.start_date, locale)}${next.start_time && !next.all_day ? ` ${formatTime(`${next.start_date}T${next.start_time}`, locale)}` : ""} · ${next.title}`, sub: t("home.cal_next") }
-    : { title: t("home.cal_none"), sub: t("home.cal_none_sub") };
-
-  // This week row
-  const weekRow = !reach ? null
-    : reach.labels === 0 && reach.links === 0 ? { title: t("home.week_none"), sub: t("home.week_none_sub"), href: "/dashboard/labels" }
-    : reach.scans7 + reach.taps7 === 0 ? { title: t("home.week_quiet"), sub: t("home.week_quiet_sub"), href: "/dashboard/labels" }
-    : { title: t("home.week", { scans: reach.scans7, taps: reach.taps7 }), sub: reach.top7 ? t("home.week_top", { place: reach.top7 }) : t("home.week_quiet"), href: "/dashboard/labels" };
-
   const glowPlaces = useGlow("places", s ? near.length : null);
   const glowWeek = useGlow("week", reach ? reach.scans7 + reach.taps7 : null);
   const glowNeed = useGlow("need", s ? need : null);
@@ -83,14 +64,16 @@ function ArtistHome() {
 
       <ArtistNextStep s={s} reload={reload} />
 
-      <ListSection>
-        {s ? <Row lead={icon(MapPin)} title={lit(glowPlaces && near.length > 0, placesRow.title)} sub={placesRow.sub} href="/dashboard/places" />
-          : <li className="p-4"><Skeleton className="h-10 w-full" /></li>}
-        {next !== undefined ? <Row lead={icon(CalendarDays)} title={calRow.title} sub={calRow.sub} href="/dashboard/calendar" />
-          : <li className="p-4"><Skeleton className="h-10 w-full" /></li>}
-        {weekRow ? <Row lead={icon(ScanLine)} title={lit(glowWeek, weekRow.title)} sub={weekRow.sub} href={weekRow.href} />
-          : <li className="p-4"><Skeleton className="h-10 w-full" /></li>}
-      </ListSection>
+      {/* Three small widgets, each shaped like what it is. */}
+      <div className="am-stagger flex flex-col gap-3">
+        {s ? <PlacesWidget glow={glowPlaces && near.length > 0} count={near.length} city={s.city} places={near.map(i => ({ name: i.poster?.full_name || i.where || "", avatar: i.poster?.avatar_url })).filter(p => p.name)} />
+          : <Skeleton className="h-[84px] w-full rounded-card" />}
+        <div className="grid grid-cols-2 gap-3">
+          {next !== undefined ? <CalendarWidget next={next} /> : <Skeleton className="h-[132px] w-full rounded-card" />}
+          {reach ? <WeekWidget glow={glowWeek} hasLabels={reach.labels > 0 || reach.links > 0} scans={reach.scans7} taps={reach.taps7} days={reach.days7} top={reach.top7} />
+            : <Skeleton className="h-[132px] w-full rounded-card" />}
+        </div>
+      </div>
     </div>
   );
 }

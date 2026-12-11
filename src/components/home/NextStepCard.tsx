@@ -10,7 +10,7 @@ import { useT } from "@/lib/i18n";
 export type StepAction = { label: string; href?: string; onClick?: () => void; busy?: boolean };
 export type Progress = { label: string; done: boolean }[];
 
-type CardProps = {
+export type CardProps = {
   eyebrow?: string; title: string; line?: ReactNode; primary?: StepAction; secondary?: StepAction;
   image?: string | null; icon?: ReactNode; progress?: Progress; tone?: "plain" | "mango";
 };
@@ -40,7 +40,7 @@ function Card({ eyebrow, title, line, primary, secondary, image, icon, progress,
   const tag = eyebrow ?? t("next.next");
   return (
     <section aria-label={tag}
-      className={cn(motion, "flex flex-col gap-5 rounded-card border-outline border-ink bg-surface p-5 shadow-hard-2 sm:p-6")}>
+      className={cn(motion, "flex h-full w-full flex-col gap-5 rounded-card border-outline border-ink bg-surface p-5 shadow-hard-2 sm:p-6")}>
       <div className="flex items-start gap-4">
         {image !== undefined ? (
           <span className="h-[88px] w-[72px] shrink-0 overflow-hidden rounded-control border-hair border-line bg-sunken">

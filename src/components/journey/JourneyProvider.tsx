@@ -165,33 +165,38 @@ export function JourneyProvider({ children }: { children: ReactNode }) {
 function Toasts({ list, onClose }: { list: Toast[]; onClose: (id: number) => void }) {
   return (
     <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[var(--tabbar-space,0px)] z-toast flex flex-col items-center gap-2 p-4 sm:items-end sm:p-6">
-      {list.map(t => (
-        <div key={t.id} role="status"
-          className="pointer-events-auto relative flex w-full max-w-[420px] items-start gap-3 overflow-hidden rounded-card border-outline border-ink bg-surface p-4 pr-3 shadow-hard-2 animate-toast-in">
-          <span aria-hidden className={cn("mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-pill border-outline border-ink",
-            t.tone === "plain" ? "bg-surface text-fg" : "bg-mango text-on-mango")}>
-            <Check size={14} strokeWidth={3} />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="font-ui text-body-sm font-semibold text-fg">{t.title}</span>
-            {t.body && <span className="font-ui text-body-sm text-fg-2">{t.body}</span>}
-            {(t.action || t.undo) && (
-              <span className="mt-1.5 flex flex-wrap gap-4">
-                {t.undo && (
-                  <button type="button" onClick={t.undo} className="font-ui text-label font-semibold text-fg underline underline-offset-4 hover:no-underline">Undo</button>
-                )}
-                {t.action && (t.action.href
-                  ? <Link href={t.action.href} onClick={() => onClose(t.id)} className="font-ui text-label font-semibold text-fg underline underline-offset-4 hover:no-underline">{t.action.label}</Link>
-                  : <button type="button" onClick={() => { t.action?.onClick?.(); onClose(t.id); }} className="font-ui text-label font-semibold text-fg underline underline-offset-4 hover:no-underline">{t.action.label}</button>)}
-              </span>
+      {list.map(t => <ToastCard key={t.id} t={t} onClose={() => onClose(t.id)} />)}
+    </div>
+  );
+}
+
+/** One toast, as it looks on screen. Also shown in the admin widget library. */
+export function ToastCard({ t, onClose, className }: { t: ToastInput & { ms?: number; undo?: () => void }; onClose: () => void; className?: string }) {
+  return (
+    <div role="status"
+      className={cn(className, "pointer-events-auto relative flex w-full max-w-[420px] items-start gap-3 overflow-hidden rounded-card border-outline border-ink bg-surface p-4 pr-3 shadow-hard-2 animate-toast-in")}>
+      <span aria-hidden className={cn("mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-pill border-outline border-ink",
+        t.tone === "plain" ? "bg-surface text-fg" : "bg-mango text-on-mango")}>
+        <Check size={14} strokeWidth={3} />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="font-ui text-body-sm font-semibold text-fg">{t.title}</span>
+        {t.body && <span className="font-ui text-body-sm text-fg-2">{t.body}</span>}
+        {(t.action || t.undo) && (
+          <span className="mt-1.5 flex flex-wrap gap-4">
+            {t.undo && (
+              <button type="button" onClick={t.undo} className="font-ui text-label font-semibold text-fg underline underline-offset-4 hover:no-underline">Undo</button>
             )}
-          </div>
-          <button type="button" aria-label="Close" onClick={() => onClose(t.id)} className="grid h-7 w-7 shrink-0 place-items-center rounded-chip text-fg-3 hover:bg-sunken hover:text-fg">
-            <X size={15} aria-hidden />
-          </button>
-          {t.undo && <span aria-hidden className="absolute inset-x-0 bottom-0 h-1 origin-left bg-mango animate-toast-timer" style={{ animationDuration: `${t.ms}ms` }} />}
-        </div>
-      ))}
+            {t.action && (t.action.href
+              ? <Link href={t.action.href} onClick={() => onClose()} className="font-ui text-label font-semibold text-fg underline underline-offset-4 hover:no-underline">{t.action.label}</Link>
+              : <button type="button" onClick={() => { t.action?.onClick?.(); onClose(); }} className="font-ui text-label font-semibold text-fg underline underline-offset-4 hover:no-underline">{t.action.label}</button>)}
+          </span>
+        )}
+      </div>
+      <button type="button" aria-label="Close" onClick={() => onClose()} className="grid h-7 w-7 shrink-0 place-items-center rounded-chip text-fg-3 hover:bg-sunken hover:text-fg">
+        <X size={15} aria-hidden />
+      </button>
+      {t.undo && <span aria-hidden className="absolute inset-x-0 bottom-0 h-1 origin-left bg-mango animate-toast-timer" style={{ animationDuration: `${t.ms}ms` }} />}
     </div>
   );
 }
@@ -207,6 +212,18 @@ function Moment({ moment, onClose }: { moment: MomentInput | null; onClose: () =
     return () => document.removeEventListener("keydown", onKey);
   }, [moment, onClose]);
   if (!moment) return null;
+  return (
+    <div className="fixed inset-0 z-modal grid place-items-center p-4">
+      <div aria-hidden className="absolute inset-0 bg-scrim animate-fade-in" onClick={onClose} />
+      <div ref={panel} role="dialog" aria-modal="true" aria-label={moment.title} tabIndex={-1} className="relative w-full max-w-[420px] outline-none">
+        <MomentCard moment={moment} onClose={onClose} />
+      </div>
+    </div>
+  );
+}
+
+/** The celebration panel itself. Also shown in the admin widget library. */
+export function MomentCard({ moment, onClose }: { moment: MomentInput; onClose: () => void }) {
   const act = (a: ToastAction, variant: "primary" | "secondary") => {
     const cls = variant === "primary"
       ? "inline-flex h-11 items-center justify-center gap-2 rounded-control border-outline border-ink bg-mango px-5 font-ui text-control font-semibold text-on-mango shadow-hard-1 transition hover:-translate-x-px hover:-translate-y-px hover:bg-mango-hover hover:shadow-hard-2"
@@ -216,28 +233,24 @@ function Moment({ moment, onClose }: { moment: MomentInput | null; onClose: () =
       : <button type="button" onClick={() => { a.onClick?.(); onClose(); }} className={cls}>{a.label}</button>;
   };
   return (
-    <div className="fixed inset-0 z-modal grid place-items-center p-4">
-      <div aria-hidden className="absolute inset-0 bg-scrim animate-fade-in" onClick={onClose} />
-      <div ref={panel} role="dialog" aria-modal="true" aria-label={moment.title} tabIndex={-1}
-        className="relative flex w-full max-w-[420px] flex-col items-center gap-5 rounded-card border-outline border-ink bg-surface px-6 pb-6 pt-10 text-center shadow-hard-3 outline-none animate-moment-in">
-        <button type="button" aria-label="Close" onClick={onClose} className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-chip text-fg-3 hover:bg-sunken hover:text-fg">
-          <X size={16} aria-hidden />
-        </button>
-        <div className="relative grid h-32 w-32 place-items-center">
-          <Burst />
-          {moment.image
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img loading="lazy" decoding="async" src={moment.image} alt="" className="relative h-28 w-28 rounded-card border-outline border-ink bg-sunken object-contain p-1.5 shadow-hard-2 animate-pop" />
-            : <span className="relative grid h-20 w-20 place-items-center rounded-pill border-outline border-ink bg-mango text-on-mango shadow-hard-2 animate-pop"><Check size={34} strokeWidth={3} aria-hidden /></span>}
-        </div>
-        <div className="flex flex-col gap-2">
-          <h2 className="font-display text-h2 leading-tight text-fg">{moment.title}</h2>
-          {moment.body && <p className="mx-auto max-w-[34ch] font-ui text-body text-fg-2">{moment.body}</p>}
-        </div>
-        <div className="flex w-full flex-col gap-2 sm:flex-row-reverse sm:justify-center">
-          {moment.primary ? act(moment.primary, "primary") : <button type="button" onClick={onClose} className="inline-flex h-11 items-center justify-center rounded-control border-outline border-ink bg-mango px-5 font-ui text-control font-semibold text-on-mango shadow-hard-1">Lovely</button>}
-          {moment.secondary && act(moment.secondary, "secondary")}
-        </div>
+    <div className="relative flex w-full max-w-[420px] flex-col items-center gap-5 rounded-card border-outline border-ink bg-surface px-6 pb-6 pt-10 text-center shadow-hard-3 animate-moment-in">
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-chip text-fg-3 hover:bg-sunken hover:text-fg">
+        <X size={16} aria-hidden />
+      </button>
+      <div className="relative grid h-32 w-32 place-items-center">
+        <Burst />
+        {moment.image
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img loading="lazy" decoding="async" src={moment.image} alt="" className="relative h-28 w-28 rounded-card border-outline border-ink bg-sunken object-contain p-1.5 shadow-hard-2 animate-pop" />
+          : <span className="relative grid h-20 w-20 place-items-center rounded-pill border-outline border-ink bg-mango text-on-mango shadow-hard-2 animate-pop"><Check size={34} strokeWidth={3} aria-hidden /></span>}
+      </div>
+      <div className="flex flex-col gap-2">
+        <h2 className="font-display text-h2 leading-tight text-fg">{moment.title}</h2>
+        {moment.body && <p className="mx-auto max-w-[34ch] font-ui text-body text-fg-2">{moment.body}</p>}
+      </div>
+      <div className="flex w-full flex-col gap-2 sm:flex-row-reverse sm:justify-center">
+        {moment.primary ? act(moment.primary, "primary") : <button type="button" onClick={onClose} className="inline-flex h-11 items-center justify-center rounded-control border-outline border-ink bg-mango px-5 font-ui text-control font-semibold text-on-mango shadow-hard-1">Lovely</button>}
+        {moment.secondary && act(moment.secondary, "secondary")}
       </div>
     </div>
   );

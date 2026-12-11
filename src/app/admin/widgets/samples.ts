@@ -71,16 +71,28 @@ const base: ArtistHomeState = {
   me: ME, name: "Lena", city: "Prague", username: "lena", works: [], near: [], deals: [], unsigned: [], hasSite: false, holds: [],
 };
 const ready = (w: PlaceArtwork, open = false): PlaceArtwork => ({ ...w, wall_terms: open ? "either" : null });
+/** Set up already, so only the one to-do shows. */
+const setUp = { works: [ready(WORK.field, true)], hasSite: true };
 
 export const ARTIST_STATES: { key: string; name: string; when: string; s: ArtistHomeState }[] = [
   { key: "paid", name: "A buyer says they paid", when: "A buyer tapped \"I've paid\" on a work held for them.",
-    s: { ...base, holds: [{ id: "h1", claimed: true, title: "Field in July", image: IMG.field }] } },
+    s: { ...base, ...setUp, holds: [{ id: "h1", claimed: true, title: "Field in July", image: IMG.field }] } },
   { key: "held", name: "A buyer is holding a work", when: "A visitor reserved a work and hasn't paid yet.",
-    s: { ...base, holds: [{ id: "h1", claimed: false, title: "Field in July", image: IMG.field }] } },
+    s: { ...base, ...setUp, holds: [{ id: "h1", claimed: false, title: "Field in July", image: IMG.field }] } },
   { key: "sign", name: "Sign the agreement", when: "A place sent an agreement and the artist hasn't signed it.",
-    s: { ...base, deals: [deal({ id: "d1", status: "agreement_sent", iAm: "artist", startedByMe: true, other: "Kavárna Mlýnek", duration: "3 months", contract: true })], unsigned: ["c-d1"] } },
+    s: { ...base, ...setUp, deals: [deal({ id: "d1", status: "agreement_sent", iAm: "artist", startedByMe: true, other: "Kavárna Mlýnek", duration: "3 months", contract: true })], unsigned: ["c-d1"] } },
   { key: "asked", name: "A place asked for a work", when: "A venue requested a work and is waiting for an answer.",
-    s: { ...base, deals: [deal({ id: "d2", status: "sent", iAm: "artist", startedByMe: false, other: "Café Pavlač", works: [WORK.garden] })] } },
+    s: { ...base, ...setUp, deals: [deal({ id: "d2", status: "sent", iAm: "artist", startedByMe: false, other: "Café Pavlač", works: [WORK.garden] })] } },
+  { key: "stack", name: "Three things at once: swipe", when: "An agreement to sign, a place asking, and a work missing details. Swipe left and right, one card at a time.",
+    s: { ...base, works: [{ ...WORK.garden, width_cm: null, height_cm: null, price: null }],
+      deals: [deal({ id: "d4", status: "agreement_sent", iAm: "artist", startedByMe: true, other: "Kavárna Mlýnek", duration: "3 months", contract: true }),
+        deal({ id: "d5", status: "sent", iAm: "artist", startedByMe: false, other: "Café Pavlač", works: [WORK.zizkov] })], unsigned: ["c-d4"] } },
+  { key: "many", name: "More than three: See all", when: "Five things need the artist. Three sit in the stack; See all opens every one as a row.",
+    s: { ...base, works: [{ ...WORK.garden, width_cm: null, height_cm: null, price: null }],
+      holds: [{ id: "h2", claimed: true, title: "Morning on Žižkov", image: IMG.zizkov }],
+      deals: [deal({ id: "d6", status: "agreement_sent", iAm: "artist", startedByMe: true, other: "Kavárna Mlýnek", duration: "3 months", contract: true }),
+        deal({ id: "d7", status: "sent", iAm: "artist", startedByMe: false, other: "Café Pavlač", works: [WORK.field] }),
+        deal({ id: "d8", status: "sent", iAm: "artist", startedByMe: false, other: "Bistro Vlna", works: [WORK.field, WORK.zizkov] })], unsigned: ["c-d6"] } },
   { key: "first", name: "Add your first work", when: "The artist has no works yet. Shows the 4-step progress.",
     s: { ...base } },
   { key: "finish", name: "Finish a work's details", when: "Works exist but none has a photo, size and price yet.",

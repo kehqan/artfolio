@@ -8,7 +8,7 @@ import { useMe } from "@/lib/me";
 import { createClient } from "@/lib/supabase/client";
 import { Skeleton } from "@/components/ui";
 import { CalendarWidget, PlacesWidget, WeekWidget, type NextEvent } from "@/components/home/HomeWidgets";
-import { ArtistNextStep, myTurn, useArtistHome } from "@/components/home/ArtistNextStep";
+import { ArtistNextStep, todoCount, useArtistHome } from "@/components/home/ArtistNextStep";
 import { useReach } from "@/components/home/reach";
 import { useGlow } from "@/components/home/useGlow";
 import { VenueHome } from "./home/VenueHome";
@@ -45,7 +45,7 @@ function ArtistHome() {
 
   const hour = pragueHour();
   const hello = hour < 12 ? "home.morning" : hour < 18 ? "home.afternoon" : "home.evening";
-  const need = s ? myTurn(s).count : 0;
+  const need = s ? todoCount(s) : 0;
 
   const near = s?.near ?? [];
   const glowPlaces = useGlow("places", s ? near.length : null);

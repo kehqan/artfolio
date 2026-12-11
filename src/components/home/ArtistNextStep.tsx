@@ -17,6 +17,7 @@ import { type DealView, dealLink, isClosed, loadDeals } from "@/lib/deals";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { useT } from "@/lib/i18n";
 import { NextStepCard, type Progress } from "./NextStepCard";
+import { TurnStack, type Todo } from "./TurnStack";
 import { useKept, useRefresh } from "@/lib/kept";
 
 export type ArtistHomeState = {
@@ -77,6 +78,12 @@ export function myTurn(s: ArtistHomeState) {
   return { toSign, asked, count: toSign.length + asked.length };
 }
 
+/** How many things need the artist now (the greeting line and the stack). */
+export function todoCount(s: ArtistHomeState): number {
+  const setup = s.works.length === 0 || !s.works.some(wallReady) || !s.works.filter(wallReady).some(w => !!w.wall_terms) || !s.hasSite;
+  return (s.holds?.length || 0) + myTurn(s).count + (setup ? 1 : 0);
+}
+
 export function ArtistNextStep({ s, reload }: { s: ArtistHomeState | null; reload: () => void }) {
   const [busy, setBusy] = useState(false);
   const { toast } = useJourney();
@@ -121,65 +128,65 @@ export function ArtistNextStep({ s, reload }: { s: ArtistHomeState | null; reloa
     } catch { /* closed the share sheet */ }
   }
 
+  // Everything that needs the artist now, most important first. Up to three
+  // sit in the swipeable stack; more open in "See all" (TurnStack).
+  const todos: Todo[] = [];
+  const turn = myTurn(s);
+
   // ── 0. A buyer says they paid, or is holding a work ──
-  const hold = s.holds?.[0];
-  if (hold) {
-    return <NextStepCard tone="mango" eyebrow={t("next.your_turn")} image={hold.image}
-      title={hold.claimed ? t("next.paid_title", { work: hold.title }) : t("next.held_title", { work: hold.title })}
-      line={hold.claimed ? t("next.paid_line") : t("next.held_line")}
-      primary={{ label: hold.claimed ? t("next.paid_cta") : t("next.held_cta"), href: "/dashboard/sales" }} />;
-  }
+  (s.holds || []).forEach(hold => {
+    const title = hold.claimed ? t("next.paid_title", { work: hold.title }) : t("next.held_title", { work: hold.title });
+    todos.push({ key: `hold-${hold.id}`, tone: "mango", eyebrow: t("next.your_turn"), image: hold.image, title,
+      line: hold.claimed ? t("next.paid_line") : t("next.held_line"),
+      primary: { label: hold.claimed ? t("next.paid_cta") : t("next.held_cta"), href: "/dashboard/sales" },
+      row: { title, image: hold.image, href: "/dashboard/sales" } });
+  });
 
   // ── 1. Someone is waiting on you ──
-  const turn = myTurn(s);
-  const tag = turn.count > 1 ? `${t("next.your_turn")} · ${t("next.of", { i: 1, n: turn.count })}` : t("next.your_turn");
-  const toSign = turn.toSign[0];
-  if (toSign) {
-    const terms = toSign.terms?.duration ? ` · ${toSign.terms.duration}` : "";
-    return <NextStepCard tone="mango" eyebrow={tag} image={toSign.works[0]?.images?.[0] ?? null}
-      title={t("next.sign_title", { name: toSign.other?.full_name || "—" })}
-      line={toSign.works[0] ? `${toSign.works[0].title}${terms}` : t("next.sign_line")}
-      primary={{ label: t("next.sign_cta"), href: `/dashboard/contracts/${toSign.contract_id}` }} />;
-  }
-  const asked = turn.asked[0];
-  if (asked) {
-    const n = asked.artwork_ids.length;
-    return <NextStepCard tone="mango" eyebrow={tag} image={asked.works[0]?.images?.[0] ?? null}
-      title={t("next.ask_title", { name: asked.other?.full_name || "—", work: n === 1 ? (asked.works[0]?.title || "") : t("next.ask_many", { n }) })}
-      line={t("next.ask_line")}
-      primary={{ label: t("next.ask_cta"), href: dealLink(asked.id) }} />;
-  }
+  turn.toSign.forEach(d => {
+    const terms = d.terms?.duration ? ` · ${d.terms.duration}` : "";
+    const title = t("next.sign_title", { name: d.other?.full_name || "—" });
+    const line = d.works[0] ? `${d.works[0].title}${terms}` : t("next.sign_line");
+    const href = `/dashboard/contracts/${d.contract_id}`;
+    todos.push({ key: `sign-${d.id}`, tone: "mango", eyebrow: t("next.your_turn"), image: d.works[0]?.images?.[0] ?? null, title, line,
+      primary: { label: t("next.sign_cta"), href }, row: { title, sub: line, image: d.works[0]?.images?.[0] ?? null, href } });
+  });
+  turn.asked.forEach(d => {
+    const n = d.artwork_ids.length;
+    const title = t("next.ask_title", { name: d.other?.full_name || "—", work: n === 1 ? (d.works[0]?.title || "") : t("next.ask_many", { n }) });
+    todos.push({ key: `ask-${d.id}`, tone: "mango", eyebrow: t("next.your_turn"), image: d.works[0]?.images?.[0] ?? null, title,
+      line: t("next.ask_line"), primary: { label: t("next.ask_cta"), href: dealLink(d.id) },
+      row: { title, sub: t("next.ask_cta"), image: d.works[0]?.images?.[0] ?? null, href: dealLink(d.id) } });
+  });
 
-  // ── 2. A first work, ready to place ──
+  // ── 2-4. Getting set up: only the next step, with the progress line ──
   if (s.works.length === 0) {
-    return <NextStepCard icon={<ImagePlus size={24} aria-hidden />} progress={showProgress}
-      title={t("next.first_title")} line={t("next.first_line")}
-      primary={{ label: t("next.first_cta"), href: "/dashboard/artworks/new" }} />;
-  }
-  if (ready.length === 0) {
+    todos.push({ key: "first", icon: <ImagePlus size={24} aria-hidden />, progress: showProgress,
+      title: t("next.first_title"), line: t("next.first_line"),
+      primary: { label: t("next.first_cta"), href: "/dashboard/artworks/new" },
+      row: { title: t("next.first_title"), icon: <ImagePlus size={18} aria-hidden />, href: "/dashboard/artworks/new" } });
+  } else if (ready.length === 0) {
     const w = s.works[0];
-    return <NextStepCard image={w.images?.[0] ?? null} progress={showProgress}
-      title={t("next.finish_title", { work: w.title || t("works.untitled") })}
-      line={t("next.finish_line", { what: missing(w) })}
-      primary={{ label: t("next.finish_cta"), href: `/dashboard/artworks/new?finish=${w.id}` }} />;
-  }
-
-  // ── 3. Open to a wall, in one tap ──
-  if (open.length === 0) {
+    const title = t("next.finish_title", { work: w.title || t("works.untitled") });
+    const line = t("next.finish_line", { what: missing(w) });
+    const href = `/dashboard/artworks/new?finish=${w.id}`;
+    todos.push({ key: `finish-${w.id}`, image: w.images?.[0] ?? null, progress: showProgress, title, line,
+      primary: { label: t("next.finish_cta"), href }, row: { title, sub: line, image: w.images?.[0] ?? null, href } });
+  } else if (open.length === 0) {
     const ids = ready.slice(0, 6).map(w => w.id);
-    return <NextStepCard image={ready[0].images?.[0] ?? null} progress={showProgress}
-      title={ready.length === 1 ? t("next.open_one", { work: ready[0].title }) : t("next.open_many", { n: ready.length })}
-      line={t("next.open_line")}
-      primary={{ label: t("next.open_cta"), onClick: () => openToWall(ids), busy }}
-      secondary={{ label: t("next.choose"), href: "/dashboard/works" }} />;
+    const title = ready.length === 1 ? t("next.open_one", { work: ready[0].title }) : t("next.open_many", { n: ready.length });
+    todos.push({ key: "open", image: ready[0].images?.[0] ?? null, progress: showProgress, title, line: t("next.open_line"),
+      primary: { label: t("next.open_cta"), onClick: () => openToWall(ids), busy },
+      secondary: { label: t("next.choose"), href: "/dashboard/works" },
+      row: { title, sub: t("next.open_cta"), image: ready[0].images?.[0] ?? null, onClick: () => openToWall(ids) } });
+  } else if (!s.hasSite) {
+    todos.push({ key: "site", icon: <Palette size={24} aria-hidden />, progress: showProgress,
+      title: t("next.site_title"), line: t("next.site_line"),
+      primary: { label: t("next.site_cta"), href: "/dashboard/site" },
+      row: { title: t("next.site_title"), icon: <Palette size={18} aria-hidden />, href: "/dashboard/site" } });
   }
 
-  // ── 4. Your site ──
-  if (!s.hasSite) {
-    return <NextStepCard icon={<Palette size={24} aria-hidden />} progress={showProgress}
-      title={t("next.site_title")} line={t("next.site_line")}
-      primary={{ label: t("next.site_cta"), href: "/dashboard/site" }} />;
-  }
+  if (todos.length) return <TurnStack items={todos} />;
 
   // ── 5. Places looking for art ──
   const offered = new Set(s.deals.filter(d => d.started_by === s.me && !isClosed(d)).map(d => d.venue_id));

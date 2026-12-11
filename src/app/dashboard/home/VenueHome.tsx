@@ -147,7 +147,7 @@ export function VenueHome() {
 }
 
 // ── Next step ───────────────────────────────────────────────────────
-function VenueNextDeal({ d, more }: { d: DealView; more: number }) {
+export function VenueNextDeal({ d, more }: { d: DealView; more: number }) {
   const { t, tn } = useT();
   const who = d.other?.full_name || t("ve.an_artist");
   const n = d.artwork_ids.length;
@@ -163,7 +163,7 @@ function VenueNextDeal({ d, more }: { d: DealView; more: number }) {
 }
 
 /** Not ready yet: the next of the four setup steps, with the rest as progress. */
-function SetupNext({ done, onStep }: { done: Record<SetupStep, boolean>; onStep: (s: SetupStep) => void }) {
+export function SetupNext({ done, onStep }: { done: Record<SetupStep, boolean>; onStep: (s: SetupStep) => void }) {
   const { t } = useT();
   const order: SetupStep[] = ["place", "photos", "walls", "first"];
   const next = order.find(s => !done[s]) || "first";

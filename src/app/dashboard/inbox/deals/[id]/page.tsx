@@ -102,7 +102,7 @@ export default function DealPage() {
     <button type="button" onClick={() => close("withdrawn")} className={secondary}>{t("deal.withdraw")}</button>
     {chat && <Link href={chat} className={primary}><MessageSquare size={18} aria-hidden /> {t("deal.message", { who: who.split(" ")[0] })}</Link>}
   </>;
-  else if (d.status === "interested" && iAmVenue) actions = <button type="button" onClick={() => setAgreeing(true)} className={primary}>{t("deal.send_agreement")}</button>;
+  else if (d.status === "interested" && iAmVenue) actions = <button type="button" onClick={() => setAgreeing(true)} className={primary}>{t("ve.send_agreement_cta")}</button>;
   else if (d.status === "agreement_sent" && d.contract_id) actions = <Link href={`/dashboard/contracts/${d.contract_id}`} className={signed ? secondary : primary}>{signed ? t("deal.see_agreement") : t("deal.review_sign")}</Link>;
   else if (d.status === "signed") actions = <>
     {d.contract_id && <Link href={`/dashboard/contracts/${d.contract_id}`} className={secondary}>{t("deal.see_agreement")}</Link>}

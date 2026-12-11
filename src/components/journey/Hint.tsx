@@ -9,6 +9,11 @@ import { useJourney } from "./JourneyProvider";
 export function Hint({ id, title, children, className }: { id: string; title: string; children: ReactNode; className?: string }) {
   const { hintOpen, closeHint } = useJourney();
   if (!hintOpen(id)) return null;
+  return <HintCard title={title} onClose={() => closeHint(id)} className={className}>{children}</HintCard>;
+}
+
+/** The hint as it looks on the page. Also shown in the admin widget library. */
+export function HintCard({ title, children, className, onClose }: { title: string; children: ReactNode; className?: string; onClose: () => void }) {
   return (
     <aside aria-label={title}
       className={cn("flex items-start gap-3 rounded-card border-hair border-line bg-mango-soft/60 p-4 animate-drop-in sm:items-center", className)}>
@@ -18,7 +23,7 @@ export function Hint({ id, title, children, className }: { id: string; title: st
       <p className="min-w-0 flex-1 font-ui text-body-sm text-fg-2">
         <strong className="font-semibold text-fg">{title}</strong> {children}
       </p>
-      <button type="button" onClick={() => closeHint(id)}
+      <button type="button" onClick={onClose}
         className="shrink-0 rounded-chip border-outline border-ink bg-surface px-3 py-1.5 font-ui text-label font-semibold text-fg hover:bg-sunken">
         Got it
       </button>

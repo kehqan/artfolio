@@ -90,6 +90,18 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   return <I18nCtx.Provider value={value}>{children}</I18nCtx.Provider>;
 }
 
+/** Shows its children in another language without touching the visitor's
+ *  own choice (used by the admin widget library's EN | CS switch). */
+export function LocaleOverride({ locale, children }: { locale: Locale; children: ReactNode }) {
+  const outer = useT();
+  const value = useMemo<Ctx>(() => ({
+    ...outer, locale,
+    t: (key, vars) => translate(locale, key, vars),
+    tn: (base, n, vars) => translatePlural(locale, base, n, vars),
+  }), [outer, locale]);
+  return <I18nCtx.Provider value={value}>{children}</I18nCtx.Provider>;
+}
+
 /** Outside the provider (public pages for now) it answers in English. */
 export function useT(): Ctx {
   return useContext(I18nCtx) || { locale: "en", chosen: null, setLocale: () => {}, t: (k, v) => translate("en", k, v), tn: (b, n, v) => translatePlural("en", b, n, v) };

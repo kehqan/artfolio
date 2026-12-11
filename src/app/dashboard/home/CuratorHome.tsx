@@ -68,7 +68,7 @@ export function CuratorHome() {
   );
 }
 
-function CuratorNextStep({ live }: { live: ProjectView[] }) {
+export function CuratorNextStep({ live }: { live: ProjectView[] }) {
   const { t, tn, locale } = useT();
   // Artists offered works to an open project: answer first.
   for (const p of live) {
@@ -86,7 +86,7 @@ function CuratorNextStep({ live }: { live: ProjectView[] }) {
     const d = p.deals.find(x => x.status === "interested");
     if (d) return <NextStepCard tone="mango" eyebrow={t("ve.turn")} image={d.works[0]?.images?.[0] ?? null}
       title={t("cu.said_yes", { who: d.other?.full_name || t("ve.an_artist") })} line={t("cu.said_yes_line", { title: p.title })}
-      primary={{ label: t("deal.send_agreement"), href: dealLink(d.id) }} />;
+      primary={{ label: t("ve.send_agreement_cta"), href: dealLink(d.id) }} />;
   }
   if (live.length === 0) return <NextStepCard eyebrow={t("next.next")} title={t("cu.first")} line={t("cu.first_line")}
     primary={{ label: t("cu.first_cta"), href: "/dashboard/projects?sheet=new" }}

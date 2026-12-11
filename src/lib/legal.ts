@@ -4,22 +4,24 @@
 // database/migrations/20261126_legal.sql).
 export const OPERATOR = {
   /** Legal name: your own name as a sole trader, or the company, e.g. "Artomango s.r.o." */
-  name: "[Legal name of the operator]",
+  name: "Amir Kasra Dehghan Madiseh",
   /** IČO (company ID number). */
-  companyId: "[IČO]",
+  companyId: "21917523",
   /** Registered address. */
   address: "[Street and number, postcode Praha, Czechia]",
   /** Where people write about privacy, reports and anything legal. */
   email: "hello@artomango.com",
 };
 
-/** True once the legal name, IČO and address above are filled in. */
-export const OPERATOR_READY = ![OPERATOR.name, OPERATOR.companyId, OPERATOR.address].some(v => v.startsWith("["));
+const filled = (v: string) => !v.startsWith("[");
 
-/** "Name, IČO 123, Address" once filled in; until then a plain line with no
- *  [placeholders] showing (Google's app review reads these pages). */
-export const OPERATOR_LINE = OPERATOR_READY
-  ? `${OPERATOR.name}, IČO ${OPERATOR.companyId}, ${OPERATOR.address}`
+/** True once the legal name, IČO and address above are all filled in. */
+export const OPERATOR_READY = [OPERATOR.name, OPERATOR.companyId, OPERATOR.address].every(filled);
+
+/** "Name, IČO 123, Address" with only the parts that are filled in, so no
+ *  [placeholders] ever show (Google's app review reads these pages). */
+export const OPERATOR_LINE = filled(OPERATOR.name)
+  ? [OPERATOR.name, filled(OPERATOR.companyId) && `IČO ${OPERATOR.companyId}`, filled(OPERATOR.address) && OPERATOR.address].filter(Boolean).join(", ")
   : "Artomango, Prague, Czech Republic";
 
 /** Bump when the terms or privacy policy change in a way people must agree to again. */

@@ -101,8 +101,12 @@ export function HomeAside() {
       {/* Words and diagram hang from the top left */}
       <div className="absolute left-0 top-0 origin-top-left" style={board}>
         <div className="am-tab-in px-14 pt-16">
-          <h1 className="max-w-[560px] font-display text-[64px] font-extrabold leading-[0.92] tracking-[-0.01em] text-fg">{t("st.hero")}</h1>
-          <p className="max-w-[460px] pt-4 font-ui text-[16px] leading-[1.5] text-fg-2">{t("home.line")}</p>
+          {/* The name as words, and one plain sentence of what this is: people
+              (and Google's app review) must see both without signing in. */}
+          <h1 className="pb-3 font-ui text-[14px] font-semibold uppercase tracking-[0.14em] text-fg-2">Artomango</h1>
+          <h2 className="max-w-[560px] font-display text-[64px] font-extrabold leading-[0.92] tracking-[-0.01em] text-fg">{t("st.hero")}</h2>
+          <p className="max-w-[500px] pt-4 font-ui text-[16px] leading-[1.5] text-fg-2">{t("home.what")}</p>
+          <Link href="/about" className="mt-2 inline-flex items-center gap-1 font-ui text-[15px] font-semibold text-fg underline decoration-line-strong underline-offset-4 hover:decoration-ink">{t("home.about")} <ArrowRight size={15} aria-hidden /></Link>
           <div className="w-[540px] -ml-3 pt-2"><Ecosystem /></div>
         </div>
       </div>
@@ -119,6 +123,7 @@ export function HomeFooter({ className }: { className?: string }) {
   const { t } = useT();
   return (
     <footer className={cn("mx-auto w-full max-w-[460px] flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 pb-6 font-ui text-caption text-fg-3", className)}>
+      <Link href="/about" className="hover:text-fg">{t("home.about_short")}</Link>
       <Link href="/explore" className="hover:text-fg">{t("home.explore")}</Link>
       <Link href="/privacy" className="hover:text-fg">{t("settings.privacy")}</Link>
       <Link href="/terms" className="hover:text-fg">{t("settings.terms")}</Link>
@@ -162,8 +167,9 @@ export function HomePager({ signup }: { signup: ReactNode }) {
           <div aria-hidden className="relative min-h-0 flex-1" style={drift(0)}>
             <Painting name="sparrow" eager sizes="90vw" className="absolute -right-6 top-0 h-full max-h-[330px] w-auto max-w-[105%] object-contain object-right-top" />
           </div>
-          <h1 className="font-display text-[44px] font-extrabold leading-[0.92] tracking-[-0.01em] text-fg">{t("st.hero")}</h1>
-          <p className="pt-3 font-ui text-body text-fg-2">{t("home.line")}</p>
+          <h1 className="pb-2 font-ui text-caption font-semibold uppercase tracking-[0.14em] text-fg-2">Artomango</h1>
+          <h2 className="font-display text-[44px] font-extrabold leading-[0.92] tracking-[-0.01em] text-fg">{t("st.hero")}</h2>
+          <p className="pt-3 font-ui text-body text-fg-2">{t("home.what")}</p>
           <div className="flex flex-col gap-3 pt-6">
             {/* Page 1 only leads on to the picture; signing up is page 2's job */}
             <button type="button" onClick={() => go(1)} className="am-press flex h-14 items-center justify-center gap-2 rounded-pill border-outline border-ink bg-surface font-ui text-label font-bold text-fg">
@@ -171,6 +177,11 @@ export function HomePager({ signup }: { signup: ReactNode }) {
             </button>
             <Link href="/login" className="am-press flex h-12 items-center justify-center font-ui text-label font-semibold text-fg-2 underline underline-offset-4">{t("home.have_account")}</Link>
           </div>
+          <p className="flex justify-center gap-4 pt-1 font-ui text-caption text-fg-3">
+            <Link href="/about" className="hover:text-fg">{t("home.about_short")}</Link>
+            <Link href="/privacy" className="hover:text-fg">{t("settings.privacy")}</Link>
+            <Link href="/terms" className="hover:text-fg">{t("settings.terms")}</Link>
+          </p>
         </section>
 
         {/* 2 · What you get */}

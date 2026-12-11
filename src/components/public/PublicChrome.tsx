@@ -13,8 +13,8 @@ export const textLink =
 
 const NAV: [string, string][] = [
   ["Explore", "/explore"],
-  ["How it works", "/#how"],
-  ["For venues", "/#venues"],
+  ["About Artomango", "/about"],
+  ["For venues", "/about#venues"],
 ];
 
 /**
@@ -64,7 +64,7 @@ export function PublicHeader({ action, signedIn = false }: { action?: ReactNode;
 }
 
 const FOOTER: [string, [string, string][]][] = [
-  ["Platform", [["Explore", "/explore"], ["How it works", "/#how"]]],
+  ["Platform", [["Explore", "/explore"], ["About Artomango", "/about"]]],
   ["Account", [["Create an account", "/register"], ["Sign in", "/login"]]],
   ["Legal", [["Privacy", "/privacy"], ["Terms", "/terms"], ["Report a problem", "/report"]]],
 ];

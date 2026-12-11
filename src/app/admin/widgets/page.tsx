@@ -14,6 +14,10 @@ import { CuratorNextStep } from "@/app/dashboard/home/CuratorHome";
 import { DealPins } from "@/components/inbox/DealPins";
 import { CalendarWidget, PlacesWidget, WeekWidget } from "@/components/home/HomeWidgets";
 import { WorkStatusLine } from "@/components/works/WorkStatusLine";
+import {
+  ArchivedFace, CertChip, ChecklistCard, DotKey, DotRow, HoldRing, NeedsFace, Notches, PriceTag, ReservedFace, SHELL, ScanBadge, ShelfFace,
+  SoldFace, SoldStamp, StageChip, StudioFace, WallFace, type Checks,
+} from "@/components/works/GroupWidgets";
 import { MomentCard, ToastCard } from "@/components/journey/JourneyProvider";
 import { HintCard } from "@/components/journey/Hint";
 import { SceneCard } from "@/app/dashboard/scene/SceneCard";
@@ -32,6 +36,7 @@ const SECTIONS = [
   { id: "turn", title: "Your turn cards", line: "The one card at the top of Home. It always shows the single most important next step." },
   { id: "deals", title: "Deal reminders", line: "Deals waiting on this person, pinned at the top of Inbox with the 4-step track." },
   { id: "work", title: "Work details", line: "The line on a work's page that says where it stands, or what to add before places can say yes." },
+  { id: "groups", title: "Works groups", line: "Each group on Works is its own widget, folded; opened, every work shows the one thing that matters in that group." },
   { id: "rows", title: "Home widgets", line: "The small widgets under the Your turn card. Each is shaped like what it is and leads to one tab." },
   { id: "cards", title: "Cards in lists", line: "How posts and projects look in their lists." },
   { id: "toasts", title: "Notes after a move", line: "A small note at the bottom after someone does something: what happened, what's next. Some have Undo." },
@@ -206,6 +211,38 @@ function useSpecs(): Spec[] {
       render: () => <WorkStatusLine {...w} onShow={{ venue: "Kavárna Mlýnek", until: SOON, contract: "c" }} missing={[]} /> });
     add({ section: "work", name: "Sold", roles: ["artist"], when: "The work is sold.", where: "A work's page",
       render: () => <WorkStatusLine {...w} sold missing={[]} /> });
+
+    // Works groups
+    const shell = (k: keyof typeof SHELL, face: React.ReactNode, pad = "p-4") => <div className={`relative rounded-card ${SHELL[k]} ${pad}`}>{k === "reserved" && <Notches />}{face}</div>;
+    const CK: Checks = { photo: "1 · add more", size: null, price: "9 500 Kč", title: "Field in July", medium: "Oil", year: null, story: null };
+    const CK2: Checks = { photo: null, size: "50 × 70 cm", price: null, title: "Garden after rain", medium: null, year: "2026", story: null };
+    add({ section: "groups", name: "Needs one detail, folded", roles: ["artist"], when: "Works missing a photo, size or price. Counts what is missing, however many works.", where: "Works",
+      render: () => shell("needs", <NeedsFace n={10} miss={{ price: 6, size: 3, photo: 1 }} pics={[IMG.field, IMG.garden, IMG.zizkov]} />) });
+    add({ section: "groups", name: "Mini checklist (one work)", roles: ["artist"], when: "Opened Needs group with 1-2 works, or a tapped dot row. Every line opens that row of the edit page.", where: "Works, Needs opened",
+      render: () => <div className="mx-auto w-full max-w-[400px]"><ChecklistCard id="x" title="Field in July" img={IMG.field} checks={CK} /></div> });
+    add({ section: "groups", name: "Dot rows (many works)", roles: ["artist"], when: "Opened Needs group with 3 or more works: seven dots per work, same order.", where: "Works, Needs opened",
+      render: () => <div className="mx-auto flex w-full max-w-[400px] flex-col gap-2 rounded-card bg-mango-soft p-3"><DotKey /><DotRow title="Field in July" img={IMG.field} checks={CK} /><DotRow title="Garden after rain" img={IMG.garden} checks={CK2} /></div> });
+    add({ section: "groups", name: "Reserved ticket", roles: ["artist"], when: "A buyer holds a work for 48 hours (Getting paid). The ring counts down; a tick once they say they paid.", where: "Works",
+      render: () => <div className="flex flex-col gap-4">{shell("reserved", <ReservedFace holds={[{ id: "h", title: "Morning on Žižkov", img: IMG.zizkov, price: "12 500 Kč", hours: 31, claimed: false }]} />)}{shell("reserved", <ReservedFace holds={[{ id: "h", title: "Field in July", img: IMG.field, price: "9 500 Kč", hours: 12, claimed: true }]} />)}</div> });
+    add({ section: "groups", name: "Ready to place: shelf", roles: ["artist"], when: "Works with photo, size and price. Total on offer in Kč.", where: "Works",
+      render: () => shell("available", <ShelfFace n={3} total="38 000 Kč" min="6 800 Kč" max="18 000 Kč" pics={[{ src: IMG.field, w: 40, h: 50 }, { src: IMG.garden, w: 70, h: 50 }, { src: IMG.zizkov, w: 30, h: 40 }]} />) });
+    add({ section: "groups", name: "On a wall + Sold", roles: ["artist"], when: "Side by side while both are folded. Wall: place and scans this week. Sold: this year in Kč, a bar per month.", where: "Works",
+      render: () => <div className="grid grid-cols-2 gap-3">{shell("wall", <WallFace n={3} place="Kavárna Mlýnek" places={1} scans={18} pics={[IMG.field, IMG.garden, IMG.zizkov]} />, "p-3.5")}{shell("sold", <SoldFace n={5} sum="86 000 Kč" months={[0, 0, 9800, 0, 0, 24000, 0, 0, 40000, 0, 12200, 0]} last="Last: Field in July · 3. 11." />, "p-3.5")}</div> });
+    add({ section: "groups", name: "In the studio + Archived", roles: ["artist"], when: "Ideas and works in progress; archived works as one quiet line.", where: "Works",
+      render: () => <div className="flex flex-col gap-3">{shell("studio", <StudioFace ideas={1} working={2} pics={[IMG.garden, IMG.zizkov]} />)}{shell("archived", <ArchivedFace n={2} pics={[IMG.field, IMG.garden]} />, "px-4 py-3.5")}</div> });
+    const T = ({ src, children, label }: { src: string; children?: React.ReactNode; label: React.ReactNode }) => (
+      <div className="flex flex-col gap-1"><span className="relative block"><span className="block aspect-[4/5] overflow-hidden rounded-control border-hair border-line">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={src} alt="" className="h-full w-full object-cover" /></span>{children}</span>{label}</div>
+    );
+    add({ section: "groups", name: "Mini widgets per work (opened groups)", roles: ["artist"], when: "Price tag (ready), scans (on a wall), clock (reserved), SOLD stamp + certificate (sold), stage (studio).", where: "Works, group opened",
+      render: () => (
+        <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
+          <T src={IMG.field} label={<span className="font-ui text-label font-semibold">Field in July</span>}><PriceTag price="9 500 Kč" /></T>
+          <T src={IMG.garden} label={<span className="font-ui text-label font-semibold">Garden</span>}><ScanBadge n={7} /></T>
+          <T src={IMG.zizkov} label={<span className="font-ui text-label font-semibold">Žižkov</span>}><HoldRing hours={31} size={52} className="absolute right-1.5 top-1.5" /></T>
+          <T src={IMG.field} label={<><span className="font-ui text-label font-semibold">Field</span><CertChip number="ART-2026-0014" /></>}><SoldStamp /></T>
+          <T src={IMG.garden} label={<><span className="font-ui text-label font-semibold">Garden</span><StageChip idea={false} /></>} />
+        </div>
+      ) });
 
     // Home rows
     const places = NEAR.map(n => ({ name: n.poster?.full_name || "" }));

@@ -8,22 +8,37 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import Link from "next/link";
 import { growTo } from "@/lib/grow";
 import { useRouter } from "next/navigation";
-import { Archive, BadgeCheck, Check, ChevronRight, Download, ImageIcon, LayoutGrid, List as ListIcon, Plus, X } from "lucide-react";
+import { Archive, ArrowRight, BadgeCheck, Check, ChevronRight, Download, ImageIcon, LayoutGrid, List as ListIcon, Plus, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ButtonLink, NeverEmpty, SearchField, Segmented, Skeleton, cn } from "@/components/ui";
 import { formatPrice } from "@/lib/artwork-stage";
-import { formatKc } from "@/lib/format";
+import { formatKc, shortDay } from "@/lib/format";
+import { loadStats } from "@/lib/labels";
+import type { ArtistHomeState } from "@/components/home/ArtistNextStep";
+import {
+  ArchivedFace, CertChip, ChecklistCard, DotKey, DotRow, HoldRing, Notches, NeedsFace, PriceTag, ReservedFace, ScanBadge, ShelfFace,
+  SHELL, SoldFace, SoldStamp, StageChip, StudioFace, WallFace, MUST, type CheckKey, type Checks, type Hold,
+} from "@/components/works/GroupWidgets";
 import { wallReady, type PlaceArtwork } from "@/lib/places";
 import { useT } from "@/lib/i18n";
 import type { MessageKey } from "@/i18n/en";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { useKept, useRefresh } from "@/lib/kept";
 
-type Work = PlaceArtwork & { year?: number | null; created_at: string; updated_at?: string | null };
+type Work = PlaceArtwork & { year?: number | null; description?: string | null; created_at: string; updated_at?: string | null };
+/** What the group widgets need besides the works themselves. */
+type Extra = {
+  months: number[]; lastSold: { title: string; date: string | null } | null;
+  sold: [string, { price: string | null; date: string | null; cert: string | null }][];
+  holds: (Hold & { artwork: string })[];
+  scans: [string, number][] | null;
+};
+const NO_EXTRA: Extra = { months: Array(12).fill(0), lastSold: null, sold: [], holds: [], scans: null };
 type GroupKey = "needs" | "available" | "wall" | "reserved" | "sold" | "studio" | "archived";
 type View = "grid" | "list";
 
-const ORDER: GroupKey[] = ["needs", "available", "wall", "reserved", "sold", "studio", "archived"];
+// Display order: what needs a hand first, then what is out working.
+const ORDER: GroupKey[] = ["needs", "reserved", "available", "wall", "sold", "studio", "archived"];
 const VIEW_KEY = "am_works_view";
 const OPEN_KEY = "am_works_open";
 
@@ -36,6 +51,20 @@ function groupOf(w: Work, onWall: Map<string, string>): GroupKey {
   if (st === "concept" || st === "in_progress") return "studio";
   if (!wallReady(w)) return "needs";
   return "available";
+}
+
+/** The mini checklist: each detail's value, or null when it's missing. */
+function checksOf(w: Work, t: (k: MessageKey, v?: Record<string, string | number>) => string): Checks {
+  const n = w.images?.length || 0;
+  return {
+    photo: n ? (n === 1 ? t("works.c.photo_one") : t("works.c.photo_n", { n })) : null,
+    size: sizeOf(w),
+    price: w.price != null ? formatPrice(w.price, w.currency) : w.wall_terms === "loan" ? t("works.c.loan") : null,
+    title: w.title && w.title !== "Untitled" ? w.title : null,
+    medium: w.medium || null,
+    year: w.year ? String(w.year) : null,
+    story: w.description ? t("works.c.story_yes") : null,
+  };
 }
 
 const sizeOf = (w: Work) => (w.width_cm && w.height_cm ? `${w.width_cm} × ${w.height_cm}` : null);
@@ -52,12 +81,15 @@ function parseQuery(q: string) {
 }
 
 export default function WorksPage() {
-  const { t, tn } = useT();
+  const { t, tn, locale } = useT();
   // Kept across tab switches (lib/kept): Works opens with what was there.
   const [works, setWorks] = useKept<Work[] | null>("works:list", null);
   const [wallPairs, setWallPairs] = useKept<[string, string][]>("works:wall", []);
   const onWall = useMemo(() => new Map(wallPairs), [wallPairs]);
   const [soldYear, setSoldYear] = useKept<number>("works:soldYear", 0);
+  const [extra, setExtra] = useKept<Extra>("works:extra", NO_EXTRA);
+  // Places that want art: known if Home has loaded (no extra load here).
+  const [home] = useKept<ArtistHomeState | null>("home:artist", null);
   const [view, setView] = useState<View>("grid");
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [q, setQ] = useState("");
@@ -78,9 +110,9 @@ export default function WorksPage() {
     if (!user) return;
     const yearStart = `${new Date().getFullYear()}-01-01`;
     const [{ data: ws }, { data: deals }, { data: sales }] = await Promise.all([
-      sb.from("artworks").select("id,title,images,medium,year,width_cm,height_cm,depth_cm,price,currency,status,wall_terms,user_id,created_at,updated_at").eq("user_id", user.id).order("created_at", { ascending: false }),
+      sb.from("artworks").select("id,title,images,medium,year,description,width_cm,height_cm,depth_cm,price,currency,status,wall_terms,user_id,created_at,updated_at").eq("user_id", user.id).order("created_at", { ascending: false }),
       sb.from("deals").select("artwork_ids,venue_id,status").eq("artist_id", user.id).eq("status", "signed"),
-      sb.from("sales").select("sale_price,currency,status,sale_date").eq("user_id", user.id).ilike("status", "completed").gte("sale_date", yearStart),
+      sb.from("sales").select("id,artwork_id,sale_price,currency,status,sale_date").eq("user_id", user.id).ilike("status", "completed").order("sale_date", { ascending: false }).limit(300),
     ]);
     // Which place each work hangs at (signed deals).
     const venueIds = Array.from(new Set((deals || []).map((d: any) => d.venue_id)));
@@ -92,9 +124,47 @@ export default function WorksPage() {
     const wall = new Map<string, string>();
     (deals || []).forEach((d: any) => (d.artwork_ids || []).forEach((id: string) => wall.set(id, names.get(d.venue_id) || "")));
     setWallPairs(Array.from(wall.entries()));
-    setSoldYear((sales || []).filter((s: any) => !s.currency || String(s.currency).toUpperCase() === "CZK").reduce((n: number, s: any) => n + (Number(s.sale_price) || 0), 0));
-    setWorks((ws || []) as Work[]);
-  }, [setWallPairs, setSoldYear, setWorks]);
+    const done = (sales || []) as any[];
+    const thisYear = done.filter(s => s.sale_date && s.sale_date >= yearStart && (!s.currency || String(s.currency).toUpperCase() === "CZK"));
+    setSoldYear(thisYear.reduce((n: number, s: any) => n + (Number(s.sale_price) || 0), 0));
+    const months = Array(12).fill(0);
+    thisYear.forEach(s => { months[new Date(s.sale_date).getMonth()] += Number(s.sale_price) || 0; });
+    const list = (ws || []) as Work[];
+    setWorks(list);
+    // The rest only dresses the widgets: if it fails, the page still works.
+    try {
+      const ids = list.map(w => w.id);
+      const titleOf = new Map(list.map(w => [w.id, w.title || ""]));
+      const [{ data: certs }, { data: holds }, { data: labels }] = await Promise.all([
+        sb.from("certificates").select("artwork_id,number").eq("artist_id", user.id).is("revoked_at", null),
+        sb.from("sales").select("id,artwork_id,sale_price,currency,reserved_until,buyer_claimed_at").eq("user_id", user.id).ilike("status", "pending").not("public_code", "is", null),
+        ids.length ? sb.from("wall_labels").select("id,artwork_id").in("artwork_id", ids) : Promise.resolve({ data: [] as any[] }),
+      ]);
+      const certOf = new Map(((certs || []) as any[]).map(c => [c.artwork_id, c.number as string]));
+      const soldMap = new Map<string, { price: string | null; date: string | null; cert: string | null }>();
+      done.forEach(s => { if (s.artwork_id && !soldMap.has(s.artwork_id)) soldMap.set(s.artwork_id, { price: formatPrice(s.sale_price, s.currency), date: s.sale_date, cert: certOf.get(s.artwork_id) || null }); });
+      const first = done.find(s => s.artwork_id && titleOf.has(s.artwork_id));
+      let scans: [string, number][] | null = null;
+      const ls = (labels || []) as { id: string; artwork_id: string }[];
+      if (ls.length) {
+        const rows = await loadStats(sb, ls.map(l => l.id));
+        const art = new Map(ls.map(l => [l.id, l.artwork_id]));
+        const week = Date.now() - 7 * 864e5;
+        const per: Record<string, number> = {};
+        rows.forEach(r => { if (r.action === "scan" && new Date(r.hour).getTime() > week) { const a = art.get(r.label_id)!; per[a] = (per[a] || 0) + r.n; } });
+        scans = ls.map(l => [l.artwork_id, per[l.artwork_id] || 0]);
+      }
+      setExtra({
+        months, sold: Array.from(soldMap.entries()), scans,
+        lastSold: first ? { title: titleOf.get(first.artwork_id) || "", date: first.sale_date || null } : null,
+        holds: ((holds || []) as any[]).map(h => {
+          const w = list.find(x => x.id === h.artwork_id);
+          return { id: h.id, artwork: h.artwork_id, title: w?.title || "", img: w?.images?.[0] || null, price: formatPrice(h.sale_price, h.currency),
+            hours: h.reserved_until ? (new Date(h.reserved_until).getTime() - Date.now()) / 36e5 : null, claimed: !!h.buyer_claimed_at };
+        }),
+      });
+    } catch { setExtra(e => ({ ...e, months })); }
+  }, [setWallPairs, setSoldYear, setWorks, setExtra]);
   useRefresh("works", load);
 
   const groups = useMemo(() => {
@@ -125,18 +195,62 @@ export default function WorksPage() {
     });
   }
 
-  function sub(k: GroupKey, list: Work[]): string {
+  const scanOf = useMemo(() => {
+    if (!extra.scans) return null;
+    const m = new Map<string, number>();
+    extra.scans.forEach(([id, n]) => m.set(id, (m.get(id) || 0) + n));
+    return m;
+  }, [extra.scans]);
+  const holdOf = useMemo(() => new Map(extra.holds.map(h => [h.artwork, h])), [extra.holds]);
+  const soldOf = useMemo(() => new Map(extra.sold), [extra.sold]);
+
+  /** The folded widget for a group. */
+  function face(k: GroupKey, list: Work[]): ReactNode {
+    const pics = list.map(w => w.images?.[0] || null);
+    if (k === "needs") {
+      const miss: Partial<Record<CheckKey, number>> = {};
+      list.forEach(w => { const c = checksOf(w, t); MUST.forEach(m => { if (c[m] == null) miss[m] = (miss[m] || 0) + 1; }); });
+      return <NeedsFace n={list.length} miss={miss} pics={pics} />;
+    }
+    if (k === "reserved") {
+      const holds: Hold[] = list.map(w => holdOf.get(w.id) || { id: w.id, title: w.title || t("works.untitled"), img: w.images?.[0] || null, price: formatPrice(w.price, w.currency), hours: null, claimed: false });
+      holds.sort((a, b) => Number(b.claimed) - Number(a.claimed) || (a.hours ?? 1e9) - (b.hours ?? 1e9));
+      return <ReservedFace holds={holds} />;
+    }
+    if (k === "available") {
+      const czk = list.filter(w => w.price != null && (!w.currency || w.currency.toUpperCase() === "CZK")).map(w => Number(w.price));
+      const sum = czk.reduce((n, x) => n + x, 0);
+      return <ShelfFace n={list.length} total={sum ? formatKc(sum) : null} min={czk.length ? formatKc(Math.min(...czk)) : null} max={czk.length ? formatKc(Math.max(...czk)) : null}
+        pics={list.map(w => ({ src: w.images?.[0] || null, w: w.width_cm, h: w.height_cm }))} />;
+    }
     if (k === "wall") {
       const per: Record<string, number> = {};
       list.forEach(w => { const p = onWall.get(w.id) || "—"; per[p] = (per[p] || 0) + 1; });
-      return Object.entries(per).map(([p, n]) => `${p} ${n}`).join(" · ");
+      const top = Object.entries(per).sort((a, b) => b[1] - a[1])[0]?.[0] || "—";
+      const scans = scanOf ? list.reduce((n, w) => n + (scanOf.get(w.id) || 0), 0) : null;
+      return <WallFace n={list.length} place={top} places={Object.keys(per).length} scans={scans} pics={pics} />;
     }
-    if (k === "reserved" && list[0]) return list.length === 1 ? (list[0].title || t("works.untitled")) : list.slice(0, 2).map(w => w.title).join(", ");
     if (k === "sold") {
-      const bits = [soldYear > 0 ? t("works.g.sold_year", { sum: formatKc(soldYear) || "" }) : null, list[0] ? t("works.g.sold_last", { title: list[0].title || t("works.untitled") }) : null];
-      return bits.filter(Boolean).join(" · ");
+      const last = extra.lastSold || (list[0] ? { title: list[0].title || t("works.untitled"), date: null } : null);
+      return <SoldFace n={list.length} sum={soldYear > 0 ? formatKc(soldYear) : null} months={extra.months}
+        last={last ? t("works.w.last", { title: last.title, date: last.date ? shortDay(last.date, locale) : "" }).replace(/ · $/, "") : null} />;
     }
-    return t(`works.g.${k}_sub` as MessageKey);
+    if (k === "studio") {
+      const ideas = list.filter(w => (w.status || "").toLowerCase() === "concept");
+      const working = list.filter(w => (w.status || "").toLowerCase() !== "concept");
+      return <StudioFace ideas={ideas.length} working={working.length} pics={working.map(w => w.images?.[0] || null)} />;
+    }
+    return <ArchivedFace n={list.length} pics={pics} />;
+  }
+
+  /** What's under the face when a group opens: a mini widget per work. */
+  function tile(k: GroupKey, w: Work): { overlay?: ReactNode; below?: ReactNode; href?: string } {
+    if (k === "available") { const p = formatPrice(w.price, w.currency); return { overlay: p ? <PriceTag price={p} /> : undefined, below: <TileLine>{[sizeOf(w), w.year].filter(Boolean).join(" · ")}</TileLine> }; }
+    if (k === "wall") { const n = scanOf?.get(w.id); return { overlay: n != null ? <ScanBadge n={n} /> : undefined, below: <TileLine>{onWall.get(w.id)}</TileLine> }; }
+    if (k === "reserved") { const h = holdOf.get(w.id); return { overlay: h ? <HoldRing hours={h.claimed ? null : h.hours} size={52} className="absolute right-1.5 top-1.5" /> : undefined, below: <TileLine>{[h?.price || formatPrice(w.price, w.currency), h?.claimed ? t("works.w.says_paid") : null].filter(Boolean).join(" · ")}</TileLine>, href: "/dashboard/sales" }; }
+    if (k === "sold") { const s = soldOf.get(w.id); return { overlay: <SoldStamp />, below: <>{s && <TileLine>{[s.price, s.date ? shortDay(s.date, locale) : null].filter(Boolean).join(" · ")}</TileLine>}{s?.cert && <CertChip number={s.cert} />}</> }; }
+    if (k === "studio") return { below: <StageChip idea={(w.status || "").toLowerCase() === "concept"} />, href: `/dashboard/artworks/${w.id}/edit?pane=status&from=works` };
+    return {};
   }
 
   const available = groups.available.length;
@@ -224,10 +338,22 @@ export default function WorksPage() {
               )}
             </section>
           ) : (
-            <div className="am-stagger flex flex-col gap-3">
-              {ORDER.filter(k => groups[k].length).map(k => (
-                <Group key={k} k={k} list={groups[k]} sub={sub(k, groups[k])} open={!!open[k] || (pick.on && groups[k].some(w => pick.has(w.id)))} onToggle={() => toggle(k)} view={view} pick={pick} />
-              ))}
+            <div className="am-stagger grid grid-cols-2 gap-3">
+              {ORDER.filter(k => groups[k].length).map(k => {
+                const isOpen = !!open[k] || (pick.on && groups[k].some(w => pick.has(w.id)));
+                // On a wall and Sold sit side by side while both are folded.
+                const half = (k === "wall" || k === "sold") && groups.wall.length > 0 && groups.sold.length > 0 && !open.wall && !open.sold;
+                const near = home?.near?.length ?? null;
+                return (
+                  <Group key={k} k={k} list={groups[k]} face={face(k, groups[k])} tile={w => tile(k, w)} checks={w => checksOf(w, t)} half={half}
+                    open={isOpen} onToggle={() => toggle(k)} view={view} pick={pick}
+                    after={k === "available" ? (
+                      <Link href="/dashboard/places" className="am-press mx-4 mb-4 inline-flex w-fit items-center gap-2 rounded-pill border-outline border-ink bg-mango px-3.5 py-2 font-ui text-label font-bold text-on-mango sm:mx-5">
+                        {near ? tn("works.w.places_want", near) : t("works.w.where_go")} <ArrowRight size={16} aria-hidden />
+                      </Link>
+                    ) : null} />
+                );
+              })}
             </div>
           )}
         </>
@@ -259,7 +385,7 @@ function BarBtn({ icon, label, onClick }: { icon: ReactNode; label: string; onCl
 type Pick = { on: boolean; has: (id: string) => boolean; start: (id: string) => void; toggle: (id: string) => void };
 
 /** Press and hold (450 ms) to start picking; while picking, a tap ticks instead of opening. */
-function usePress(id: string, pick: Pick) {
+function usePress(id: string, pick: Pick, href?: string) {
   const router = useRouter();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fired = useRef(false);
@@ -270,6 +396,7 @@ function usePress(id: string, pick: Pick) {
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
     onClick: (e: React.MouseEvent) => {
       if (fired.current || pick.on) { e.preventDefault(); if (!fired.current) pick.toggle(id); fired.current = false; return; }
+      if (href) return; // a plain link (edit row, Sales)
       growTo(e, router, `/dashboard/artworks/${id}`, e.currentTarget.querySelector("[data-thumb]"));
     },
   };
@@ -284,81 +411,96 @@ function Tick({ on }: { on: boolean }) {
   );
 }
 
-function GridItem({ w, pick }: { w: Work; pick: Pick }) {
+function TileLine({ children }: { children: ReactNode }) {
+  return children ? <span className="truncate font-ui text-caption text-fg-2">{children}</span> : null;
+}
+
+function GridItem({ w, pick, overlay, below, href, dashed, grey }: { w: Work; pick: Pick; overlay?: ReactNode; below?: ReactNode; href?: string; dashed?: boolean; grey?: boolean }) {
   const { t } = useT();
-  const press = usePress(w.id, pick);
+  const press = usePress(w.id, pick, href);
   const on = pick.has(w.id);
   return (
     <li>
-      <Link href={`/dashboard/artworks/${w.id}`} {...press} aria-pressed={pick.on ? on : undefined}
-        className={cn("am-press group flex select-none flex-col gap-1.5 transition-transform duration-fast [-webkit-touch-callout:none]", on && "scale-[1.02]")}>
+      <Link href={href || `/dashboard/artworks/${w.id}`} {...press} aria-pressed={pick.on ? on : undefined}
+        className={cn("am-press group flex select-none flex-col gap-1 transition-transform duration-fast [-webkit-touch-callout:none]", on && "scale-[1.02]")}>
         <span className="relative block">
-          <Thumb src={w.images?.[0]} className={cn("aspect-[4/5] w-full rounded-control transition-shadow duration-fast", on && "border-outline border-ink shadow-hard-2")} />
+          <Thumb src={w.images?.[0]} className={cn("aspect-[4/5] w-full rounded-control transition-shadow duration-fast",
+            dashed && "border-2 border-dashed !border-fg-3 opacity-75", grey && "opacity-60 grayscale", on && "border-outline border-ink shadow-hard-2")} />
+          {!pick.on && overlay}
           {pick.on && <Tick on={on} />}
         </span>
         <span className="truncate font-ui text-label font-semibold text-fg">{w.title || t("works.untitled")}</span>
+        {below}
       </Link>
     </li>
   );
 }
 
-function Group({ k, list, sub, open, onToggle, view, pick }: { k: GroupKey; list: Work[]; sub: string; open: boolean; onToggle: () => void; view: View; pick: Pick }) {
+
+function Group({ k, list, face, tile, checks, half, after, open, onToggle, view, pick }: {
+  k: GroupKey; list: Work[]; face: ReactNode; tile: (w: Work) => { overlay?: ReactNode; below?: ReactNode; href?: string };
+  checks: (w: Work) => Checks; half: boolean; after?: ReactNode; open: boolean; onToggle: () => void; view: View; pick: Pick;
+}) {
   const { t } = useT();
   const [all, setAll] = useState(false);
-  const shown = all ? list : list.slice(0, view === "grid" ? 6 : 6);
+  const [one, setOne] = useState<string | null>(null);
+  const shown = all ? list : list.slice(0, 6);
   return (
-    <section className={cn("overflow-hidden rounded-card bg-surface transition-[border-color,box-shadow] duration-fast",
-      open ? "border-outline border-ink shadow-hard-1" : "border-hair border-line")}>
-      <button type="button" onClick={onToggle} aria-expanded={open} className="am-press flex w-full items-center gap-3 px-4 py-4 text-left sm:px-5">
-        <ChevronRight size={20} aria-hidden className={cn("shrink-0 text-fg transition-transform duration-200", open && "rotate-90")} />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="font-ui text-h3 font-bold text-fg">{t(`works.g.${k}` as MessageKey)} <span className="font-semibold text-fg-3">{list.length}</span></span>
-          {sub && <span className="font-ui text-body-sm text-fg-3">{sub}</span>}
-        </span>
-        {!open && <Stack list={list} />}
+    <section className={cn("relative rounded-card transition-[box-shadow] duration-fast", SHELL[k], half ? "col-span-1" : "col-span-2",
+      k !== "reserved" && "overflow-hidden", open && k !== "needs" && k !== "sold" && "shadow-hard-1")}>
+      {k === "reserved" && <Notches />}
+      <button type="button" onClick={onToggle} aria-expanded={open} aria-label={`${t(`works.g.${k}` as MessageKey)}, ${list.length}`}
+        className={cn("am-press relative block w-full text-left", k === "archived" ? "px-4 py-3.5" : half ? "p-3.5" : "p-4 sm:p-5")}>
+        {face}
+        {k !== "archived" && <ChevronRight size={18} aria-hidden className={cn("absolute right-3 top-3.5 transition-transform duration-200", k === "sold" ? "text-line-strong" : "text-fg-3", open && "rotate-90")} />}
       </button>
+      {after}
       {/* Folds open and shut (200 ms) instead of popping. */}
       <div className={cn("grid transition-[grid-template-rows] duration-200 ease-out", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}
         aria-hidden={!open} {...(!open ? ({ inert: "" } as object) : {})}>
         <div className="min-h-0 overflow-hidden">
-        <div className={cn("px-4 pb-4 transition-opacity duration-200 sm:px-5", open ? "opacity-100" : "opacity-0")}>
+        <div className={cn("transition-opacity duration-200", open ? "opacity-100" : "opacity-0", k === "sold" ? "mx-3 mb-3 rounded-control bg-surface p-3 text-fg" : "px-4 pb-4 sm:px-5")}>
           {k === "needs" ? (
-            <ul className="flex flex-col gap-3">
-              {list.map(w => <NeedsRow key={w.id} w={w} />)}
+            list.length <= 2 ? (
+              <div className="flex flex-col gap-3">{list.map(w => <ChecklistCard key={w.id} id={w.id} title={w.title || t("works.untitled")} img={w.images?.[0]} checks={checks(w)} />)}</div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <DotKey />
+                {shown.map(w => (
+                  <div key={w.id} className="flex flex-col gap-2">
+                    <DotRow title={w.title || t("works.untitled")} img={w.images?.[0]} checks={checks(w)} open={one === w.id} onToggle={() => setOne(o => (o === w.id ? null : w.id))} />
+                    {one === w.id && <div className="am-tab-in"><ChecklistCard id={w.id} title={w.title || t("works.untitled")} img={w.images?.[0]} checks={checks(w)} /></div>}
+                  </div>
+                ))}
+              </div>
+            )
+          ) : k === "archived" ? (
+            <ul className="flex flex-col gap-2">
+              {shown.map(w => (
+                <li key={w.id}><Link href={`/dashboard/artworks/${w.id}`} className="am-press flex items-center gap-3 rounded-control bg-surface p-2">
+                  <Thumb src={w.images?.[0]} className="h-12 w-10 rounded-chip opacity-60 grayscale" />
+                  <span className="min-w-0 flex-1 truncate font-ui text-label font-semibold text-fg">{w.title || t("works.untitled")}</span>
+                  <span className="shrink-0 font-ui text-caption font-bold text-fg-2">{w.year || ""}</span>
+                </Link></li>
+              ))}
             </ul>
           ) : view === "grid" ? (
-            <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
-              {shown.map(w => <GridItem key={w.id} w={w} pick={pick} />)}
+            <ul className={cn("grid gap-x-2.5 gap-y-3", k === "reserved" ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6")}>
+              {shown.map(w => { const x = tile(w); return <GridItem key={w.id} w={w} pick={pick} overlay={x.overlay} below={x.below} href={x.href} dashed={k === "studio"} />; })}
             </ul>
           ) : (
             <ul className="flex flex-col border-t-hair border-line">
               {shown.map(w => <WorkRow key={w.id} w={w} pick={pick} />)}
             </ul>
           )}
-          {k !== "needs" && list.length > shown.length && (
+          {k === "studio" && open && <p className="mt-3 font-ui text-body-sm text-fg-2">{t("works.w.studio_hint")}</p>}
+          {list.length > shown.length && (
             <button type="button" onClick={() => setAll(true)} className="am-press mt-3 font-ui text-control font-bold text-fg">{t("common.show_all", { n: list.length })}</button>
           )}
         </div>
         </div>
       </div>
     </section>
-  );
-}
-
-function NeedsRow({ w }: { w: Work }) {
-  const { t } = useT();
-  const what = [!w.images?.length && t("next.missing_photo"), !(w.width_cm && w.height_cm) && t("next.missing_size"), w.wall_terms !== "loan" && w.price == null && t("next.missing_price")].filter(Boolean)[0] as string;
-  return (
-    <li className="flex items-center gap-3">
-      <Link href={`/dashboard/artworks/${w.id}`} className="flex min-w-0 flex-1 items-center gap-3">
-        <Thumb src={w.images?.[0]} className="h-14 w-14 rounded-control" />
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate font-ui text-body font-semibold text-fg">{w.title || t("works.untitled")}</span>
-          <span className="font-ui text-body-sm text-fg-3">{t("works.fix_sub", { what: what || "" })}</span>
-        </span>
-      </Link>
-      <ButtonLink href={`/dashboard/artworks/new?finish=${w.id}`} variant="secondary" className="am-press shrink-0 shadow-hard-1">{t("works.fix")}</ButtonLink>
-    </li>
   );
 }
 
@@ -383,15 +525,6 @@ function WorkRow({ w, badge, pick }: { w: Work; badge?: GroupKey; pick: Pick }) 
           badge === "available" ? "bg-ok-well text-ok" : badge === "sold" ? "bg-ink text-surface" : "bg-sunken text-fg-2")}>{t(`works.g.${badge}` as MessageKey)}</span>}
       </Link>
     </li>
-  );
-}
-
-function Stack({ list }: { list: Work[] }) {
-  const pics = list.slice(0, 3);
-  return (
-    <span aria-hidden className="flex shrink-0 -space-x-3">
-      {pics.map(w => <Thumb key={w.id} src={w.images?.[0]} className="h-12 w-11 rounded-chip ring-2 ring-surface" />)}
-    </span>
   );
 }
 

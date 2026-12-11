@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, Section } from "@/components/legal/LegalPage";
-import { LAST_UPDATED, MIN_AGE, OPERATOR } from "@/lib/legal";
+import { LAST_UPDATED, MIN_AGE, OPERATOR, OPERATOR_LINE } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "Terms",
@@ -17,7 +17,7 @@ export default function TermsPage() {
     >
       <Section title="Who you're dealing with">
         <p>
-          Artomango is run by <strong>{OPERATOR.name}</strong>, IČO {OPERATOR.companyId}, {OPERATOR.address},{" "}
+          Artomango is run by <strong>{OPERATOR_LINE}</strong>,{" "}
           <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a>. These terms follow Czech law.
         </p>
       </Section>

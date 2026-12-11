@@ -5,7 +5,7 @@
 // line, a sheet opens with just that, Save, done: it is saved right away and
 // the line shows the new value. Same pattern as Your site and You.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   BookText, Brush, CalendarDays, CircleDollarSign, FileDigit, Frame, Hash, ImagePlus, Layers, Lock, Ruler, Shield, Store, Tag, Type, X,
 } from "lucide-react";
@@ -31,6 +31,7 @@ type Private = { notes: string | null; digital_file_url: string | null; material
 type Pane = null | "title" | "kind" | "medium" | "year" | "size" | "story" | "price" | "status" | "wall" | "edition" | "file" | "where" | "private";
 
 const CURRENCIES = ["CZK", "EUR", "USD"];
+const PANES: Pane[] = ["title", "kind", "medium", "year", "size", "story", "price", "status", "wall", "edition", "file", "where", "private"];
 const STATUS_KEYS = [...STAGES.map(s => s.key), "archived"];
 const num = (v: string) => (v.trim() === "" || isNaN(Number(v.replace(",", "."))) ? null : Number(v.replace(",", ".")));
 const str = (v: number | null | undefined) => (v == null ? "" : String(v));
@@ -45,6 +46,13 @@ export default function EditArtworkPage() {
   const [pane, setPane] = useState<Pane>(null);
   const [uploading, setUploading] = useState(0);
   const file = useRef<HTMLInputElement>(null);
+  const router = useRouter();
+  const photos = useRef<HTMLElement>(null);
+  const [glowPhotos, setGlowPhotos] = useState(false);
+  // Opened from a Works checklist line (?pane=size&from=works): that line's
+  // sheet is already up; after Save, back to Works.
+  const deep = useRef<{ pane: Pane | "photos"; back: boolean } | null>(null);
+  const saved = useRef(false);
 
   useEffect(() => {
     if (!id) return;
@@ -52,6 +60,14 @@ export default function EditArtworkPage() {
     sb.from("artworks").select("*").eq("id", id).single().then(async ({ data }) => {
       if (!data) { setMissing(true); return; }
       setW(data as Work);
+      const q = new URLSearchParams(window.location.search);
+      const want = q.get("pane") as Pane | "photos" | null;
+      if (want) {
+        deep.current = { pane: want, back: q.get("from") === "works" };
+        if (want === "photos") {
+          setTimeout(() => { photos.current?.scrollIntoView({ behavior: "smooth", block: "center" }); setGlowPhotos(true); setTimeout(() => setGlowPhotos(false), 1600); }, 300);
+        } else if (PANES.includes(want)) setPane(want);
+      }
       const p = await loadPrivate(sb, data.id, data);
       setPv({ notes: p.notes ?? null, digital_file_url: p.digital_file_url ?? null, materials_cost: p.materials_cost ?? null, time_spent: p.time_spent ?? null });
     });
@@ -64,6 +80,7 @@ export default function EditArtworkPage() {
     setW({ ...w, ...patch });
     const { error } = await createClient().from("artworks").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", w.id);
     if (error) { setW(before); toast({ title: t("common.try_again"), tone: "plain" }); return false; }
+    saved.current = true;
     return true;
   }
   async function savePv(patch: Partial<Private>) {
@@ -112,6 +129,14 @@ export default function EditArtworkPage() {
     </div>
   );
 
+  /** Closing a sheet. The one Works opened, once saved, goes back to Works. */
+  function close() {
+    setPane(null);
+    const d = deep.current;
+    if (d && d.back && pane === d.pane && saved.current) { deep.current = null; router.back(); }
+    else if (d && pane === d.pane) deep.current = null;
+  }
+
   const icon = (I: typeof Type) => <RowIcon><I size={18} aria-hidden /></RowIcon>;
   const empty = (k: MessageKey) => <span className="text-fg-3">{t(k)}</span>;
 
@@ -123,7 +148,7 @@ export default function EditArtworkPage() {
       </header>
 
       {/* Photos */}
-      <section aria-label={t("ed.photos")} className="flex flex-col gap-2">
+      <section ref={photos} aria-label={t("ed.photos")} className={cn("flex flex-col gap-2 rounded-card transition-shadow duration-500", glowPhotos && "shadow-[0_0_0_4px_var(--color-mango)]")}>
         <div className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
           {images.map((src, i) => (
             <div key={src} className="relative h-28 w-24 shrink-0 snap-start overflow-hidden rounded-control border-outline border-ink bg-sunken">
@@ -173,32 +198,32 @@ export default function EditArtworkPage() {
       </ListSection>
 
       {/* ── One sheet per line ── */}
-      <TextSheet open={pane === "title"} onClose={() => setPane(null)} title={t("ed.title")} value={w.title || ""} placeholder={t("ed.title_ph")} max={200}
+      <TextSheet open={pane === "title"} onClose={close} title={t("ed.title")} value={w.title || ""} placeholder={t("ed.title_ph")} max={200}
         onSave={v => save({ title: v.trim() || "Untitled" })} />
-      <TextSheet open={pane === "medium"} onClose={() => setPane(null)} title={t("ed.medium")} value={w.medium || ""} placeholder="Oil on canvas" max={120}
+      <TextSheet open={pane === "medium"} onClose={close} title={t("ed.medium")} value={w.medium || ""} placeholder="Oil on canvas" max={120}
         chips={["Oil on canvas", "Acrylic", "Watercolour", "Ink on paper", "Photography"]} onSave={v => save({ medium: v.trim() || null })} />
-      <TextSheet open={pane === "year"} onClose={() => setPane(null)} title={t("ed.year")} value={str(w.year)} placeholder={String(new Date().getFullYear())} numeric
+      <TextSheet open={pane === "year"} onClose={close} title={t("ed.year")} value={str(w.year)} placeholder={String(new Date().getFullYear())} numeric
         chips={[String(new Date().getFullYear()), String(new Date().getFullYear() - 1)]} onSave={v => save({ year: num(v) })} />
-      <TextSheet open={pane === "story"} onClose={() => setPane(null)} title={t("ed.story")} hint={t("ed.story_hint")} value={w.description || ""} placeholder={t("ed.story_ph")} long max={4000}
+      <TextSheet open={pane === "story"} onClose={close} title={t("ed.story")} hint={t("ed.story_hint")} value={w.description || ""} placeholder={t("ed.story_ph")} long max={4000}
         onSave={v => save({ description: v.trim() || null })} />
-      <TextSheet open={pane === "where"} onClose={() => setPane(null)} title={t("ed.where")} hint={t("ed.where_hint")} value={w.location_name || ""} placeholder={t("ed.where_ph")} max={200}
+      <TextSheet open={pane === "where"} onClose={close} title={t("ed.where")} hint={t("ed.where_hint")} value={w.location_name || ""} placeholder={t("ed.where_ph")} max={200}
         onSave={v => save({ location_name: v.trim() || null })} />
 
-      <ChoiceSheet open={pane === "kind"} onClose={() => setPane(null)} title={t("ed.kind")} value={kind.key}
+      <ChoiceSheet open={pane === "kind"} onClose={close} title={t("ed.kind")} value={kind.key}
         options={ART_TYPES.map(k => ({ key: k.key, label: t(`ed.kind.${k.key}` as MessageKey) }))}
         onPick={k => save({ art_type: k as ArtType })} />
-      <ChoiceSheet open={pane === "status"} onClose={() => setPane(null)} title={t("ed.status")} hint={t("ed.status_hint")} value={w.status === "archived" ? "archived" : toStageKey(w.status)}
+      <ChoiceSheet open={pane === "status"} onClose={close} title={t("ed.status")} hint={t("ed.status_hint")} value={w.status === "archived" ? "archived" : toStageKey(w.status)}
         options={STATUS_KEYS.map(k => ({ key: k, label: t(`ed.st.${k}` as MessageKey) }))}
         onPick={k => save({ status: k })} />
-      <ChoiceSheet open={pane === "wall"} onClose={() => setPane(null)} title={t("ed.wall")} hint={t("ed.wall_hint")} value={w.wall_terms || ""}
+      <ChoiceSheet open={pane === "wall"} onClose={close} title={t("ed.wall")} hint={t("ed.wall_hint")} value={w.wall_terms || ""}
         options={[...WALL_TERMS.map(x => ({ key: x.key, label: t(`ed.wall.${x.key}` as MessageKey) })), { key: "", label: t("ed.wall_off") }]}
         onPick={k => save({ wall_terms: k || null })} />
 
-      <SizeSheet open={pane === "size"} onClose={() => setPane(null)} w={w} onSave={p => save(p)} />
-      <PriceSheet open={pane === "price"} onClose={() => setPane(null)} w={w} onSave={p => save(p)} />
-      <EditionSheet open={pane === "edition"} onClose={() => setPane(null)} w={w} onSave={p => save(p)} />
-      <FileSheet open={pane === "file"} onClose={() => setPane(null)} w={w} pv={pv} onSave={(p, q) => Promise.all([save(p), savePv(q)]).then(r => r.every(Boolean))} />
-      <PrivateSheet open={pane === "private"} onClose={() => setPane(null)} pv={pv} onSave={q => savePv(q)} />
+      <SizeSheet open={pane === "size"} onClose={close} w={w} onSave={p => save(p)} />
+      <PriceSheet open={pane === "price"} onClose={close} w={w} onSave={p => save(p)} />
+      <EditionSheet open={pane === "edition"} onClose={close} w={w} onSave={p => save(p)} />
+      <FileSheet open={pane === "file"} onClose={close} w={w} pv={pv} onSave={(p, q) => Promise.all([save(p), savePv(q)]).then(r => r.every(Boolean))} />
+      <PrivateSheet open={pane === "private"} onClose={close} pv={pv} onSave={q => savePv(q)} />
     </div>
   );
 }

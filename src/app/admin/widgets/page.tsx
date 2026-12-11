@@ -4,7 +4,7 @@
 // Each widget is the real component (change it in the app, it changes here),
 // fed made-up data from ./samples.ts. Nothing is read or saved.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { CalendarDays, Check, Images, MapPin, Plus, RotateCcw, ScanLine, Store } from "lucide-react";
+import { Check, Images, MapPin, Plus, RotateCcw, Store } from "lucide-react";
 import AdminFrame from "../AdminFrame";
 import { Avatar, ButtonLink, Chip, ListSection, NeverEmpty, Row, RowIcon, Segmented, cn } from "@/components/ui";
 import { ArtistNextStep } from "@/components/home/ArtistNextStep";
@@ -12,6 +12,7 @@ import { NextStepCard } from "@/components/home/NextStepCard";
 import { VenueNextDeal, SetupNext } from "@/app/dashboard/home/VenueHome";
 import { CuratorNextStep } from "@/app/dashboard/home/CuratorHome";
 import { DealPins } from "@/components/inbox/DealPins";
+import { CalendarWidget, PlacesWidget, WeekWidget } from "@/components/home/HomeWidgets";
 import { WorkStatusLine } from "@/components/works/WorkStatusLine";
 import { MomentCard, ToastCard } from "@/components/journey/JourneyProvider";
 import { HintCard } from "@/components/journey/Hint";
@@ -19,17 +20,19 @@ import { SceneCard } from "@/app/dashboard/scene/SceneCard";
 import { ProjectCard } from "@/app/dashboard/projects/ProjectCard";
 import { WallArt } from "@/components/places/WallArt";
 import { LocaleOverride, useT, type Locale } from "@/lib/i18n";
-import { formatDay, shortDay } from "@/lib/format";
+import { shortDay } from "@/lib/format";
+import { localDay } from "@/lib/dates";
 import { ARTIST_STATES, CURATOR_STATES, IMG, NEAR, OPEN_CALL, PINS, PROJECTS, SOON, VENUE_DEALS, VENUE_SETUP } from "./samples";
 
 type Role = "artist" | "venue" | "curator" | "visitor";
+const TODAY = localDay();
 const ROLE_LABEL: Record<Role, string> = { artist: "Artists", venue: "Venues", curator: "Curators", visitor: "Visitors" };
 
 const SECTIONS = [
   { id: "turn", title: "Your turn cards", line: "The one card at the top of Home. It always shows the single most important next step." },
   { id: "deals", title: "Deal reminders", line: "Deals waiting on this person, pinned at the top of Inbox with the 4-step track." },
   { id: "work", title: "Work details", line: "The line on a work's page that says where it stands, or what to add before places can say yes." },
-  { id: "rows", title: "Home rows", line: "The quiet rows under the Your turn card. Each leads to one tab." },
+  { id: "rows", title: "Home widgets", line: "The small widgets under the Your turn card. Each is shaped like what it is and leads to one tab." },
   { id: "cards", title: "Cards in lists", line: "How posts and projects look in their lists." },
   { id: "toasts", title: "Notes after a move", line: "A small note at the bottom after someone does something: what happened, what's next. Some have Undo." },
   { id: "moments", title: "Celebrations", line: "Shown once, at a real milestone. If it isn't the first time, a note shows instead." },
@@ -205,21 +208,33 @@ function useSpecs(): Spec[] {
       render: () => <WorkStatusLine {...w} sold missing={[]} /> });
 
     // Home rows
-    add({ section: "rows", name: "Artist Home rows", roles: ["artist"], when: "Under the Your turn card. Each row says what's new, or where to start.", where: "Home",
+    const places = NEAR.map(n => ({ name: n.poster?.full_name || "" }));
+    add({ section: "rows", name: "Artist Home widgets", roles: ["artist"], when: "Under the Your turn card: places near you, the next date, and this week's scans.", where: "Home",
       render: () => (
-        <ListSection>
-          <Row lead={mangoIcon(MapPin)} title={tn("home.places", NEAR.length)} sub={t("home.places_newest", { name: "Kavárna Mlýnek, Letná" })} href="#" />
-          <Row lead={mangoIcon(CalendarDays)} title={`${formatDay(SOON, locale)} · Hanging at Kavárna Mlýnek`} sub={t("home.cal_next")} href="#" />
-          <Row lead={mangoIcon(ScanLine)} title={t("home.week", { scans: 14, taps: 3 })} sub={t("home.week_top", { place: "Kavárna Mlýnek" })} href="#" />
-        </ListSection>
+        <div className="flex flex-col gap-3">
+          <PlacesWidget count={NEAR.length} places={places} city="Prague" href="#" />
+          <div className="grid grid-cols-2 gap-3">
+            <CalendarWidget next={{ title: "Hanging at Kavárna Mlýnek", start_date: SOON, start_time: "17:00", all_day: false }} href="#" />
+            <WeekWidget hasLabels scans={14} taps={3} days={[1, 0, 3, 2, 0, 5, 3]} top="Kavárna Mlýnek" href="#" />
+          </div>
+        </div>
       ) });
-    add({ section: "rows", name: "Artist Home rows, nothing yet", roles: ["artist"], when: "A new artist: every row points to a first step.", where: "Home",
+    add({ section: "rows", name: "Artist Home widgets, nothing yet", roles: ["artist"], when: "A new artist: each widget shows its empty shape and points to a first step.", where: "Home",
       render: () => (
-        <ListSection>
-          <Row lead={mangoIcon(MapPin)} title={t("home.places_none")} sub={t("home.places_none_sub")} href="#" />
-          <Row lead={mangoIcon(CalendarDays)} title={t("home.cal_none")} sub={t("home.cal_none_sub")} href="#" />
-          <Row lead={mangoIcon(ScanLine)} title={t("home.week_none")} sub={t("home.week_none_sub")} href="#" />
-        </ListSection>
+        <div className="flex flex-col gap-3">
+          <PlacesWidget count={0} places={[]} city="Prague" href="#" />
+          <div className="grid grid-cols-2 gap-3">
+            <CalendarWidget next={null} href="#" />
+            <WeekWidget hasLabels={false} scans={0} taps={0} href="#" />
+          </div>
+        </div>
+      ) });
+    add({ section: "rows", name: "Artist Home widgets, quiet week", roles: ["artist"], when: "Labels are out but nobody scanned yet. Something happens today.", where: "Home",
+      render: () => (
+        <div className="grid grid-cols-2 gap-3">
+          <CalendarWidget next={{ title: "Open call deadline: Paper and Light", start_date: TODAY, start_time: null, all_day: true }} href="#" />
+          <WeekWidget hasLabels scans={0} taps={0} days={[0, 0, 0, 0, 0, 0, 0]} href="#" />
+        </div>
       ) });
     add({ section: "rows", name: "Venue Home rows", roles: ["venue"], when: "Works the venue could hang, and its open call.", where: "Home",
       render: () => (

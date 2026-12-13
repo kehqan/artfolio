@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { peek, useKept, useRefresh } from "@/lib/kept";
 import Link from "next/link";
-import { ArrowRight, Check, Crosshair, ImageOff, MapPin, MessageSquare, Plus, Send, Store } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, Crosshair, ImageOff, MapPin, MessageSquare, Plus, Send, Store } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import MessageModal from "@/components/MessageModal";
 import { OfferWorkModal, type OfferTarget } from "@/components/OfferWorkModal";
@@ -20,15 +20,12 @@ import {
 import { type FeedItem, deleteItem, isLive, isPast, loadFeed, wallDetails, wallTermsLine, wantsArt, wantsPlace, whenLine } from "../scene/feed";
 import { SceneDetail } from "../scene/SceneDetail";
 import { WallArt } from "@/components/places/WallArt";
-import { SceneMap } from "../scene/SceneMap";
 import { PostFlow } from "../scene/PostFlow";
 import { type Project, PROJECT_COLS, KIND_SHORT, dateLine, placeLine, publicProjectHref } from "@/lib/projects";
 import { useT } from "@/lib/i18n";
 import { formatDay } from "@/lib/format";
-import { Map as MapIcon, List as ListIcon } from "lucide-react";
 import { type PlaceArtwork, WALL_LABEL, cityOf, isSold, missingForWall, sameCity, wallReady, workLine } from "@/lib/places";
 
-type View = "list" | "map";
 type Scope = "near" | "everywhere" | "here";
 type Spot = { lat: number; lng: number };
 type Artist = { id: string; full_name?: string; avatar_url?: string; location?: string; username?: string };
@@ -55,7 +52,6 @@ export default function LookingPage() {
   const [error, setError] = useState("");
 
   const { t, tn, locale } = useT();
-  const [view, setView] = useState<View>("list");
   type KindFilter = "all" | "walls" | "calls" | "shows";
   const [kind, setKind] = useState<KindFilter>("all");
   const [scope, setScope] = useState<Scope>("near");
@@ -81,6 +77,10 @@ export default function LookingPage() {
 
   useEffect(() => {
     setWorkId(new URLSearchParams(window.location.search).get("work"));
+    // Opened from a Places widget (Walls or Shows): start on that kind.
+    const k = new URLSearchParams(window.location.search).get("kind");
+    if (k === "walls" || k === "calls" || k === "shows") setKind(k);
+    if (new URLSearchParams(window.location.search).get("post") === "1") setPosting(true);
     setProjectId(new URLSearchParams(window.location.search).get("project"));
     if (peek<string>("places:city") === "" && peek<boolean>("places:loaded")) setScope("everywhere");
   }, []);
@@ -204,6 +204,11 @@ export default function LookingPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      {!venue && (
+        <Link href="/dashboard/places" className="-mb-4 inline-flex items-center gap-1 self-start pt-1 font-ui text-body-sm font-semibold text-fg-2 hover:text-fg">
+          <ChevronLeft size={18} aria-hidden /> {t("places.title")}
+        </Link>
+      )}
       <header className="flex items-start justify-between gap-3 pt-2">
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="font-display text-display leading-none text-fg">{venue ? t("artists.title") : t("places.title")}</h1>
@@ -234,17 +239,9 @@ export default function LookingPage() {
         <Chip selected={scope === "everywhere"} onClick={() => setScope(scope === "everywhere" && city ? "near" : "everywhere")} className="am-press h-11 shrink-0">{t("places.everywhere")}</Chip>
       </div>
 
-      {/* List | Map: a floating pill above the tab bar, like the Main design. */}
-      {!loading && (
-        <button type="button" onClick={() => setView(view === "map" ? "list" : "map")}
-          className="am-press fixed bottom-[calc(1rem+var(--tabbar-space,0px))] left-1/2 z-dropdown inline-flex h-12 -translate-x-1/2 items-center gap-2 rounded-pill bg-ink px-5 font-ui text-body font-bold text-surface shadow-hard-2 lg:left-[calc(50%+var(--shell-rail)/2)]">
-          {view === "map" ? <><ListIcon size={18} aria-hidden /> {t("places.list")}</> : <><MapIcon size={18} aria-hidden /> {t("places.map")}</>}
-        </button>
-      )}
-
       <div className={cn("grid gap-6 pb-16", venue ? "" : "mx-auto w-full max-w-[720px]")}>
         <div className="flex flex-col gap-4">
-          {!venue && !loading && view === "list" && joinable.length > 0 && (
+          {!venue && !loading && joinable.length > 0 && (
             <section aria-labelledby="projects-open" className="flex flex-col gap-3">
               <h2 id="projects-open" className="font-display text-h3 text-fg">Shows and collections you can join</h2>
               <ul className="grid gap-3 sm:grid-cols-2">
@@ -278,8 +275,6 @@ export default function LookingPage() {
           )}
           {loading ? (
             [0, 1, 2].map(i => <Skeleton key={i} className="h-40 w-full rounded-card" />)
-          ) : view === "map" ? (
-            <SceneMap items={posts} venues={[]} onOpen={setOpen} />
           ) : posts.length === 0 ? (
             venue ? (
               <EmptyState

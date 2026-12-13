@@ -11,6 +11,7 @@ import { cn } from "@/components/ui";
 const PLACES = [
   { href: "/admin/today", label: "Today" },
   { href: "/admin/reports", label: "Reports" },
+  { href: "/admin/places", label: "Places" },
   { href: "/admin", label: "Everything else" },
   { href: "/admin/home", label: "Home page" },
   { href: "/admin/widgets", label: "Widgets" },

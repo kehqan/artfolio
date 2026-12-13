@@ -159,6 +159,9 @@
 @keyframes am-turn-out { to { opacity: 0; transform: translateX(-48px) } }
 @keyframes am-turn-in { from { opacity: 0; transform: translateX(48px) } to { opacity: 1; transform: none } }
 @keyframes am-glow { 0%, 100% { background-color: transparent } 25%, 55% { background-color: var(--color-mango) } }
+@keyframes am-land { from { opacity: 0; transform: translateY(-28px) scale(.86) rotate(-3deg) } to { opacity: 1; transform: none } }
+@keyframes am-fling-left { to { opacity: 0; transform: translateX(-120%) rotate(-12deg) } }
+@keyframes am-fling-right { to { opacity: 0; transform: translateX(120%) rotate(12deg) } }
 @keyframes am-sheet-pop { from { opacity: 0; transform: translateY(16px) scale(.98) } to { opacity: 1; transform: none } }
 
 @layer utilities {

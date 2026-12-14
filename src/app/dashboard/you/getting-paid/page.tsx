@@ -9,7 +9,7 @@ import { ListSection, NeverEmpty, RowIcon, Sheet, Skeleton, Switch, cn } from "@
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { QrCode } from "@/components/labels/QrCode";
 import { useT } from "@/lib/i18n";
-import { type PayKind, PAY_KINDS, cleanIban, czIban, safeUrl, spd } from "@/lib/pay";
+import { type PayKind, PAY_KINDS, CZ_BANKS, cleanIban, czAccountOk, czIban, revtagOk, safeUrl, spd } from "@/lib/pay";
 
 type Method = { kind: PayKind; enabled: boolean; position: number; config: Record<string, string> };
 const ICON: Record<PayKind, typeof Landmark> = { bank_qr: Landmark, revolut: Wallet, paypal: CreditCard, stripe: Link2, bar: Coffee, cash: Banknote };
@@ -42,7 +42,7 @@ export default function GettingPaidPage() {
     const c = m.config || {};
     switch (m.kind) {
       case "bank_qr": return !!(c.iban ? cleanIban(c.iban) : c.account && c.bank_code && czIban(c.account, c.bank_code));
-      case "revolut": return !!(c.revtag || safeUrl(c.url));
+      case "revolut": return !!((c.revtag && revtagOk(c.revtag)) || safeUrl(c.url));
       case "paypal": return !!c.me;
       case "stripe": return !!safeUrl(c.url);
       default: return true;
@@ -79,6 +79,7 @@ export default function GettingPaidPage() {
     if (open === "bank_qr" && !ready(m)) { setErr(t("pay.bank_bad")); return; }
     if ((open === "stripe") && !ready(m)) { setErr(t("pay.link_bad")); return; }
     if (open === "revolut" && c.url && !safeUrl(c.url)) { setErr(t("pay.link_bad")); return; }
+    if (open === "revolut" && c.revtag && !revtagOk(c.revtag)) { setErr(t("pay.revtag_bad")); return; }
     if (!ready(m)) { setErr(t("pay.fill")); return; }
     persist(rows.map(x => (x.kind === open ? { ...m, enabled: true } : x)));
     setOpen(null);
@@ -140,12 +141,26 @@ export default function GettingPaidPage() {
         footer={<button type="button" onClick={saveSheet} className="am-press h-14 w-full rounded-control border-outline border-ink bg-mango font-ui text-control font-bold text-on-mango shadow-hard-1">{t("pay.save")}</button>}>
         <div className="flex flex-col gap-3">
           {open === "bank_qr" && (<>
-            <div className="grid grid-cols-[1fr_96px] gap-2">
-              <input value={draft.account || ""} onChange={set("account")} inputMode="numeric" placeholder={t("pay.account")} aria-label={t("pay.account")} className={field} />
-              <input value={draft.bank_code || ""} onChange={set("bank_code")} inputMode="numeric" maxLength={4} placeholder="0800" aria-label={t("pay.bank_code")} className={field} />
+            <div className="grid grid-cols-[1fr_108px] gap-2">
+              <label className="flex min-w-0 flex-col gap-1.5"><span className="px-1 font-ui text-label font-semibold text-fg">{t("pay.account")}</span>
+                <input value={draft.account || ""} onChange={set("account")} inputMode="numeric" className={field} /></label>
+              <label className="flex min-w-0 flex-col gap-1.5"><span className="px-1 font-ui text-label font-semibold text-fg">{t("pay.bank_code")}</span>
+                <input value={draft.bank_code || ""} onChange={set("bank_code")} inputMode="numeric" maxLength={4} className={field} /></label>
             </div>
-            <span className="px-1 font-ui text-caption text-fg-3">{t("pay.or_iban")}</span>
-            <input value={draft.iban || ""} onChange={set("iban")} placeholder="CZ65 0800 0000 1920 0014 5399" aria-label="IBAN" autoCapitalize="characters" className={field} />
+            {/* Checked as they type: which bank the code is, and whether the number adds up. */}
+            {(() => {
+              const acc = (draft.account || "").replace(/\s/g, ""); const code = (draft.bank_code || "").replace(/\D/g, "");
+              const bank = code.length === 4 ? CZ_BANKS[code] : undefined;
+              const bad = acc.replace(/\D/g, "").length >= 6 && !czAccountOk(acc);
+              if (!bank && !bad && code.length !== 4) return null;
+              return (
+                <p role="status" className={cn("px-1 font-ui text-body-sm", bad ? "font-semibold text-bad" : "text-fg-2")}>
+                  {bad ? t("pay.account_bad") : bank ? t("pay.bank_is", { bank }) : t("pay.bank_unknown")}
+                </p>
+              );
+            })()}
+            <label className="flex flex-col gap-1.5"><span className="px-1 font-ui text-label font-semibold text-fg-2">{t("pay.or_iban")}</span>
+              <input value={draft.iban || ""} onChange={set("iban")} aria-label="IBAN" autoCapitalize="characters" className={field} /></label>
             {previewIban && (
               <div className="flex items-center gap-3 rounded-card bg-sunken p-3">
                 <QrCode value={spd({ iban: previewIban, amount: 12500, currency: "CZK", vs: "1234567890", message: "Artomango" })} className="h-20 w-20 shrink-0" title="QR Platba" />
@@ -154,7 +169,8 @@ export default function GettingPaidPage() {
             )}
           </>)}
           {open === "revolut" && (<>
-            <input value={draft.revtag || ""} onChange={set("revtag")} placeholder="@lenahorak" aria-label="Revtag" autoCapitalize="none" className={field} />
+            <label className="flex flex-col gap-1.5"><span className="px-1 font-ui text-label font-semibold text-fg">{t("pay.revtag")}</span>
+              <input value={draft.revtag || ""} onChange={set("revtag")} autoCapitalize="none" className={field} /></label>
             <span className="px-1 font-ui text-caption text-fg-3">{t("pay.or_link")}</span>
             <input value={draft.url || ""} onChange={set("url")} placeholder="https://revolut.me/…" inputMode="url" autoCapitalize="none" aria-label="Revolut link" className={field} />
           </>)}

@@ -57,8 +57,10 @@ export function SellSheet({ open, onClose, work, sellable, onPrice, onRecord }: 
   return (
     <Sheet open={open} onClose={onClose} title={t("work.sell")} description={t("sell.lead")}
       footer={
-        <Button variant="primary" className="am-press h-14 w-full text-body shadow-hard-2" onClick={onRecord}>
-          <BadgeCheck size={18} aria-hidden /> {t("sell.sold_it")}
+        // Quiet on purpose: most sales come through the Buy button and mark
+        // themselves. This is for a sale made outside, by hand.
+        <Button variant="secondary" className="am-press h-12 w-full text-body" onClick={onRecord}>
+          <BadgeCheck size={18} aria-hidden /> {t("sell.sold_it_outside")}
         </Button>
       }>
       <div className="flex flex-col gap-4">

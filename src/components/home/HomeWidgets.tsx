@@ -10,7 +10,6 @@ import { MapPin, QrCode } from "lucide-react";
 import { Avatar, cn } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { asDate, localDay } from "@/lib/dates";
-import { formatTime } from "@/lib/format";
 
 const tile = "am-press flex min-w-0 rounded-card border-hair border-line bg-surface p-4 transition hover:border-ink hover:shadow-hard-1";
 const kicker = "font-ui text-caption font-bold uppercase tracking-wide text-fg-3";
@@ -55,7 +54,8 @@ export function CalendarWidget({ next, href = "/dashboard/calendar" }: { next: N
   const d = next ? asDate(next.start_date) : new Date();
   const days = next ? Math.round((asDate(next.start_date).getTime() - asDate(localDay()).getTime()) / 864e5) : 0;
   const when = days <= 0 ? t("home.w.today") : days === 1 ? t("home.w.tomorrow") : tn("home.w.in", days);
-  const time = next?.start_time && !next.all_day ? formatTime(`${next.start_date}T${next.start_time}`, locale) : null;
+  // start_time is already Prague wall-clock time: show it as it is (was 11:00 vs 10:00 in Calendar).
+  const time = next?.start_time && !next.all_day ? next.start_time.slice(0, 5) : null;
   return (
     <Link href={href} className={cn(tile, "flex-col gap-3")}>
       <span className="flex items-start gap-3">

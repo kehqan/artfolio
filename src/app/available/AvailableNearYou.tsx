@@ -2,6 +2,7 @@
 // Public "Art available near you": works artists have marked open to a
 // wall, by city. It's the page Artomango sends to cafés and venues when
 // inviting them: here is the art in your city, ready to hang.
+import { SHOWN, shownOnly } from "@/lib/visibility";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, MapPin } from "lucide-react";
@@ -28,10 +29,10 @@ export function AvailableNearYou({ slug }: { slug?: string }) {
     const sb = createClient();
     sb.auth.getUser().then(({ data: { user } }) => setSignedIn(!!user));
     (async () => {
-      const { data } = await sb.from("artworks")
+      const { data } = await shownOnly(f => { const q = sb.from("artworks")
         .select("id,title,images,medium,width_cm,height_cm,depth_cm,price,currency,status,wall_terms,user_id")
-        .not("wall_terms", "is", null).not("images", "is", null)
-        .order("created_at", { ascending: false }).limit(200);
+        .not("wall_terms", "is", null).not("images", "is", null);
+        return (f ? q.or(SHOWN) : q).order("created_at", { ascending: false }).limit(200); });
       const list = ((data || []) as PlaceArtwork[]).filter(a => !isSold(a) && a.images?.length);
       const ids = Array.from(new Set(list.map(a => a.user_id).filter(Boolean))) as string[];
       const people = new Map<string, Artist>();

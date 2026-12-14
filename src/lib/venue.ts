@@ -9,6 +9,7 @@
 //   - works artists have marked open to a wall, nearest first
 // At launch there are few venues and few deals, so everything here has to
 // read well when it's empty.
+import { SHOWN, shownOnly } from "@/lib/visibility";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type DealView, isClosed, loadDeals } from "@/lib/deals";
 import { type PlaceArtwork, cityOf, isSold, sameCity } from "@/lib/places";
@@ -60,8 +61,8 @@ export async function loadVenue(sb: SupabaseClient, me: string, opts: { works?: 
       .eq("user_id", me).eq("request_type", "walls").order("created_at", { ascending: false }),
     loadDeals(sb, me).catch(() => null),
     sb.rpc("public_wall_history", { p_user: me }),
-    sb.from("artworks").select("id, title, images, medium, width_cm, height_cm, depth_cm, price, currency, status, wall_terms, user_id")
-      .not("wall_terms", "is", null).neq("user_id", me).order("created_at", { ascending: false }).limit(opts.works ?? 60),
+    shownOnly(f => { const q = sb.from("artworks").select("id, title, images, medium, width_cm, height_cm, depth_cm, price, currency, status, wall_terms, user_id")
+      .not("wall_terms", "is", null).neq("user_id", me); return (f ? q.or(SHOWN) : q).order("created_at", { ascending: false }).limit(opts.works ?? 60); }),
   ]);
   if (!profile) return null;
 

@@ -1,4 +1,5 @@
 // What Explore shows, read on the server (page.tsx) and cached on the CDN.
+import { SHOWN, shownOnly } from "@/lib/visibility";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 // ── Types ──────────────────────────────────────────────────────────
@@ -26,10 +27,10 @@ export type ExploreData = { artworks: Artwork[]; artists: Person[]; venues: Pers
 /** Everything Explore shows. Runs on the server (page.tsx); the result is cached on the CDN. */
 export async function loadExplore(sb: SupabaseClient): Promise<ExploreData> {
   const [{ data: awData }, { data: artistData }, { data: venueData }, { data: evData }, { data: resData }] = await Promise.all([
-    sb.from("artworks")
+    shownOnly(f => { const q = sb.from("artworks")
       .select("id,title,images,price,currency,status,medium,year,user_id,venue_location")
-      .in("status", ["available", "Available"]).not("images", "is", null)
-      .order("created_at", { ascending: false }).limit(24),
+      .in("status", ["available", "Available"]).not("images", "is", null);
+      return (f ? q.or(SHOWN) : q).order("created_at", { ascending: false }).limit(24); }),
     sb.from("profiles").select("id,full_name,username,role,bio,location,avatar_url")
       .eq("role", "artist").not("full_name", "is", null).neq("full_name", "").limit(20),
     // Sign-up saves "venue"; older accounts use "gallery"
@@ -47,7 +48,7 @@ export async function loadExplore(sb: SupabaseClient): Promise<ExploreData> {
   const artistIds = (artistData || []).map((p: Person) => p.id);
   const [{ data: profs }, { data: artistWorks }] = await Promise.all([
     workUids.length ? sb.from("profiles").select("id,full_name,username,avatar_url").in("id", workUids) : Promise.resolve({ data: [] as any[] }),
-    artistIds.length ? sb.from("artworks").select("user_id,images").in("user_id", artistIds).limit(5000) : Promise.resolve({ data: [] as any[] }),
+    artistIds.length ? shownOnly(f => { const q = sb.from("artworks").select("user_id,images").in("user_id", artistIds); return (f ? q.or(SHOWN) : q).limit(5000); }) : Promise.resolve({ data: [] as any[] }),
   ]);
   const pm: Record<string, any> = {};
   profs?.forEach((p: any) => { pm[p.id] = p; });

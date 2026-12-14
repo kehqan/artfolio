@@ -13,13 +13,23 @@ import { TIME_ZONE } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import type { MessageKey } from "@/i18n/en";
 import { useKept, useRefresh } from "@/lib/kept";
+import { EventSheet, type CalItem } from "@/components/calendar/EventSheet";
 
-type Item = {
-  id: string; kind: "event" | "task"; title: string; day: string; time: string | null;
-  /** Last day, for dates that run over several days (a show, a hang). */
-  end?: string | null;
-  where: string | null; tag: "deal" | "call" | "show" | "place" | "todo" | "mine";
-};
+// Every date opens (EventSheet): where, which works, the deal, a bring-list.
+type Item = CalItem;
+
+/** Dates a signed agreement wrote ("🔧 Installation: …"), in plain words. */
+const CONTRACT: [RegExp, MessageKey][] = [
+  [/^\S*\s*Installation:\s*/i, "cal.c.install"], [/^\S*\s*Deinstall:\s*/i, "cal.c.deinstall"],
+  [/^\S*\s*Opening:\s*/i, "cal.c.opening"], [/^\S*\s*Deposit Due:\s*/i, "cal.c.deposit"],
+  [/^\S*\s*Final Payment:\s*/i, "cal.c.final"],
+];
+function contractTitle(raw: string, t: (k: MessageKey, v?: Record<string, string>) => string): { title: string; hang: boolean } {
+  for (const [re, k] of CONTRACT) if (re.test(raw)) return { title: t(k, { title: raw.replace(re, "").trim() }), hang: k === "cal.c.install" };
+  const m = raw.replace(/^\S*\s*/, "").match(/^(.*) — (Starts|Ends)$/);
+  if (m) return { title: t(m[2] === "Starts" ? "cal.c.starts" : "cal.c.ends", { title: m[1] }), hang: false };
+  return { title: raw, hang: false };
+}
 
 const addDays = (iso: string, n: number) => {
   const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n);
@@ -50,6 +60,7 @@ export default function CalendarPage() {
   const [day, setDay] = useState(today);
   const [adding, setAdding] = useState(false);
   const [monthOpen, setMonthOpen] = useState(false);
+  const [opened, setOpened] = useState<Item | null>(null);
   // Swipe the week strip sideways to change week.
   const swipeX = useRef<number | null>(null);
   const [slide, setSlide] = useState<"l" | "r" | null>(null);
@@ -61,18 +72,22 @@ export default function CalendarPage() {
     if (!user) return;
     setMe(user.id);
     const from = addDays(today, -7);
-    const [{ data: ev }, { data: tk }] = await Promise.all([
-      sb.from("calendar_events").select("id,title,type,start_date,end_date,start_time,all_day,location,source")
+    const [{ data: ev }, { data: tk }, { data: ce }] = await Promise.all([
+      sb.from("calendar_events").select("id,title,type,start_date,end_date,start_time,all_day,location,source,description")
         .eq("user_id", user.id).or(`start_date.gte.${from},end_date.gte.${from}`).order("start_date", { ascending: true }).limit(200),
       sb.from("tasks").select("id,title,due_date,status").eq("user_id", user.id).neq("status", "done")
         .not("due_date", "is", null).gte("due_date", from).order("due_date", { ascending: true }).limit(100),
+      // Hang days and openings from signed agreements live in their own table.
+      sb.from("contract_calendar_events").select("id,contract_id,event_type,title,date")
+        .eq("user_id", user.id).gte("date", from).order("date", { ascending: true }).limit(100),
     ]);
     const list: Item[] = [
-      ...((ev || []) as any[]).map(e => ({ id: e.id, kind: "event" as const, title: e.title, day: e.start_date, end: e.end_date && e.end_date > e.start_date ? e.end_date : null, time: e.all_day ? null : (e.start_time || "").slice(0, 5) || null, where: e.location, tag: tagOf(e) })),
+      ...((ev || []) as any[]).map(e => ({ id: e.id, kind: "event" as const, title: e.title, day: e.start_date, end: e.end_date && e.end_date > e.start_date ? e.end_date : null, time: e.all_day ? null : (e.start_time || "").slice(0, 5) || null, where: e.location, tag: tagOf(e), note: e.description || null })),
+      ...((ce || []) as any[]).map(e => ({ id: e.id, kind: "contract" as const, ...contractTitle(e.title || "", t), day: e.date, time: null, where: null, tag: "deal" as const, contractId: e.contract_id })),
       ...((tk || []) as any[]).map(x => ({ id: x.id, kind: "task" as const, title: x.title, day: x.due_date, time: null, where: null, tag: "todo" as const })),
     ].sort((a, b) => (a.day + (a.time || "")).localeCompare(b.day + (b.time || "")));
     setItems(list);
-  }, [today, setMe, setItems]);
+  }, [today, setMe, setItems, t]);
   useRefresh("cal", load);
 
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week]);
@@ -156,6 +171,7 @@ export default function CalendarPage() {
           <ul className="am-stagger flex flex-col">
             {upcoming.slice(0, 40).map(i => (
               <li key={`${i.kind}-${i.id}`} className="group flex items-start gap-4 border-b-hair border-line py-4">
+                <button type="button" onClick={() => setOpened(i)} aria-haspopup="dialog" className="am-press flex min-w-0 flex-1 items-start gap-4 text-left">
                 <span className="flex w-14 shrink-0 flex-col">
                   <span className="font-display text-h1 leading-none text-fg">{Number(i.day.slice(8))}</span>
                   <span className="font-ui text-caption font-semibold uppercase text-fg-3">
@@ -166,6 +182,7 @@ export default function CalendarPage() {
                   <span className="font-ui text-body font-semibold text-fg">{i.title}</span>
                   {(i.where || i.time || i.end) && <span className="font-ui text-body-sm text-fg-3">{[i.end ? t("cal.until", { date: fmt(i.end, { day: "numeric", month: "short" }) }) : null, i.where, i.time].filter(Boolean).join(" · ")}</span>}
                 </span>
+                </button>
                 <span className="flex shrink-0 flex-col items-end gap-1">
                   <span className="rounded-pill bg-sunken px-2.5 py-0.5 font-ui text-caption font-semibold text-fg-2">{t(`cal.tag.${i.tag}` as MessageKey)}</span>
                   {(i.tag === "mine" || i.tag === "todo") && (
@@ -180,6 +197,7 @@ export default function CalendarPage() {
 
       <MonthSheet open={monthOpen} onClose={() => setMonthOpen(false)} anchor={days[3]} busy={busy} today={today} selected={day} fmt={fmt}
         onPick={d => { setDay(d); setWeek(mondayOf(d)); setSlide(null); setMonthOpen(false); }} />
+      <EventSheet item={opened} me={me} onClose={() => setOpened(null)} onDelete={i => { setOpened(null); remove(i); }} />
       <AddSheet open={adding} onClose={() => setAdding(false)} me={me} defaultDay={day}
         onSaved={() => { setAdding(false); toast({ title: t("cal.saved"), tone: "ok" }); load(); }} />
     </div>

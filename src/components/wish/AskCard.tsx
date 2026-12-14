@@ -5,7 +5,7 @@ import Link from "next/link";
 import { cn } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import type { WishPlace } from "@/lib/wish";
-import { AskButtons, Faces, PlacePic, Tags, Track } from "./Wish";
+import { AskButtons, Faces, Offered, PlacePic, Tags, Track } from "./Wish";
 
 export function AskCard({ place, index, total, onSkip, onAsk, big = false, leaving, busy, deckHref }: {
   place: WishPlace; index: number; total: number; onSkip: () => void; onAsk: () => void;
@@ -34,6 +34,7 @@ export function AskCard({ place, index, total, onSkip, onAsk, big = false, leavi
       {big && <Tags items={[place.wall_m ? t("wish.wall_m", { m: Number(place.wall_m) }) : null, place.hours, ...place.tags]} />}
       <Faces n={place.asks} pics={place.faces} />
       <Track status={place.status} short />
+      {place.offer && <Offered offer={place.offer} />}
       <div className="pt-1"><AskButtons onSkip={onSkip} onAsk={onAsk} big={big} busy={busy || !!leaving} /></div>
     </article>
   );

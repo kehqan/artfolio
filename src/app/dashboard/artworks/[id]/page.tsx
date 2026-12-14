@@ -8,10 +8,12 @@ import { createClient } from "@/lib/supabase/client";
 import { loadPrivate } from "@/lib/artwork-private";
 import {
   ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign,
-  Archive, ExternalLink, ImageIcon, MapPin, Megaphone, MoreHorizontal, Shield, Tags, Trash2, X,
+  Archive, ExternalLink, EyeOff, ImageIcon, MapPin, Megaphone, MoreHorizontal, Shield, Tags, Trash2, X,
 } from "lucide-react";
 import { Badge, Button, ButtonLink, EmptyState, Menu, Sheet, Skeleton, buttonClasses, cn } from "@/components/ui";
 import { Gallery } from "@/components/public/Gallery";
+import { Switch } from "@/components/ui/Switch";
+import { ONLY_ME, isOnlyMe } from "@/lib/visibility";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { useT } from "@/lib/i18n";
 import { SaleFlow } from "@/app/dashboard/sales/SaleFlow";
@@ -71,6 +73,16 @@ export default function ArtworkDetailPage() {
   const [username,   setUsername]   = useState<string | null>(null);
   const { t, tn, locale } = useT();
   const { later, toast } = useJourney();
+
+  // "Only me": off the public page, Explore and cafés; still in your Works.
+  async function setOnlyMe(on: boolean) {
+    if (!artwork) return;
+    const before = artwork.visibility_online ?? null;
+    setArtwork((a: any) => a && { ...a, visibility_online: on ? ONLY_ME : null });
+    const { error } = await createClient().from("artworks").update({ visibility_online: on ? ONLY_ME : null }).eq("id", id);
+    if (error) { setArtwork((a: any) => a && { ...a, visibility_online: before }); toast({ title: t("common.try_again") }); return; }
+    toast({ title: t(on ? "aw.only_me_on" : "aw.only_me_off"), tone: "ok" });
+  }
 
   useEffect(() => { load(); }, [id]);
 
@@ -261,7 +273,17 @@ export default function ArtworkDetailPage() {
           )}
 
           {/* One line that says where this work stands. */}
-          <WorkStatusLine onShow={onShow} sold={isSold(artwork)} missing={isSold(artwork) ? [] : missingForWall(artwork)} finishHref={`/dashboard/artworks/new?finish=${id}`} />
+          {/* Hidden works say so in the Only me row below, not "Places can see it". */}
+          {!(isOnlyMe(artwork) && !onShow && !isSold(artwork)) && <WorkStatusLine onShow={onShow} sold={isSold(artwork)} missing={isSold(artwork) ? [] : missingForWall(artwork)} finishHref={`/dashboard/artworks/new?finish=${id}`} />}
+
+          <div className={cn("flex items-center gap-3 rounded-control border-hair px-4 py-3", isOnlyMe(artwork) ? "border-ink bg-mango-soft" : "border-line bg-surface")}>
+            <EyeOff size={18} aria-hidden className="shrink-0" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <b id="only-me" className="font-ui text-body-sm font-semibold text-fg">{t("aw.only_me")}</b>
+              <span className="font-ui text-caption text-fg-2">{t(isOnlyMe(artwork) ? "aw.only_me_sub_on" : "aw.only_me_sub")}</span>
+            </span>
+            <Switch checked={isOnlyMe(artwork)} onChange={setOnlyMe} label={t("aw.only_me")} />
+          </div>
 
           {artwork.description && <p className="whitespace-pre-line font-ui text-body text-fg">{artwork.description}</p>}
 

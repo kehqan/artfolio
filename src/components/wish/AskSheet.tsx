@@ -10,7 +10,7 @@ import { IMAGE_CACHE_SECONDS, isPicture, photoProblem, prepareImage, uploadable 
 import { insertOnce, newId } from "@/lib/once";
 import { useT } from "@/lib/i18n";
 import { lastAskWorks, saveAsk, type WishPlace } from "@/lib/wish";
-import { PlacePic } from "./Wish";
+import { Offered, PlacePic } from "./Wish";
 
 type Work = { id: string; title: string; images: string[] | null; status?: string | null };
 const MAX = 12;
@@ -134,6 +134,7 @@ export function AskSheet({ place, userId, open, onClose, onAsked }: {
       {err && <Alert tone="bad">{err}</Alert>}
       {mode === "pick" ? (
         <div className="flex flex-col gap-3 pb-2">
+          {place.offer && <Offered offer={place.offer} />}
           {fresh ? (
             <span className="self-start rounded-pill border-outline border-ink bg-mango-soft px-2.5 py-1 font-ui text-caption font-bold">✨ {t("wish.just_added")}</span>
           ) : fromLast && picked.length > 0 ? (

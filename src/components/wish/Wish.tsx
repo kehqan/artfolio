@@ -1,11 +1,13 @@
 "use client";
 // Places to ask: the small pieces every screen shares (canvas "Places to ask",
 // Kasra 2026-12-13). Art first, numbers, almost no sentences.
-import { Heart, X } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Check, Heart, X } from "lucide-react";
+import { dealLink } from "@/lib/deals";
 import { cn } from "@/components/ui";
 import { WallArt } from "@/components/places/WallArt";
 import { useT } from "@/lib/i18n";
-import { STATUSES, type WishPlace, type WishStatus } from "@/lib/wish";
+import { STATUSES, type MyOffer, type WishPlace, type WishStatus } from "@/lib/wish";
 
 /** The place's first photo, or a drawn wall so the card never looks empty. */
 export function PlacePic({ place, className, index = 0 }: { place: Pick<WishPlace, "id" | "photos" | "name">; className?: string; index?: number }) {
@@ -21,6 +23,19 @@ export function PlacePic({ place, className, index = 0 }: { place: Pick<WishPlac
 }
 
 /** Who asked: up to three small works and the count. */
+/** "You already offered 2 works": an open deal with this café, one tap away. */
+export function Offered({ offer, className }: { offer: MyOffer; className?: string }) {
+  const { tn } = useT();
+  return (
+    <Link href={dealLink(offer.deal)}
+      className={cn("am-press flex min-h-11 items-center gap-2 rounded-card border-outline border-ink bg-mango-soft px-3 py-2 font-ui text-body-sm font-bold", className)}>
+      <Check size={16} aria-hidden className="shrink-0" />
+      <span className="min-w-0 flex-1">{tn(offer.mine ? "wish.offered" : "wish.they_asked", Math.max(1, offer.n))}</span>
+      <ArrowRight size={16} aria-hidden className="shrink-0" />
+    </Link>
+  );
+}
+
 export function Faces({ n, pics, className }: { n: number; pics: string[]; className?: string }) {
   const { tn, t } = useT();
   if (!n) return <span className={cn("font-ui text-body-sm font-semibold text-fg-2", className)}>{t("wish.first_ask")}</span>;

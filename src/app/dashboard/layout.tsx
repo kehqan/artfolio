@@ -149,6 +149,8 @@ function Count({ n, className }: { n: number; className?: string }) {
 }
 
 // Phone navigation. Tapping the tab you are already on scrolls to the top.
+const FOCUS_FLOWS = ["/dashboard/artworks/new"];
+
 function TabBar({ tabs, active, pathname, hidden, badge }: { tabs: Tab[]; active: Tab | null; pathname: string; hidden: boolean; badge: number }) {
   const { t } = useT();
   return (
@@ -272,6 +274,9 @@ function Shell({ children }: { children: React.ReactNode }) {
   const tabs = TABS[role];
   const active = tabFor(tabs, pathname);
   const back = backFor(active, pathname);
+  // Step-by-step flows own the whole screen: no tab bar to cover their buttons
+  // or to lose a half-made work with one stray tap. Back still leads out.
+  const focus = FOCUS_FLOWS.some(r => pathname === r || pathname.startsWith(`${r}/`));
 
   // Motion explains where you went: another tab crossfades in, a deeper
   // page in the same tab arrives from the right.
@@ -284,7 +289,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => { prev.current = { path: pathname, tab: active?.key ?? null }; }, [pathname, active?.key]);
 
   return (
-    <div className="am-shell min-h-screen bg-page" data-typing={typing || undefined}>
+    <div className="am-shell min-h-screen bg-page" data-typing={typing || focus || undefined}>
       {/* ── RAIL (desktop) ── */}
       <aside className="fixed inset-y-0 left-0 z-nav hidden w-rail flex-col border-r-hair border-line bg-surface lg:flex">
         <div className="flex h-16 shrink-0 items-center border-b-hair border-line px-6">
@@ -310,7 +315,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* ── TAB BAR (phones) ── */}
-      <TabBar tabs={tabs} active={active} pathname={pathname} hidden={typing} badge={badge} />
+      <TabBar tabs={tabs} active={active} pathname={pathname} hidden={typing || focus} badge={badge} />
     </div>
   );
 }

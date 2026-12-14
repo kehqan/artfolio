@@ -272,7 +272,7 @@ function ChatsView({ top, fab }: { top?: React.ReactNode; fab?: React.ReactNode 
           ) : totalUnread > 0 && <p className="font-ui text-caption font-semibold text-fg-2">{tn("inbox.unread", totalUnread)}</p>}
         </div>
         {error && <p role="alert" className="px-4 pt-3 font-ui text-body-sm text-bad">{error}</p>}
-        <ul className="flex-1 px-2 pb-4">
+        <ul className={cn("flex-1 px-2 pb-4", !!fab && "max-md:pb-24")}>
           {loading ? [0, 1, 2, 3].map(i => <li key={i} className="p-2"><Skeleton className="h-14 rounded-control" /></li>)
             : list.length === 0 ? (
               <li className="px-2 py-6">

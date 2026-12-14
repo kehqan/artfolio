@@ -381,7 +381,7 @@ export default function WelcomePage() {
           <WorkRow key={x.key} src={x.preview} title={x.title || "Untitled"}>
             <span className="relative block">
               <Input inputMode="decimal" value={x.price} placeholder="Price" aria-label={`Price of ${x.title || "work " + (i + 1)}`}
-                onChange={e => patchDraft(x.key, { price: e.target.value.replace(/[^\d.]/g, "") })} className="h-12 pr-14 text-body" />
+                onChange={e => patchDraft(x.key, { price: e.target.value.replace(/,/g, ".").replace(/[^\d.]/g, "") })} className="h-12 pr-14 text-body" />
               <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-ui text-body-sm text-fg-3">{currency}</span>
             </span>
           </WorkRow>
@@ -585,7 +585,7 @@ function Cm({ label, placeholder, value, onChange, autoFocus }: { label: string;
   return (
     <span className="relative block">
       <Input inputMode="decimal" aria-label={label} placeholder={placeholder} value={value}
-        onChange={e => onChange(e.target.value.replace(/[^\d.]/g, ""))} className="h-12 pr-10 text-body" />
+        onChange={e => onChange(e.target.value.replace(/,/g, ".").replace(/[^\d.]/g, ""))} className="h-12 pr-10 text-body" />
       <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-ui text-body-sm text-fg-3">cm</span>
     </span>
   );

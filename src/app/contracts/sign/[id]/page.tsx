@@ -101,7 +101,7 @@ export default function ExternalSignPage() {
     const { data, error: err } = await createClient().rpc("send_signing_code", { p_contract_id: id, p_token: token });
     // Not set up in the database yet: sign the old way.
     if (err?.code === "PGRST202") return false;
-    if (err) { setSignError(err.hint === "rate_limited" ? err.message : "We couldn't send the code. Please try again in a minute."); return null; }
+    if (err) { setSignError(err.hint === "rate_limited" || err.hint === "sign_in" || err.hint === "own_contract" ? err.message : "We couldn't send the code. Please try again in a minute."); return null; }
     const d = data as { needed: boolean; email?: string };
     if (!d?.needed) return false;
     setCodeTo(d.email || "your email");
@@ -128,6 +128,8 @@ export default function ExternalSignPage() {
     setSigning(false);
     if (err?.hint === "code_needed") { setSigning(true); await sendCode(); setSigning(false); return; }
     if ((data as any)?.error) { setSignError((data as any).error); return; }
+    // Someone with an Artomango account signs from their account; the sender never signs for the other side.
+    if (err?.hint === "sign_in" || err?.hint === "own_contract") { setSignError(err.message); return; }
     if (err || !data) {
       // Signed on an earlier tap whose answer got lost (bad signal)? Then it's done.
       if (err?.message?.includes("already signed") || err?.code === "23505") {
@@ -291,6 +293,11 @@ export default function ExternalSignPage() {
               </div>
             )}
             {signError && <Alert tone="bad">{signError}</Alert>}
+            {/^Sign in to Artomango/.test(signError) && (
+              <a href={`/login?next=${encodeURIComponent(`/dashboard/contracts/${id}`)}`} className="self-start font-ui text-body-sm font-semibold text-fg underline underline-offset-4">
+                Sign in
+              </a>
+            )}
             <Button variant="primary" onClick={handleSign} disabled={!canSubmit || (!!codeTo && code.length !== 6)} className="w-full">
               <Check size={16} aria-hidden /> {signing ? "One moment…" : "Sign this agreement"}
             </Button>

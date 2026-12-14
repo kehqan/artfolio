@@ -15,3 +15,8 @@ select test.allowed($$select delete_my_account()$$, 'the sender deletes their ac
 reset role;
 select test.ok((select initiator_id is null from contracts where id = 'c7000000-0000-0000-0000-0000000000e1'), 'their id is cleared');
 rollback;
+-- A new sign-up gets a profile.
+begin;
+insert into auth.users (id, email, raw_user_meta_data) values ('eeeeeeee-0000-0000-0000-000000000005', 'new@example.test', '{"role":"artist","full_name":"New Person"}');
+select test.ok((select count(*) = 1 from profiles where id = 'eeeeeeee-0000-0000-0000-000000000005'), 'a new sign-up gets a profile');
+rollback;

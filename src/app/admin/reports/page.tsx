@@ -8,6 +8,7 @@ import { ExternalLink, Mail } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert, cn } from "@/components/ui";
 import { formatAgo } from "@/lib/format";
+import { safeHref } from "@/lib/safe-url";
 import AdminFrame from "../AdminFrame";
 
 type Report = {
@@ -92,7 +93,7 @@ export default function ReportsPage() {
               <div>
                 <p className="text-caption font-bold uppercase tracking-wide text-fg-3">#{r.id} · {WHY[r.reason] || r.reason} · {STATUS[r.status]}</p>
                 <h2 className="pt-1 font-display text-h2 leading-tight">{what(r.url)}</h2>
-                <a href={r.url} target="_blank" rel="noopener" className="inline-flex items-center gap-1 break-all text-body-sm font-semibold text-fg underline">{r.url} <ExternalLink size={13} aria-hidden /></a>
+                <a href={safeHref(r.url)} target="_blank" rel="noopener" className="inline-flex items-center gap-1 break-all text-body-sm font-semibold text-fg underline">{r.url} <ExternalLink size={13} aria-hidden /></a>
               </div>
               <blockquote className="rounded-control bg-sunken p-3 text-body">“{r.details}”</blockquote>
               <p className="text-body-sm text-fg-2">

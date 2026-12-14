@@ -7,8 +7,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
 insert into profiles (id, email, full_name, username, role) values
  ('aaaaaaaa-0000-0000-0000-000000000001','a@example.test','Ada Artist','ada','artist'),
  ('bbbbbbbb-0000-0000-0000-000000000002','b@example.test','Bea Venue','bea','venue'),
- ('cccccccc-0000-0000-0000-000000000003','c@example.test','Carl Attacker','carl','artist'),
- ('dddddddd-0000-0000-0000-000000000004','d@example.test','Dee Admin','dee','admin') on conflict do nothing;
+ ('cccccccc-0000-0000-0000-000000000003','c@example.test','Carl Other','carl','artist'),
+ ('dddddddd-0000-0000-0000-000000000004','d@example.test','Dee Admin','dee','admin') on conflict (id) do update set full_name = excluded.full_name, username = excluded.username, role = excluded.role;
 insert into artworks (id, user_id, title, price, currency, status, images, visibility_online, location_lat, location_lng) values
  ('a0000000-0000-0000-0000-00000000000a','aaaaaaaa-0000-0000-0000-000000000001','Public work',12000,'CZK','available','{https://x/1.jpg}',null,null,null),
  ('a0000000-0000-0000-0000-00000000000b','aaaaaaaa-0000-0000-0000-000000000001','Secret work',9000,'CZK','available','{https://x/2.jpg}','private',50.08,14.42)

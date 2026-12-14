@@ -8,6 +8,7 @@
 // stay sharp vector text at exact size. Each size uses its own named @page.
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { safePath } from "@/lib/next-path";
 import { ArrowLeft, Printer } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert, Button, ButtonLink, Skeleton } from "@/components/ui";
@@ -48,7 +49,7 @@ function PrintLabels() {
   }, [labels]);
 
   const pages = useMemo(() => (labels ? paginate(labels, layout) : []), [labels, layout]);
-  const safeBack = back.startsWith("/") && !back.startsWith("//") ? back : "/dashboard/labels";
+  const safeBack = safePath(back) ? back : "/dashboard/labels";
 
   return (
     <div className="min-h-screen bg-sunken print:bg-white">

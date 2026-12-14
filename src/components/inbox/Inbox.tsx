@@ -18,6 +18,7 @@ import Link from "next/link";
 import { Avatar, Badge, Button, ButtonLink, Chip, EmptyState, Menu, NeverEmpty, SearchField, Skeleton, Tabs, cn } from "@/components/ui";
 import type { BadgeTone } from "@/components/ui";
 import { MessageBody } from "./MessageBody";
+import { ownImage } from "@/lib/safe-url";
 
 type OtherProfile = { id: string; full_name: string; username?: string; avatar_url?: string; role?: string };
 type Conversation = {
@@ -77,9 +78,9 @@ function ContextCard({ convo }: { convo: Conversation }) {
     : convo.context_type === "artwork_inquiry" && convo.context_id ? `/artwork/${convo.context_id}/passport` : null;
   const body = (
     <>
-      {meta?.image && (
+      {ownImage(meta?.image) && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img loading="lazy" decoding="async" src={meta.image} alt="" className="h-12 w-12 shrink-0 rounded-chip border-hair border-line bg-sunken object-contain" />
+        <img loading="lazy" decoding="async" src={ownImage(meta?.image)} alt="" className="h-12 w-12 shrink-0 rounded-chip border-hair border-line bg-sunken object-contain" />
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <Badge tone={ctx.tone} className="w-fit">{meta?.label || t(ctx.label)}</Badge>

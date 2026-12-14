@@ -29,3 +29,4 @@ database/migrations/20261210_promotions.sql
 database/migrations/20261213_wish_places.sql
 database/migrations/20261214_only_me.sql
 database/migrations/20261214_audit_fixes.sql
+database/migrations/20261214_storage_and_signup.sql

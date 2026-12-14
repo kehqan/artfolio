@@ -11,6 +11,26 @@ const EVENTS = new Set([
   "agreement_sent", "agreement_signed", "buy_click", "buy_message_sent",
 ]);
 
+// The only properties passed on, so nothing personal slips through by mistake.
+const KEYS = new Set([
+  "$lib", "$current_url", "$host", "$pathname", "$referring_domain", "$screen_width", "$viewport_width",
+  "$process_person_profile", "$anon_distinct_id", "role",
+  "via", "done", "where", "method", "kind", "works", "confirm_email", "how", "from", "n",
+]);
+
+// Reservation and claim codes in a path work like passwords: keep them out.
+const scrub = (v: string) => v.replace(/\/(pay|c)\/[^/?#]+/gi, "/$1/:code");
+
+function clean(props: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(props)) {
+    if (!KEYS.has(k)) continue;
+    if (typeof v === "string") out[k] = scrub(v).slice(0, 300);
+    else if (typeof v === "number" || typeof v === "boolean" || v === null) out[k] = v;
+  }
+  return out;
+}
+
 const noContent = () => new NextResponse(null, { status: 204 });
 
 export async function POST(request: NextRequest) {
@@ -26,7 +46,7 @@ export async function POST(request: NextRequest) {
   waitUntil(forward({
     event, distinct_id,
     timestamp: typeof timestamp === "string" ? timestamp : new Date().toISOString(),
-    properties: props,
+    properties: clean(props),
   }));
   return noContent();
 }

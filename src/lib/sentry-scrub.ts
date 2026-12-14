@@ -7,7 +7,8 @@ const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 
 function cleanUrl(u: string): string {
   const q = u.search(/[?#]/);
-  return (q === -1 ? u : u.slice(0, q)).replace(EMAIL, "[email]");
+  // Reservation codes in /pay/<code> work like passwords: keep them out too.
+  return (q === -1 ? u : u.slice(0, q)).replace(EMAIL, "[email]").replace(/\/pay\/[^/]+/gi, "/pay/[code]");
 }
 const cleanText = (s: string) => s.replace(EMAIL, "[email]").replace(/([?&](?:t|token|code|p_token)=)[^&\s"']+/gi, "$1[x]");
 

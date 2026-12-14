@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "i18n:check": "node scripts/i18n-check.mjs"
+    "i18n:check": "node scripts/i18n-check.mjs",
+    "typecheck": "tsc --noEmit",
+    "test:db": "bash database/tests/run.sh"
   },
   "dependencies": {
     "@sentry/nextjs": "^11.19.0",

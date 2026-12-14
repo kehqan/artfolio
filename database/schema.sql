@@ -2,9 +2,10 @@
 -- project on 2026-11-24, after 20261123_phase0_security.sql and
 -- 20261123_phase0b_security_followups.sql were applied.
 --
--- This is a reference snapshot: it describes what exists, so a new
--- environment can be built from it. Changes still go in
--- database/migrations/ (newer migrations apply on top of this file).
+-- This is a reference snapshot of what existed then. It needs functions
+-- from the two phase0 migrations, so on its own it doesn't load cleanly.
+-- To build a database from the repo, follow database/tests/load_order.txt
+-- (that's what CI does). Changes go in database/migrations/.
 -- Storage buckets/policies and the auth.users trigger are listed at the end.
 --
 -- Legacy tables kept from an earlier version and not used by the app:

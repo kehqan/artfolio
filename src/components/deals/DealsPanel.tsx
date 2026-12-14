@@ -257,7 +257,7 @@ function DealCard({ d, me, busy, focused, liRef, signed, agreementCancelled, onM
   const name = d.other?.full_name || (iAmVenue ? "Artist" : "Venue");
   const terms = d.terms || {};
   const termLine = [terms.wall, terms.duration, terms.sells === true ? "Sells work" : terms.sells === false ? "Display only" : null,
-    terms.sells && terms.commission != null ? `${terms.commission}% commission` : null].filter(Boolean).join(" · ");
+    terms.sells && terms.commission != null ? `café keeps ${terms.commission}% of a sale` : null].filter(Boolean).join(" · ");
 
   let actions: React.ReactNode = null;
   if (d.status === "sent" && !iStarted) {

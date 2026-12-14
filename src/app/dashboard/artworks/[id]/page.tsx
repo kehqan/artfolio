@@ -244,6 +244,12 @@ export default function ArtworkDetailPage() {
               <p className="font-ui text-body text-fg-2">
                 {meta}{price && <>{meta ? " · " : ""}<b className="font-bold tabular-nums text-fg">{price}</b></>}
               </p>
+              {/* A print of 20 sells copy by copy (database/migrations/20261216_editions.sql). */}
+              {(artwork.edition_total ?? 0) > 1 && (
+                <p className="mt-1 self-start rounded-pill border-outline border-ink bg-mango-soft px-3 py-1 font-ui text-label font-bold tabular-nums">
+                  {tn("aw.edition_left", Math.max(0, artwork.edition_total - (artwork.editions_sold ?? 0)), { of: artwork.edition_total })}
+                </p>
+              )}
             </div>
             <Menu label={t("aw.more")} trigger={<MoreHorizontal size={20} aria-hidden />} items={[
               { label: t("work.share"), onSelect: () => setSheet("share") },

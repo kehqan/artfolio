@@ -124,6 +124,8 @@ export type SiteWork = {
   id: string; title: string; medium?: string | null; year?: number | null; description?: string | null;
   price?: number | null; currency?: string | null; status: string; images?: string[] | null; sale_method?: string | null;
   width_cm?: number | null; height_cm?: number | null; depth_cm?: number | null; framed?: boolean | null;
+  /** Prints and photos: how many copies, and how many went (20261216_editions.sql). */
+  edition_total?: number | null; editions_sold?: number | null;
   featured?: boolean; forSale?: boolean;
 };
 export type SiteShow = { id: string; title: string; venue?: string | null; start_date?: string | null; end_date?: string | null; cover_image?: string | null; description?: string | null };
@@ -147,7 +149,7 @@ export type SiteData = {
   buy?: Record<string, string>;
 };
 
-const WORK_FIELDS = "id, title, medium, year, description, price, currency, status, images, sale_method, width_cm, height_cm, depth_cm, framed";
+const WORK_FIELDS = "id, title, medium, year, description, price, currency, status, images, sale_method, width_cm, height_cm, depth_cm, framed, edition_total";
 const PROFILE_FIELDS = "id, full_name, username, role, bio, location, avatar_url, website, instagram, behance, linkedin, venue_name, venue_type, art_styles_sought";
 
 export async function loadSiteData(sb: SupabaseClient, by: { username?: string; id?: string }): Promise<SiteData | null> {
@@ -177,6 +179,14 @@ export async function loadSiteData(sb: SupabaseClient, by: { username?: string; 
     .filter(w => !["concept", "archived"].includes((w.status || "").toLowerCase()))
     .map(w => ({ ...w, featured: star.get(w.id) || false, forSale: order.has(w.id) }))
     .sort((a, b) => (order.has(a.id) ? order.get(a.id)! : 1e6) - (order.has(b.id) ? order.get(b.id)! : 1e6));
+
+  // Editions: how many copies went. Asked on its own so the page still
+  // loads before database/migrations/20261216_editions.sql is run.
+  const eds = list.filter(w => (w.edition_total ?? 0) > 1).map(w => w.id);
+  if (eds.length) {
+    const { data: es, error: ee } = await sb.from("artworks").select("id, editions_sold").in("id", eds);
+    if (!ee) { const n = new Map(((es || []) as { id: string; editions_sold: number | null }[]).map(e => [e.id, e.editions_sold ?? 0])); list.forEach(w => { if (n.has(w.id)) w.editions_sold = n.get(w.id); }); }
+  }
 
   // The artist's own Buy links. Missing (feature not set up yet) means none.
   const buy = venue ? {} : await loadBuyHosts(sb, list.filter(w => !isSoldWork(w)).map(w => w.id));

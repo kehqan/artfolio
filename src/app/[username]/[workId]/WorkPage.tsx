@@ -69,6 +69,11 @@ function View({ data, work: w, journey = [] }: { data: SiteData; work: SiteWork;
             <Link href={site} className="self-start font-ui text-body-sm font-semibold text-fg-2 hover:text-fg">{name}</Link>
             <h1 className="text-balance font-display text-[40px] font-extrabold leading-[0.95] tracking-[-0.01em] text-fg sm:text-display">{w.title}</h1>
             {meta && <p className="font-ui text-body text-fg-2">{meta}</p>}
+            {(w.edition_total ?? 0) > 1 && (
+              <p className="self-start rounded-pill border-outline border-ink bg-mango-soft px-3 py-1 font-ui text-label font-bold">
+                {sold ? t("pub.edition_gone", { of: w.edition_total! }) : tn("pub.edition_left", Math.max(1, w.edition_total! - (w.editions_sold ?? 0)), { of: w.edition_total! })}
+              </p>
+            )}
           </div>
 
           {w.description && <p className="whitespace-pre-line font-ui text-body text-fg">{w.description}</p>}

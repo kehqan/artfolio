@@ -150,7 +150,15 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
     // Before the new fields exist, save the sale without them.
     if (res.error && /client_id|channel|deal_id/.test(res.error.message || "")) res = await insertOnce(sb, "sales", { ...base, id: ids.current.sale }, "id");
     if (res.error) { setSaving(false); setError("That didn't save. Check your connection and try again."); return; }
-    if (isPaid && workId) await sb.from("artworks").update({ status: "sold" }).eq("id", workId).eq("user_id", userId);
+    // The database marks it sold (database/migrations/20261216_editions.sql);
+    // a print of 20 stays for sale until its last copy. Fallback for a one-off
+    // work if that trigger isn't there yet.
+    if (isPaid && workId) {
+      const { data: a } = await sb.from("artworks").select("status, edition_total").eq("id", workId).maybeSingle();
+      const w = a as { status: string | null; edition_total: number | null } | null;
+      if (w && !((w.edition_total ?? 0) > 1) && (w.status || "").toLowerCase() !== "sold")
+        await sb.from("artworks").update({ status: "sold" }).eq("id", workId).eq("user_id", userId);
+    }
     if (isPaid) {
       const { count } = await sb.from("sales").select("id", { count: "exact", head: true }).eq("user_id", userId).ilike("status", "completed");
       setFirst((await win("first_sale")) && (count ?? 0) <= 1);

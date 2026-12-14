@@ -4,14 +4,14 @@
 import { createClient } from "@/lib/supabase/client";
 import { useCached } from "@/lib/kept";
 
-export type Me = { id: string; role: string | null };
+export type Me = { id: string; role: string | null; location?: string | null };
 
 export async function loadMe(): Promise<Me | null> {
   const sb = createClient();
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return null;
-  const { data } = await sb.from("profiles").select("role").eq("id", user.id).single();
-  return { id: user.id, role: (data?.role as string | null) ?? null };
+  const { data } = await sb.from("profiles").select("role, location").eq("id", user.id).single();
+  return { id: user.id, role: (data?.role as string | null) ?? null, location: (data?.location as string | null) ?? null };
 }
 
 /** undefined while loading the very first time; null when signed out. */

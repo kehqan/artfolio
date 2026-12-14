@@ -5,6 +5,7 @@
 // Either way it starts a deal (see lib/deals.ts) and adds the works to the
 // two people's chat as cards and as plain lines with links. If deals
 // aren't set up in the database yet, it still sends the message.
+import { WallTerms } from "@/components/places/WallTerms";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ImageOff, Send } from "lucide-react";
@@ -326,6 +327,8 @@ export function OfferWorkModal({ open, onClose, target, preselect = [], morph = 
           </Field>
         )}
         {(works.length > 0 || loading) && <p className="-mt-2 font-ui text-caption text-fg-3">{t("offer.sees", { name: first })}</p>}
+        {/* An artist offering to a wall: the plain terms, folded (Dec 2026 tester fixes). */}
+        {!request && !curator && (target.poolRequestId || target.terms) && works.length > 0 && <WallTerms terms={target.terms} />}
       </div>
     </Sheet>
   );

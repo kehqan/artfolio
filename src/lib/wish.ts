@@ -2,6 +2,7 @@
 // Every ask is a request we bring to the café, with the works the artist
 // would hang there. Data: database/migrations/20261213_wish_places.sql.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { districtOf } from "@/lib/places";
 
 export type WishStatus = "asks" | "talking" | "open";
 export const STATUSES: WishStatus[] = ["asks", "talking", "open"];
@@ -24,7 +25,12 @@ export async function loadWish(sb: SupabaseClient): Promise<WishPlace[] | null> 
 }
 
 /** The deck: places I haven't asked or skipped yet. */
-export const deckOf = (list: WishPlace[]) => list.filter(p => !p.asked && !p.skipped && p.status !== "open");
+export const deckOf = (list: WishPlace[], district?: string | null) => {
+  const deck = list.filter(p => !p.asked && !p.skipped && p.status !== "open");
+  // My own district first (Dec 2026 tester fixes: "nothing in Praha 3?").
+  const mine = (p: WishPlace) => districtOf(p.district) === district;
+  return district ? [...deck.filter(mine), ...deck.filter(p => !mine(p))] : deck;
+};
 
 /** Works from my latest ask, to pre-select next time. */
 export async function lastAskWorks(sb: SupabaseClient, userId: string): Promise<string[]> {

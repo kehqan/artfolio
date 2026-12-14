@@ -93,7 +93,7 @@ function Calls({ data, site, preview }: { data: SiteData; site: SiteConfig; prev
     <div className="grid gap-5 md:grid-cols-2">
       {data.calls.map(c => {
         const d = (c.details || {}) as { wall?: string; duration?: string; sells?: boolean; commission?: number };
-        const facts = [d.wall, d.duration, d.sells === true ? `Sells work${d.commission != null ? `, ${d.commission}% commission` : ""}` : d.sells === false ? "Display only" : null].filter(Boolean);
+        const facts = [d.wall, d.duration, d.sells === true ? `Sells work${d.commission != null ? `, keeps ${d.commission}% of a sale` : ""}` : d.sells === false ? "Display only" : null].filter(Boolean);
         return (
           <article key={c.id} className="flex flex-col gap-4 rounded-[24px] border-hair border-ink bg-surface p-6 sm:p-8">
             <span className="font-ui text-caption font-semibold uppercase tracking-[0.12em] text-fg-3">Looking for art</span>

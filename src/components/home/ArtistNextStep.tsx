@@ -62,7 +62,8 @@ export function useArtistHome() {
     setS({
       me: user.id, name: (prof?.full_name || "").trim().split(/\s+/)[0] || "", city, username: prof?.username || null,
       works: ((works || []) as PlaceArtwork[]).filter(a => !isSold(a) && (a.status || "") !== "archived"),
-      near: feed.filter(i => i.userId !== user.id && isLive(i) && !isPast(i) && wantsArt(i) && !!city && sameCity(i.where, city)),
+      // No city on the profile yet: every open wall counts, so Home never says "none" while Places shows some.
+      near: feed.filter(i => i.userId !== user.id && isLive(i) && !isPast(i) && wantsArt(i) && (!city || sameCity(i.where, city))),
       deals: list, unsigned: Array.from(unsigned), hasSite: !!site, holds,
     });
   }, [setS]);

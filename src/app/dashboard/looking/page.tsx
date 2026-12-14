@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { peek, useKept, useRefresh } from "@/lib/kept";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight, Check, ChevronLeft, Crosshair, ImageOff, MapPin, MessageSquare, Plus, Send, Store } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import MessageModal from "@/components/MessageModal";
@@ -24,7 +25,7 @@ import { PostFlow } from "../scene/PostFlow";
 import { type Project, PROJECT_COLS, KIND_SHORT, dateLine, placeLine, publicProjectHref } from "@/lib/projects";
 import { useT } from "@/lib/i18n";
 import { formatDay } from "@/lib/format";
-import { type PlaceArtwork, WALL_LABEL, cityOf, isSold, missingForWall, sameCity, wallReady, workLine } from "@/lib/places";
+import { type PlaceArtwork, WALL_LABEL, cityOf, districtOf, districtSort, isSold, missingForWall, sameCity, wallReady, workLine } from "@/lib/places";
 
 type Scope = "near" | "everywhere" | "here";
 type Spot = { lat: number; lng: number };
@@ -52,11 +53,15 @@ export default function LookingPage() {
   const [error, setError] = useState("");
 
   const { t, tn, locale } = useT();
+  const router = useRouter();
   type KindFilter = "all" | "walls" | "calls" | "shows";
   const [kind, setKind] = useState<KindFilter>("all");
   const [scope, setScope] = useState<Scope>("near");
   const [spot, setSpot] = useState<Spot | null>(null);
   const [locating, setLocating] = useState(false);
+  // A Prague district chip (Praha 1 … 10): null = the whole city.
+  const [district, setDistrict] = useState<string | null>(null);
+  const [myDistrict, setMyDistrict] = useKept<string | null>("places:district", null);
 
   const [open, setOpen] = useState<FeedItem | null>(null);
   const [offer, setOffer] = useState<OfferTarget | null>(null);
@@ -98,6 +103,7 @@ export default function LookingPage() {
       setRole(prof?.role || null);
       const c = cityOf(prof?.location);
       setCity(c);
+      setMyDistrict(districtOf(prof?.location));
       if (!c) setScope("everywhere");
       if (feed) setItems(feed); else setError("This didn't load. Please refresh the page.");
       setMyWorks(((mine || []) as PlaceArtwork[]).filter(a => !isSold(a)));
@@ -137,16 +143,18 @@ export default function LookingPage() {
   });
 
   function locateMe() {
-    if (!navigator.geolocation) { setError("Your browser can't share your location."); return; }
+    if (!navigator.geolocation) { setError(t("places.no_locate")); return; }
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       p => { setSpot({ lat: p.coords.latitude, lng: p.coords.longitude }); setScope("here"); setLocating(false); },
-      () => { setLocating(false); setError("We couldn't get your location. You can still browse by city."); },
+      // No location: the district chips below do the same job.
+      () => { setLocating(false); setError(t("places.locate_failed")); },
       { timeout: 8000 },
     );
   }
 
   const inScope = (where: string | null | undefined, lat?: number | null, lng?: number | null) => {
+    if (district && scope !== "here") return districtOf(where) === district;
     if (scope === "everywhere") return true;
     if (scope === "here" && spot) {
       if (lat != null && lng != null) return km(spot, { lat, lng }) <= NEAR_KM;
@@ -164,12 +172,21 @@ export default function LookingPage() {
     // Wall posts first, then the newest.
     .sort((a, b) => Number(b.raw.request_type === "walls") - Number(a.raw.request_type === "walls")),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [items, userId, venue, scope, spot, city, kind]);
+  [items, userId, venue, scope, spot, city, kind, district]);
+
+  // Districts that have something, plus the artist's own (it may be empty: then we say so and point to the nearest).
+  const live = useMemo(() => items.filter(i => i.userId !== userId && isLive(i) && !isPast(i) && (venue ? wantsPlace(i) : wantsArt(i))), [items, userId, venue]);
+  const districts = useMemo(() => {
+    const n = new Map<string, number>();
+    live.forEach(i => { const d = districtOf(i.where); if (d) n.set(d, (n.get(d) || 0) + 1); });
+    if (myDistrict && !n.has(myDistrict)) n.set(myDistrict, 0);
+    return Array.from(n.entries()).sort((a, b) => Number(b[0] === myDistrict) - Number(a[0] === myDistrict) || districtSort(a[0], b[0]));
+  }, [live, myDistrict]);
 
   const everywhereCount = useMemo(() => items.filter(i => i.userId !== userId && isLive(i) && !isPast(i) && (venue ? wantsPlace(i) : wantsArt(i))).length, [items, userId, venue]);
   const nearWorks = useMemo(() => openWorks.filter(a => inScope(a.artist?.location)),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [openWorks, scope, spot, city]);
+  [openWorks, scope, spot, city, district]);
 
   const ready = myWorks.filter(wallReady);
   const open_ = myWorks.filter(a => a.wall_terms);
@@ -200,7 +217,7 @@ export default function LookingPage() {
     setItems(prev => prev.filter(x => x.key !== i.key));
   }
 
-  const placeName = scope === "here" ? "near you" : scope === "near" && city ? `in ${city}` : "anywhere";
+  const placeName = district && scope !== "here" ? `in ${district}` : scope === "here" ? "near you" : scope === "near" && city ? `in ${city}` : "anywhere";
 
   return (
     <div className="flex flex-col gap-6">
@@ -213,7 +230,7 @@ export default function LookingPage() {
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="font-display text-display leading-none text-fg">{venue ? t("artists.title") : t("places.title")}</h1>
           <p className="font-ui text-body text-fg-2">
-            {loading ? "\u00a0" : [scope === "near" && city ? city : scope === "here" ? t("places.near_me") : t("places.everywhere"), !venue ? tn("places.want", posts.length) : null].filter(Boolean).join(" · ")}
+            {loading ? "\u00a0" : [district && scope !== "here" ? district : scope === "near" && city ? city : scope === "here" ? t("places.near_me") : t("places.everywhere"), !venue ? tn("places.want", posts.length) : null].filter(Boolean).join(" · ")}
           </p>
         </div>
         {venue && !curator
@@ -230,14 +247,27 @@ export default function LookingPage() {
 
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label={t("places.title")}>
         {!venue && (["all", "walls", "calls", "shows"] as KindFilter[]).map(k => (
-          <Chip key={k} selected={kind === k} onClick={() => setKind(k)} className="am-press h-11 shrink-0 px-5 text-body">{t(`places.${k}` as "places.all")}</Chip>
+          // "Open calls" means the curated list (/dashboard/calls), same as the Places tile, so both show the same count.
+          <Chip key={k} selected={kind === k} onClick={() => (k === "calls" ? router.push("/dashboard/calls") : setKind(k))} className="am-press h-11 shrink-0 px-5 text-body">{t(`places.${k}` as "places.all")}</Chip>
         ))}
         {city && venue && <Chip selected={scope === "near"} onClick={() => setScope("near")} className="shrink-0"><MapPin size={14} aria-hidden /> {city}</Chip>}
         <Chip selected={scope === "here"} onClick={() => (spot ? setScope("here") : locateMe())} className="am-press h-11 shrink-0" disabled={locating}>
           <Crosshair size={14} aria-hidden /> {locating ? "…" : t("places.near_me")}
         </Chip>
-        <Chip selected={scope === "everywhere"} onClick={() => setScope(scope === "everywhere" && city ? "near" : "everywhere")} className="am-press h-11 shrink-0">{t("places.everywhere")}</Chip>
+        <Chip selected={scope === "everywhere" && !district} onClick={() => { setDistrict(null); setScope(scope === "everywhere" && city && !district ? "near" : "everywhere"); }} className="am-press h-11 shrink-0">{t("places.everywhere")}</Chip>
       </div>
+
+      {/* Prague districts: one tap to "near me" without sharing a location. */}
+      {districts.length > 0 && (
+        <div className="-mx-4 -mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label={t("places.districts")}>
+          {districts.map(([d, n]) => (
+            <Chip key={d} selected={district === d && scope !== "here"} onClick={() => { if (district === d) { setDistrict(null); } else { setDistrict(d); if (scope === "here") setScope(city ? "near" : "everywhere"); } }}
+              className="am-press h-10 shrink-0">
+              {d === myDistrict && <MapPin size={13} aria-hidden />} {d} <span className="tabular-nums text-fg-3">{n}</span>
+            </Chip>
+          ))}
+        </div>
+      )}
 
       <div className={cn("grid gap-6 pb-16", venue ? "" : "mx-auto w-full max-w-[720px]")}>
         <div className="flex flex-col gap-4">
@@ -284,8 +314,8 @@ export default function LookingPage() {
                 action={<Button variant="secondary" onClick={() => setPosting(true)}><Plus size={15} aria-hidden /> Post your walls</Button>}
               />
             ) : (
-              <QuietHere city={scope === "near" ? city : ""} placeName={placeName} elsewhere={scope !== "everywhere" ? everywhereCount : 0}
-                onEverywhere={() => setScope("everywhere")} onSuggest={() => setSuggesting(true)} ready={ready.length} total={myWorks.length} />
+              <QuietHere city={district && scope !== "here" ? district : scope === "near" ? city : ""} placeName={placeName} elsewhere={district || scope !== "everywhere" ? everywhereCount : 0}
+                onEverywhere={() => { setDistrict(null); setScope("everywhere"); }} onSuggest={() => setSuggesting(true)} ready={ready.length} total={myWorks.length} />
             )
           ) : (
             <>

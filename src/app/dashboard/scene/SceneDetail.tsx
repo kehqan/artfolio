@@ -1,4 +1,5 @@
 "use client";
+import { WallTerms } from "@/components/places/WallTerms";
 import { safeHref } from "@/lib/safe-url";
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -114,6 +115,9 @@ export function SceneDetail({ item: live, mine, onClose, onMessage, actionLabel,
         )}
 
         {item.description && <p className="whitespace-pre-line font-ui text-body text-fg">{item.description}</p>}
+
+        {/* A wall post: the plain terms before anyone offers (Dec 2026 tester fixes). */}
+        {!mine && venuePost && item.source === "pool" && <WallTerms terms={wd} />}
 
         {offers && offers.total > 0 && (
           <Link href="/dashboard/inbox/deals" onClick={close}

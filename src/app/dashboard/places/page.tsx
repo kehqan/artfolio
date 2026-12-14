@@ -19,6 +19,7 @@ import { AskCard } from "@/components/wish/AskCard";
 import { AskSheet } from "@/components/wish/AskSheet";
 import { PlacePic } from "@/components/wish/Wish";
 import { deckOf } from "@/lib/wish";
+import { districtOf } from "@/lib/places";
 import LookingPage from "../looking/page";
 
 const tile = "am-press flex min-w-0 flex-1 flex-col gap-2 rounded-card border-hair border-line bg-surface p-4 text-fg";
@@ -28,11 +29,11 @@ const big = "font-display text-[60px] font-black leading-[52px] tabular-nums";
 export default function PlacesPage() {
   const { me, list, asked, skip, undoSkip } = useWish();
   if (me && ["venue", "gallery", "curator"].includes(me.role || "")) return <LookingPage />;
-  return <ArtistPlaces list={list} userId={me?.id || null} asked={asked} skip={skip} undoSkip={undoSkip} />;
+  return <ArtistPlaces list={list} userId={me?.id || null} district={districtOf(me?.location)} asked={asked} skip={skip} undoSkip={undoSkip} />;
 }
 
-function ArtistPlaces({ list, userId, asked, skip, undoSkip }: {
-  list: ReturnType<typeof useWish>["list"]; userId: string | null;
+function ArtistPlaces({ list, userId, district, asked, skip, undoSkip }: {
+  list: ReturnType<typeof useWish>["list"]; userId: string | null; district: string | null;
   asked: ReturnType<typeof useWish>["asked"]; skip: (id: string) => Promise<void>; undoSkip: (id: string) => Promise<void>;
 }) {
   const { t, locale } = useT();
@@ -51,7 +52,7 @@ function ArtistPlaces({ list, userId, asked, skip, undoSkip }: {
 
   const places = list || [];
   const all = places.filter(p => p.status !== "open");
-  const deck = deckOf(places);
+  const deck = deckOf(places, district);
   const top = deck[0];
   const mine = places.filter(p => p.asked);
   const opened = places.filter(p => p.status === "open" && p.asked);

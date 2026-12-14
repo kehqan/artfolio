@@ -1,0 +1,31 @@
+# Order the database SQL is loaded in for tests. Lines starting with ~
+# may print errors (schema.sql needs functions that later files define,
+# so it is loaded twice). Every other file must load without an error.
+~database/schema.sql
+database/migrations/20261123_phase0_security.sql
+database/migrations/20261123_phase0b_security_followups.sql
+~database/schema.sql
+database/migrations/20261124_where_can_my_work_go.sql
+database/migrations/20261124_artwork_private.sql
+database/migrations/20261124_phase1_contracts_storage.sql
+database/migrations/20261124_deals.sql
+database/migrations/20261124_personal_sites.sql
+database/migrations/20261124_clean_usernames.sql
+database/migrations/20261124_emails.sql
+database/migrations/20261124_sales_redesign.sql
+database/migrations/20261125_curator_projects.sql
+database/migrations/20261125_curator_projects_2.sql
+database/migrations/20261125_emails_v2.sql
+database/migrations/20261125_wall_labels.sql
+database/migrations/20261126_artist_value.sql
+database/migrations/20261126_legal.sql
+database/migrations/20261126_security_hardening.sql
+database/migrations/20261126_speed_indexes.sql
+database/migrations/20261127_edge_cases.sql
+database/migrations/20261127_security_audit.sql
+database/migrations/20261127_site_content.sql
+database/migrations/20261208_getting_paid.sql
+database/migrations/20261210_promotions.sql
+database/migrations/20261213_wish_places.sql
+database/migrations/20261214_only_me.sql
+database/migrations/20261214_audit_fixes.sql

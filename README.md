@@ -32,6 +32,11 @@ whole public schema (tables, indexes, triggers, policies) taken on 2026-11-24;
 refresh it after each migration. `database/migrations.sql` is an older partial
 schema kept for reference only.
 
+`database/tests/` builds a throwaway database from these files and checks the
+access rules (who can read and change what). Add each new migration to
+`database/tests/load_order.txt`, and run `npm run test:db` against a local
+Postgres. CI runs it on every pull request.
+
 Admins are set by hand in the SQL editor:
 
 ```sql

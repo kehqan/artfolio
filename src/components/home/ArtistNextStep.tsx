@@ -9,7 +9,7 @@
 //   6. All done: share your site.
 // useArtistHome() loads everything once; Home's rows read the same state.
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Hand, ImagePlus, MapPin, Palette, Share2 } from "lucide-react";
+import { CheckCircle2, Hand, ImagePlus, Landmark, MapPin, Palette, Share2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { type FeedItem, isLive, isPast, loadFeed, wantsArt } from "@/app/dashboard/scene/feed";
 import { type PlaceArtwork, cityOf, isSold, sameCity, wallReady } from "@/lib/places";
@@ -25,6 +25,8 @@ export type ArtistHomeState = {
   works: PlaceArtwork[]; near: FeedItem[]; deals: DealView[];
   unsigned: string[];  // contract ids still waiting for my signature
   hasSite: boolean;
+  /** A way for buyers to pay is set up (bank, Revolut, PayPal or Stripe). */
+  hasPay?: boolean;
   /** Buyers holding a work (Getting paid); claimed first. */
   holds: { id: string; claimed: boolean; title: string; image: string | null }[];
 };
@@ -36,12 +38,13 @@ export function useArtistHome() {
     const sb = createClient();
     const { data: { user } } = await sb.auth.getUser();
     if (!user) return;
-    const [{ data: prof }, { data: works }, feed, deals, { data: site }] = await Promise.all([
+    const [{ data: prof }, { data: works }, feed, deals, { data: site }, pay] = await Promise.all([
       sb.from("profiles").select("full_name, location, username").eq("id", user.id).single(),
       sb.from("artworks").select("id,title,images,medium,width_cm,height_cm,depth_cm,price,currency,status,wall_terms,user_id,created_at").eq("user_id", user.id).order("created_at", { ascending: false }),
       loadFeed(sb, user.id).catch(() => [] as FeedItem[]),
       loadDeals(sb, user.id).catch(() => null),
       sb.from("store_settings").select("user_id").eq("user_id", user.id).maybeSingle(),
+      sb.from("payment_methods").select("kind").eq("user_id", user.id).eq("enabled", true).in("kind", ["bank_qr", "revolut", "paypal", "stripe"]),
     ]);
     const hr = await sb.from("sales").select("id,buyer_claimed_at,artworks(title,images)").eq("user_id", user.id).eq("status", "Pending").not("public_code", "is", null);
     const holds = hr.error ? [] : ((hr.data || []) as any[])
@@ -65,6 +68,8 @@ export function useArtistHome() {
       // No city on the profile yet: every open wall counts, so Home never says "none" while Places shows some.
       near: feed.filter(i => i.userId !== user.id && isLive(i) && !isPast(i) && wantsArt(i) && (!city || sameCity(i.where, city))),
       deals: list, unsigned: Array.from(unsigned), hasSite: !!site, holds,
+      // Table missing (older database): don't nag.
+      hasPay: pay.error ? true : (pay.data || []).length > 0,
     });
   }, [setS]);
   const reload = useRefresh("home:artist", load);
@@ -79,9 +84,14 @@ export function myTurn(s: ArtistHomeState) {
   return { toSign, asked, count: toSign.length + asked.length };
 }
 
+/** A priced work and no way to pay yet: buyers would hit a dead end. */
+export function needsPay(s: ArtistHomeState) {
+  return s.hasPay === false && s.works.some(w => w.price != null);
+}
+
 /** How many things need the artist now (the greeting line and the stack). */
 export function todoCount(s: ArtistHomeState): number {
-  const setup = s.works.length === 0 || !s.works.some(wallReady) || !s.works.filter(wallReady).some(w => !!w.wall_terms) || !s.hasSite;
+  const setup = s.works.length === 0 || !s.works.some(wallReady) || !s.works.filter(wallReady).some(w => !!w.wall_terms) || !s.hasSite || needsPay(s);
   return (s.holds?.length || 0) + myTurn(s).count + (setup ? 1 : 0);
 }
 
@@ -106,6 +116,7 @@ export function ArtistNextStep({ s, reload }: { s: ArtistHomeState | null; reloa
     { label: t("next.first_cta"), done: s.works.length > 0 },
     { label: t("works.g.available"), done: ready.length > 0 },
     { label: t("next.opened"), done: open.length > 0 },
+    ...(s.works.some(w => w.price != null) ? [{ label: t("next.pay_short"), done: !needsPay(s) }] : []),
     { label: t("you.site"), done: s.hasSite },
   ];
   const showProgress = progress.every(p => p.done) ? undefined : progress;
@@ -180,6 +191,11 @@ export function ArtistNextStep({ s, reload }: { s: ArtistHomeState | null; reloa
       primary: { label: t("next.open_cta"), onClick: () => openToWall(ids), busy },
       secondary: { label: t("next.choose"), href: "/dashboard/works" },
       row: { title, sub: t("next.open_cta"), image: ready[0].images?.[0] ?? null, onClick: () => openToWall(ids) } });
+  } else if (needsPay(s)) {
+    todos.push({ key: "pay", icon: <Landmark size={24} aria-hidden />, progress: showProgress,
+      title: t("next.pay_title"), line: t("next.pay_line"),
+      primary: { label: t("next.pay_cta"), href: "/dashboard/you/getting-paid" },
+      row: { title: t("next.pay_title"), icon: <Landmark size={18} aria-hidden />, href: "/dashboard/you/getting-paid" } });
   } else if (!s.hasSite) {
     todos.push({ key: "site", icon: <Palette size={24} aria-hidden />, progress: showProgress,
       title: t("next.site_title"), line: t("next.site_line"),

@@ -16,7 +16,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Camera as CameraIcon, Check, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera as CameraIcon, Check, Globe, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { createClient } from "@/lib/supabase/client";
 import { Alert, Button, ButtonLink, Chip, Input, Select, cn } from "@/components/ui";
@@ -426,6 +426,12 @@ export default function AddWorkPage() {
                 ? t("add.need_line", { need: needText(need, t, locale) })
                 : t("add.more_later")}
           </p>
+          {/* What is public, said once at the moment it becomes public. */}
+          {!finishId && (
+            <p className="mx-auto flex max-w-sm items-start gap-2 rounded-card bg-sunken px-3 py-2 text-left font-ui text-body-sm text-fg-2">
+              <Globe size={16} aria-hidden className="mt-0.5 shrink-0" /> <span>{first ? t("add.public_first") : t("add.public_line")}</span>
+            </p>
+          )}
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
           {ready && <ButtonLink variant="primary" href={`/dashboard/places?work=${work.id}`}>{t("add.find_place")} <ArrowRight size={16} aria-hidden /></ButtonLink>}

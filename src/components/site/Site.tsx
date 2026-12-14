@@ -11,7 +11,7 @@ import { MangoMark } from "@/components/brand/MangoMark";
 import { formatPrice } from "@/components/public/PublicChrome";
 import {
   type SectionKey, type SiteConfig, type SiteData, type SiteWork, type WallEntry,
-  SECTION_LABEL, accentOf, fmtRange, isCurrent, isSoldWork, isVenueRole, webHref,
+  SECTION_LABEL, accentOf, fmtRange, isCurrent, isSoldWork, dimsOf, isVenueRole, webHref,
 } from "@/lib/site";
 import { VenueSection, venueHas } from "./VenueSections";
 import { useT } from "@/lib/i18n";
@@ -93,7 +93,7 @@ function Caption({ w, center }: { w: SiteWork; center?: boolean }) {
     <span className={cn("flex flex-col gap-0.5 pt-3", center && "items-center text-center")}>
       <span className="font-ui text-body font-semibold text-fg">{w.title}</span>
       <span className="flex flex-wrap items-center gap-x-2 font-ui text-body-sm text-fg-3">
-        {[w.year, w.medium].filter(Boolean).join(", ")}
+        {[dimsOf(w), w.medium, w.year].filter(Boolean).join(" · ")}
         {p && (
           <span className={cn("inline-flex items-center gap-1.5 tabular-nums", sold ? "text-fg-3" : "font-semibold text-fg")}>
             {sold && <span aria-hidden className="h-2 w-2 rounded-pill bg-[var(--site-accent)]" />}{p}
@@ -161,17 +161,35 @@ export function WorkGrid({ works, site, onOpen }: { works: SiteWork[]; site: Sit
 }
 
 // ── Headers ─────────────────────────────────────────────────────────
+/** The first sentence or two of a bio, for the top of the page. */
+function clip(bio?: string | null): string {
+  const s = (bio || "").trim().split(/\n+/)[0];
+  if (s.length <= 180) return s;
+  const cut = s.slice(0, 180);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+  return end > 60 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(" "))}…`;
+}
+
 function Header({ data, site, heroImage, onWork, onMessage }: { data: SiteData; site: SiteConfig; heroImage: string | null; onWork: string; onMessage: () => void }) {
   const { t } = useT();
   const p = data.profile;
   const name = data.settings.store_name || (isVenueRole(p.role) ? p.venue_name : null) || p.full_name;
-  const tagline = data.settings.tagline;
+  // No tagline yet: the start of the bio says who they are, right at the top.
+  const tagline = data.settings.tagline || clip(p.bio);
+  const ig = p.instagram ? p.instagram.replace(/^@/, "").trim() : "";
+  const igLink = ig ? (
+    <a href={`https://instagram.com/${ig}`} target="_blank" rel="noopener noreferrer"
+      className="inline-flex h-11 items-center gap-2 rounded-pill px-3 font-ui text-label font-semibold opacity-80 transition hover:opacity-100">
+      <Instagram size={16} aria-hidden /> @{ig}
+    </a>
+  ) : null;
   const where = data.settings.show_location !== false ? p.location : null;
   const kicker = [isVenueRole(p.role) ? (p.venue_type ? (`vt.${p.venue_type}` in en ? t(`vt.${p.venue_type}` as MessageKey) : p.venue_type) : t("site.art_venue")) : t("site.artist"), where].filter(Boolean).join(" · ");
   const buttons = (
     <div className="flex flex-wrap gap-3">
       <a href={onWork} className={accentBtn}>{isVenueRole(p.role) ? t("site.see_on") : t("site.see_work")} <ArrowRight size={16} aria-hidden /></a>
       <button type="button" onClick={onMessage} className={ghostBtn}><MessageSquare size={15} aria-hidden /> {t("site.get_in_touch")}</button>
+      {igLink}
     </div>
   );
 
@@ -196,6 +214,7 @@ function Header({ data, site, heroImage, onWork, onMessage }: { data: SiteData; 
             <button type="button" onClick={onMessage} className="inline-flex h-11 items-center gap-2 rounded-pill border-hair border-current px-5 font-ui text-label font-semibold transition hover:bg-white/10">
               <MessageSquare size={15} aria-hidden /> {t("site.get_in_touch")}
             </button>
+            {igLink}
           </div>
         </div>
       </header>
@@ -234,6 +253,7 @@ function Header({ data, site, heroImage, onWork, onMessage }: { data: SiteData; 
       <H site={site} as="h1" className="max-w-[18ch] text-[52px] leading-[0.98] sm:text-[84px]">{name}</H>
       <span aria-hidden className="h-1 w-16 rounded-pill bg-[var(--site-accent)]" />
       {tagline && <p className="max-w-[52ch] font-ui text-[18px] leading-relaxed text-fg-2">{tagline}</p>}
+      {igLink && <span className="text-fg-2">{igLink}</span>}
     </header>
   );
 }

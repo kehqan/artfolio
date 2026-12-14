@@ -19,6 +19,7 @@ import { cn } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
 import { signInFromEmailLink } from "@/lib/supabase/email-link";
 import { I18nProvider, useT } from "@/lib/i18n";
+import type { MessageKey } from "@/i18n/en";
 import { MIN_AGE, TERMS_VERSION } from "@/lib/legal";
 import { normEmail } from "@/lib/email-address";
 import { nextPath, rememberNext, takeRememberedNext } from "@/lib/next-path";
@@ -31,7 +32,9 @@ type Step = "in" | "email" | "code" | "role" | "you" | "password";
 // Forgiving about how the value was typed: "google", "Google", "apple, google", with quotes.
 const PROVIDERS = (process.env.NEXT_PUBLIC_AUTH_PROVIDERS || "").toLowerCase().replace(/["'\s]/g, "").split(/[,;]/).filter(Boolean) as ("apple" | "google")[];
 
-const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 24);
+// "Černý Holub" -> "cerny-holub": accents dropped, spaces become hyphens.
+const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, 24);
+const clean = (s: string) => slug(s).replace(/-+$/, "");
 
 export type StartMode = "start" | "login" | "home";
 
@@ -50,6 +53,7 @@ function Start({ mode }: { mode: StartMode }) {
   const [name, setName] = useState("");
   const [handle, setHandle] = useState("");
   const [free, setFree] = useState<boolean | null>(null);
+  const [why, setWhy] = useState<MessageKey | "">("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [captcha, setCaptcha] = useState<string | null>(null);
@@ -78,15 +82,19 @@ function Start({ mode }: { mode: StartMode }) {
     if (u.user_metadata?.role) { router.replace(takeRememberedNext(nextPath())); return; }
     const n = (u.user_metadata?.full_name || u.user_metadata?.name || "").trim();
     setName(n);
-    setHandle(slug(n || (u.email || "").split("@")[0]));
+    // From the name only: a link made from an email address gives the email away.
+    setHandle(clean(n));
     setStep("role");
   }
 
   // Is the link free? (RESERVED words and taken names are not.)
   useEffect(() => {
     if (step !== "you") return;
-    const h = slug(handle);
-    if (h.length < 3 || RESERVED.has(h)) { setFree(false); return; }
+    const h = clean(handle);
+    if (!h) { setFree(null); setWhy(""); return; }
+    if (h.replace(/-/g, "").length < 3) { setFree(false); setWhy("st.short"); return; }
+    if (RESERVED.has(h)) { setFree(false); setWhy("st.reserved"); return; }
+    setWhy("st.taken");
     setFree(null);
     const id = setTimeout(async () => {
       const { data } = await createClient().from("profiles").select("id").eq("username", h).maybeSingle();
@@ -141,7 +149,7 @@ function Start({ mode }: { mode: StartMode }) {
     const full = name.trim().replace(/\s+/g, " ");
     // No email here: the sign-up trigger already copied it from the account, and
     // emails are column-protected (no SELECT), so an upsert that touches it is refused.
-    const p: Record<string, unknown> = { id: user.id, full_name: full, role, username: slug(handle), onboarding_done: true };
+    const p: Record<string, unknown> = { id: user.id, full_name: full, role, username: clean(handle), onboarding_done: true };
     if (role === "venue") p.venue_name = full;
     const ref = new URLSearchParams(window.location.search).get("ref");
     if (ref) {
@@ -330,8 +338,9 @@ function Start({ mode }: { mode: StartMode }) {
             <h1 className="font-display text-h1 leading-tight text-fg">{t(role === "venue" ? "st.you_title_venue" : "st.you_title")}</h1>
             <label className="flex flex-col gap-1.5">
               <span className="font-ui text-label font-semibold text-fg">{t(role === "venue" ? "st.place_name" : "st.name")}</span>
-              <input value={name} onChange={e => { const v = e.target.value; if (slug(name) === handle || !handle) setHandle(slug(v)); setName(v); }}
-                placeholder={role === "venue" ? "Kavárna Mlýnek" : "Lena Nováková"} className="h-14 rounded-control border-outline border-ink bg-surface px-4 font-ui text-body text-fg" />
+              {role !== "venue" && <span className="font-ui text-caption text-fg-3">{t("st.name_hint")}</span>}
+              <input value={name} onChange={e => { const v = e.target.value; if (clean(name) === clean(handle) || !handle) setHandle(clean(v)); setName(v); }}
+                placeholder={role === "venue" ? "Kavárna Mlýnek" : t("st.name_ph")} className="h-14 rounded-control border-outline border-ink bg-surface px-4 font-ui text-body text-fg" />
             </label>
             <label className="flex flex-col gap-1.5">
               <span className="font-ui text-label font-semibold text-fg">{t("st.link")}</span>
@@ -340,7 +349,7 @@ function Start({ mode }: { mode: StartMode }) {
                 <input value={handle} onChange={e => setHandle(slug(e.target.value))} autoCapitalize="none" className="min-w-0 flex-1 bg-transparent font-ui text-body font-semibold text-fg outline-none" />
               </span>
               <span className={cn("font-ui text-caption", free === false ? "text-bad" : "text-fg-3")}>
-                {free === false ? t("st.taken") : free ? t("st.free") : " "}
+                {free === false ? t(why || "st.taken") : free ? t("st.free") : " "}
               </span>
             </label>
             {err && <p role="alert" className="font-ui text-body-sm font-semibold text-bad">{err}</p>}

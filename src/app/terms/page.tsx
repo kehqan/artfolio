@@ -27,7 +27,7 @@ export default function TermsPage() {
           <li>You must be {MIN_AGE} or older.</li>
           <li>Tell the truth about who you are and, if you sign up a venue, that you can act for it.</li>
           <li>Keep your password to yourself. What happens in your account is on you, unless someone broke in and you told us quickly.</li>
-          <li>Artomango is free for now. If we ever add paid plans, we&rsquo;ll show the price, how often it renews and how to cancel right next to the button, before you pay anything.</li>
+          <li>Artomango is free, and we take no commission on your sales. If we ever add paid extras or a checkout with a fee, we&rsquo;ll tell you by email at least 30 days before, it will never apply to sales already made, and we&rsquo;ll show the price, how often it renews and how to cancel right next to the button, before you pay anything.</li>
         </ul>
       </Section>
 
@@ -49,7 +49,7 @@ export default function TermsPage() {
         </p>
         <p>
           When a work has a Buy button, it goes to the link the artist chose. The sale happens there, between the artist and the
-          buyer. We take no commission for now.
+          buyer. We take no commission on it.
         </p>
       </Section>
 

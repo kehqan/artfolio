@@ -13,7 +13,7 @@ import { Button, Sheet, Skeleton, cn } from "@/components/ui";
 import { OfferWorkModal } from "@/components/OfferWorkModal";
 import { useWish } from "@/components/wish/useWish";
 import { AskSheet } from "@/components/wish/AskSheet";
-import { Faces, PlacePic, Tags, Track } from "@/components/wish/Wish";
+import { Faces, Offered, PlacePic, Tags, Track } from "@/components/wish/Wish";
 import { BackToPlaces } from "@/components/wish/Back";
 import { loadWall, pitchHref, type WallWork } from "@/lib/wish";
 
@@ -67,6 +67,7 @@ export default function PlacePage() {
       <Tags items={[place.district, place.wall_m ? t("wish.wall_m", { m: Number(place.wall_m) }) : null, place.hours, ...place.tags]} />
       <Faces n={place.asks} pics={place.faces} />
       <Track status={place.status} />
+      {place.offer && <Offered offer={place.offer} />}
 
       {place.status === "open" && (
         <div className="flex flex-col gap-3 rounded-card border-outline border-ink bg-mango p-4 shadow-hard-1">

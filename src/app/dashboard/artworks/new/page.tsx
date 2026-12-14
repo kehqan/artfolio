@@ -73,7 +73,7 @@ export default function AddWorkPage() {
   const [mediumOther, setMediumOther] = useState(false);
   const [yearOther, setYearOther] = useState(false);
   const [edNo, setEdNo] = useState(""); const [edOf, setEdOf] = useState("");
-  const { t, locale } = useT();
+  const { t, tn, locale } = useT();
 
   const uploads = useRef<Record<string, Promise<string | null>>>({});
   // Picked once: a second tap or a retry on a bad connection can't save the work twice.
@@ -113,7 +113,10 @@ export default function AddWorkPage() {
   }, []);
 
   const step = steps[at];
-  const { win } = useJourney();
+  const { win, toast } = useJourney();
+  // Several photos at once: one work seen from many sides, or many works?
+  // (Dec 2026 testers dropped 6 paintings and got one work with 6 photos.)
+  const [kind, setKind] = useState<"one" | null>(null);
   const [first, setFirst] = useState(false);
   const [camOk, setCamOk] = useState<boolean | null>(null);
   // The camera opens only when the person taps "Take a photo" (never by itself).
@@ -237,6 +240,28 @@ export default function AddWorkPage() {
     next();
   }
 
+  /** Every photo becomes its own work, waiting in Works for a name and size. */
+  async function splitPhotos() {
+    if (!userId || busy) return;
+    setBusy(true); setError("");
+    const urls = await photoUrls();
+    const sb = createClient();
+    let made = 0;
+    for (let i = 0; i < urls.length; i++) {
+      const url = urls[i];
+      const { error: e } = await insertOnce(sb, "artworks", {
+        id: i === 0 ? workId.current : newId(), user_id: userId, title: t("add.untitled"), images: [url],
+        art_type: "physical", status: "complete", currency, authentication_status: "original", wall_terms: "either",
+      });
+      if (!e) made++;
+    }
+    setBusy(false);
+    if (!made) { setError(t("add.err_offline")); return; }
+    track("work_added", { from: "add_split", n: made });
+    toast({ title: t("add.split_done", { n: made }), body: t("add.split_next"), tone: "ok" });
+    router.push("/dashboard/works");
+  }
+
   async function savePhotosOnly() {
     const images = await photoUrls();
     if (await update({ images })) next();
@@ -330,6 +355,23 @@ export default function AddWorkPage() {
         primary={<Button variant="primary" size="md" disabled={!photos.length || uploading || busy}
           onClick={() => (work ? savePhotosOnly() : next())}>{uploading ? t("add.uploading") : t("add.continue")} <ArrowRight size={16} aria-hidden /></Button>}
         secondary={!photos.length ? <Button variant="ghost" onClick={skip}>{t("add.no_photo")}</Button> : null}>
+        {!finishId && !work && kind === null && photos.length >= 2 && (
+          <div className="am-rise flex flex-col gap-2.5 rounded-card border-outline border-ink bg-mango-soft p-4" role="group" aria-label={tn("add.split_q", photos.length)}>
+            <b className="font-ui text-body font-bold">{tn("add.split_q", photos.length)}</b>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setKind("one")}
+                className="am-press flex min-h-14 flex-col items-start justify-center rounded-control border-outline border-ink bg-surface px-3 py-2 text-left">
+                <span className="font-ui text-label font-bold">{t("add.split_one")}</span>
+                <span className="font-ui text-caption text-fg-2">{t("add.split_one_sub")}</span>
+              </button>
+              <button type="button" onClick={splitPhotos} disabled={busy || uploading}
+                className="am-press flex min-h-14 flex-col items-start justify-center rounded-control border-outline border-ink bg-surface px-3 py-2 text-left disabled:opacity-60">
+                <span className="font-ui text-label font-bold">{busy ? t("common.one_moment") : uploading ? t("add.uploading") : tn("add.split_many", photos.length)}</span>
+                <span className="font-ui text-caption text-fg-2">{t("add.split_many_sub")}</span>
+              </button>
+            </div>
+          </div>
+        )}
         {photos.length > 0 && (
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
             {photos.map((p, i) => (

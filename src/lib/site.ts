@@ -1,5 +1,6 @@
 // Personal sites: the look an owner picks for their public page, and the
 // data the page shows. Every choice is a preset, so any mix stays polished.
+import { SHOWN, shownOnly } from "@/lib/visibility";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadBuyHosts } from "./buy";
 import { asDate, localDay } from "@/lib/dates";
@@ -158,7 +159,8 @@ export async function loadSiteData(sb: SupabaseClient, by: { username?: string; 
   const [{ data: ss }, { data: store }, { data: works }, { data: shows }, { data: wall }, calls, { count }] = await Promise.all([
     sb.from("store_settings").select("*").eq("user_id", uid).maybeSingle(),
     sb.from("store_artworks").select("artwork_id, sort_order, featured").eq("user_id", uid).order("sort_order"),
-    sb.from("artworks").select(WORK_FIELDS).eq("user_id", uid).order("created_at", { ascending: false }),
+    // "Only me" works stay off the public page (lib/visibility).
+    shownOnly(f => { const q = sb.from("artworks").select(WORK_FIELDS).eq("user_id", uid); return (f ? q.or(SHOWN) : q).order("created_at", { ascending: false }); }),
     sb.from("exhibitions").select("id, title, venue, start_date, end_date, cover_image, description").eq("user_id", uid).eq("is_public", true).order("start_date", { ascending: false }).limit(30),
     sb.rpc("public_wall_history", { p_user: uid }),
     venue

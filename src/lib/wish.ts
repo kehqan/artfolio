@@ -13,7 +13,11 @@ export type WishPlace = {
   cafe_note: string | null; cafe_note_at: string | null; status: WishStatus; sort: number;
   found_by: string | null; finder_name: string | null; finder_username: string | null; venue_id: string | null;
   asks: number; faces: string[]; asked: boolean; my_works: string[]; skipped: boolean; created_at: string;
+  /** An open deal I already have with this café (Dec 2026 testers: "did my offer even count?"). */
+  offer?: MyOffer | null;
 };
+
+export type MyOffer = { deal: string; n: number; mine: boolean };
 
 export type WallWork = { artwork_id: string; title: string; image: string; artist_name: string | null; artist_username: string | null; mine: boolean };
 
@@ -21,12 +25,41 @@ export type WallWork = { artwork_id: string; title: string; image: string; artis
 export async function loadWish(sb: SupabaseClient): Promise<WishPlace[] | null> {
   const { data, error } = await sb.rpc("wish_feed");
   if (error) return null;
-  return ((data || []) as WishPlace[]).map(p => ({ ...p, photos: p.photos || [], tags: p.tags || [], faces: (p.faces || []).filter(Boolean), my_works: p.my_works || [] }));
+  const list = ((data || []) as WishPlace[]).map(p => ({ ...p, photos: p.photos || [], tags: p.tags || [], faces: (p.faces || []).filter(Boolean), my_works: p.my_works || [] }));
+  const offers = await myOffers(sb, list).catch(() => null);
+  return offers ? list.map(p => ({ ...p, offer: offers.get(p.id) || null })) : list;
+}
+
+/** "Café Místo" and "Místo" are the same café: no accents, no café word. */
+export const sameName = (s: string | null | undefined) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  .replace(/\b(cafe|kavarna|coffee|espresso bar|bistro)\b/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+
+/** My open deals with cafés, matched to places by the café's account or its name. */
+async function myOffers(sb: SupabaseClient, list: WishPlace[]): Promise<Map<string, MyOffer> | null> {
+  const { data: { session } } = await sb.auth.getSession();
+  const me = session?.user.id;
+  if (!me || !list.length) return null;
+  const { data } = await sb.from("deals").select("id, venue_id, started_by, artwork_ids, status, updated_at").eq("artist_id", me).order("updated_at", { ascending: false });
+  const open = ((data || []) as { id: string; venue_id: string; started_by: string; artwork_ids: string[] | null; status: string }[])
+    .filter(d => d.status !== "declined" && d.status !== "withdrawn");
+  if (!open.length) return null;
+  const ids = Array.from(new Set(open.map(d => d.venue_id)));
+  const { data: venues } = await sb.from("profiles").select("id, full_name").in("id", ids);
+  const nameOf = new Map(((venues || []) as { id: string; full_name: string | null }[]).map(v => [v.id, sameName(v.full_name)]));
+  const out = new Map<string, MyOffer>();
+  for (const p of list) {
+    const key = sameName(p.name);
+    const d = open.find(x => (p.venue_id && x.venue_id === p.venue_id) || (!!key && nameOf.get(x.venue_id) === key));
+    if (d) out.set(p.id, { deal: d.id, n: (d.artwork_ids || []).length, mine: d.started_by === me });
+  }
+  return out;
 }
 
 /** The deck: places I haven't asked or skipped yet. */
 export const deckOf = (list: WishPlace[], district?: string | null) => {
-  const deck = list.filter(p => !p.asked && !p.skipped && p.status !== "open");
+  const all = list.filter(p => !p.asked && !p.skipped && p.status !== "open");
+  // Places I'm already in a deal with go last: they still show, marked.
+  const deck = [...all.filter(p => !p.offer), ...all.filter(p => p.offer)];
   // My own district first (Dec 2026 tester fixes: "nothing in Praha 3?").
   const mine = (p: WishPlace) => districtOf(p.district) === district;
   return district ? [...deck.filter(mine), ...deck.filter(p => !mine(p))] : deck;

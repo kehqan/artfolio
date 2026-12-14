@@ -5,6 +5,7 @@
 // Either way it starts a deal (see lib/deals.ts) and adds the works to the
 // two people's chat as cards and as plain lines with links. If deals
 // aren't set up in the database yet, it still sends the message.
+import { isOnlyMe } from "@/lib/visibility";
 import { WallTerms } from "@/components/places/WallTerms";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -116,7 +117,7 @@ export function OfferWorkModal({ open, onClose, target, preselect = [], morph = 
       const { data } = await sb.from("artworks").select("*").eq("user_id", owner).order("created_at", { ascending: false });
       let list = ((data || []) as PlaceArtwork[]).filter(a => !isSold(a));
       // A venue only sees works with a photo, and ones open to a wall first.
-      if (request) list = list.filter(a => a.images?.length);
+      if (request) list = list.filter(a => a.images?.length && !isOnlyMe(a as { visibility_online?: string | null }));
       if (request && !isCuratorRole(prof?.role)) {
         const { data: mine } = await sb.from("pool_requests").select("id,title,details").eq("user_id", user.id)
           .eq("request_type", "walls").eq("status", "open").order("created_at", { ascending: false });

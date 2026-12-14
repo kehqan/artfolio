@@ -38,6 +38,8 @@ export type DealView = Deal & {
 /** The 4 steps everyone sees. */
 export const STEPS = ["Offered", "Interested", "Agreement", "Done"] as const;
 
+const STATUSES: DealStatus[] = ["sent", "interested", "declined", "withdrawn", "agreement_sent", "signed"];
+
 export function stepIndex(s: DealStatus): number {
   return s === "sent" ? 0 : s === "interested" ? 1 : s === "agreement_sent" ? 2 : s === "signed" ? 3 : -1;
 }
@@ -103,6 +105,9 @@ export async function loadDeals(sb: SupabaseClient, me: string): Promise<DealVie
   const project = new Map(((pj || []) as any[]).map(p => [p.id, p]));
   return deals.map(d => ({
     ...d,
+    // A status we don't know (a half-written row, an old value) reads as
+    // "sent", never as "signed by both".
+    status: (STATUSES as string[]).includes(d.status) ? d.status : "sent",
     works: d.artwork_ids.map(id => work.get(id)).filter(Boolean) as PlaceArtwork[],
     other: person.get(d.artist_id === me ? d.venue_id : d.artist_id) || null,
     post: d.pool_request_id ? post.get(d.pool_request_id) || null : null,

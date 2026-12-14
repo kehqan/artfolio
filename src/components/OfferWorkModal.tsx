@@ -74,11 +74,20 @@ export function OfferWorkModal({ open, onClose, target, preselect = [], morph = 
 
   useEffect(() => { if (open) dealId.current = newId(); }, [open, target?.recipientId]);
 
+  // "this work" or "these works", following what is picked, until they edit the note.
+  const noteFor = (n: number) => !target ? "" : t(
+    request ? (n === 1 ? "offer.note_request_one" : "offer.note_request") : (n === 1 ? "offer.note_offer_one" : "offer.note_offer"),
+    { name: request ? (target.name || "").trim().split(/\s+/)[0] || target.name : target.name });
+  useEffect(() => {
+    if (!open || !target || noteTouched || curator || target.projectId) return;
+    setNote(noteFor(picked.length));
+  }, [picked.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!open || !target) return;
     setError(""); setSending(false); setNoteTouched(false); setCurator(false); setProjects([]);
     setPostId(target.poolRequestId || "");
-    setNote(t(request ? "offer.note_request" : "offer.note_offer", { name: request ? (target.name || "").trim().split(/\s+/)[0] || target.name : target.name }));
+    setNote(noteFor(picked.length));
     setLoading(true);
     const sb = createClient();
     sb.auth.getUser().then(async ({ data: { user } }) => {

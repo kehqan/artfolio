@@ -138,7 +138,7 @@ export default function ProvenanceManager({ artworkId }: { artworkId: string }) 
           </button>
           <a href={`/artwork/${artworkId}/passport`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
             <button style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", background: "#FFD400", border: "2px solid #FFD400", borderRadius: 10, fontSize: 12, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", color: "#111110" }}>
-              View Passport →
+              View certificate →
             </button>
           </a>
         </div>

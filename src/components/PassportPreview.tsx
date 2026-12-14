@@ -109,7 +109,7 @@ export default function PassportPreview({ artworkId }: { artworkId: string }) {
                 color: isVerified ? "#FFD400" : "#111110",
                 letterSpacing: "-0.2px",
               }}>
-                {isVerified ? "Verified Artwork" : "Digital Passport"}
+                {isVerified ? "Verified Artwork" : "Certificate"}
               </div>
               <div style={{
                 fontSize: 10, fontWeight: 600,
@@ -180,7 +180,7 @@ export default function PassportPreview({ artworkId }: { artworkId: string }) {
               border: "1.5px solid #111110",
               fontSize: 11, fontWeight: 800, color: "#111110",
             }}>
-              View Passport <ArrowRight size={11} />
+              View certificate <ArrowRight size={11} />
             </div>
           </div>
         </div>

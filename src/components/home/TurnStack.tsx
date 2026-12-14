@@ -79,6 +79,12 @@ export function TurnStack({ items }: { items: Todo[] }) {
             <button key={it.key} type="button" onClick={() => go(i)} aria-label={t("next.of", { i: i + 1, n })} aria-current={i === at || undefined}
               className={cn("h-2 rounded-pill transition-all duration-200", i === at ? "w-6 bg-ink" : "w-2 bg-line-strong hover:bg-fg-3")} />
           ))}
+          {/* One dot per thing, so "1 of 4" shows 4 dots; the ones past the
+              stack are hollow and open the full list. */}
+          {items.slice(MAX).map((it, i) => (
+            <button key={it.key} type="button" onClick={() => setAll(true)} aria-label={t("next.of", { i: MAX + i + 1, n })}
+              className="h-2 w-2 rounded-pill border-hair border-line-strong bg-transparent hover:border-ink" />
+          ))}
         </span>
         <button type="button" onClick={() => go(at + 1)} disabled={at === shown.length - 1} aria-label={t("home.stack.next")}
           className="am-press hidden h-8 w-8 place-items-center rounded-pill text-fg-2 hover:bg-sunken disabled:opacity-30 sm:grid">

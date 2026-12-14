@@ -4,11 +4,13 @@
 // you save.
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Check, CircleDollarSign, ExternalLink, ImagePlus, LayoutGrid, Monitor, Palette, PanelTop, Plus, Rows3, Smartphone, Trash2, UserRound, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, CircleDollarSign, ExternalLink, ImagePlus, LayoutGrid, Monitor, Palette, PanelTop, Plus, Rows3, Smartphone, Trash2, UserRound, X, Languages } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import { useJourney } from "@/components/journey/JourneyProvider";
-import { Alert, Button, ButtonLink, Field, Input, ListSection, NeverEmpty, Row, RowIcon, Sheet, Skeleton, Switch, Textarea, cn } from "@/components/ui";
+import { Alert, Button, ButtonLink, Field, Input, ListSection, NeverEmpty, Row, RowIcon, Segmented, Sheet, Skeleton, Switch, Textarea, cn } from "@/components/ui";
+import { secKey } from "@/components/site/Site";
+import type { MessageKey } from "@/i18n/en";
 import { IMAGE_CACHE_SECONDS, imageExt, prepareImage, isPicture } from "@/lib/image";
 import {
   ACCENTS, GRIDS, HEADERS, SECTION_HINT, SECTION_LABEL, TYPES,
@@ -66,7 +68,7 @@ export default function SiteEditorPage() {
   const [snapshot, setSnapshot] = useState("");
   const [device, setDevice] = useState<"desktop" | "phone">(() => (typeof window !== "undefined" && window.innerWidth < 1024 ? "phone" : "desktop"));
   const [full, setFull] = useState(false);
-  const [panel, setPanel] = useState<null | "look" | "top" | "sections" | "about">(null);
+  const [panel, setPanel] = useState<null | "look" | "top" | "sections" | "about" | "lang">(null);
   const { t } = useT();
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -138,28 +140,26 @@ export default function SiteEditorPage() {
       banner_url: extra.banner_url || null, is_active: true, updated_at: new Date().toISOString(),
     }, { onConflict: "user_id" });
     setSaving(false);
-    if (error) { setNotice({ tone: "bad", text: "That didn't save. Please try again." }); return; }
+    if (error) { setNotice({ tone: "bad", text: t("ed.save_failed") }); return; }
     setSnapshot(JSON.stringify({ s: site, e: extra }));
     const first = !hadSite;
     setHadSite(true);
     const shown = await celebrate("site_live", {
-      title: "Your site is live",
-      body: venue
-        ? "Artists can see your place, your walls and what you're looking for. Share the link anywhere."
-        : "Your works are on your own page. Put the link in your bio, an email or a message.",
-      primary: username ? { label: "Open your site", href: `/${username}` } : undefined,
+      title: t("ed.live"),
+      body: venue ? t("ed.live_venue") : t("ed.live_artist"),
+      primary: username ? { label: t("ed.open_site"), href: `/${username}` } : undefined,
     }, first);
     if (shown) return;
-    setNotice({ tone: "ok", text: "Saved. Your site shows it now." });
+    setNotice({ tone: "ok", text: t("ed.saved") });
     setTimeout(() => setNotice(n => (n?.tone === "ok" ? null : n)), 3000);
   }
 
   /** Upload one image; returns its public address or null. */
   async function sendImage(file: File, name: string): Promise<string | null> {
     if (!uid) return null;
-    if (!isPicture(file)) { setNotice({ tone: "bad", text: "Choose an image file (JPG, PNG or WebP)." }); return null; }
+    if (!isPicture(file)) { setNotice({ tone: "bad", text: t("ed.img_type") }); return null; }
     file = await prepareImage(file);
-    if (file.size > 10 * 1024 * 1024) { setNotice({ tone: "bad", text: "That image is over 10 MB. Try a smaller one." }); return null; }
+    if (file.size > 10 * 1024 * 1024) { setNotice({ tone: "bad", text: t("ed.img_big") }); return null; }
     const ext = imageExt(file);
     const path = `${uid}/${name}-${Date.now()}.${ext}`;
     try {
@@ -170,7 +170,7 @@ export default function SiteEditorPage() {
       if (!put.ok) throw new Error("upload failed");
       return createClient().storage.from("artwork-images").getPublicUrl(path).data.publicUrl;
     } catch {
-      setNotice({ tone: "bad", text: "The image didn't upload. Please try again." });
+      setNotice({ tone: "bad", text: t("ed.img_failed") });
       return null;
     }
   }
@@ -236,7 +236,7 @@ export default function SiteEditorPage() {
                   className={cn("am-press flex h-16 w-20 shrink-0 flex-col justify-end rounded-control p-2 text-left font-ui text-caption font-semibold transition",
                     site.accent === a.key ? "border-outline border-ink shadow-hard-1" : "border-hair border-line")}
                   style={{ background: a.color, color: a.on }}>
-                  {a.label}
+                  {t(`site.a_${a.key}` as MessageKey)}
                 </button>
               ))}
             </div>
@@ -249,6 +249,8 @@ export default function SiteEditorPage() {
             <Row lead={<RowIcon><PanelTop size={18} aria-hidden /></RowIcon>} title={t("site.top")} sub={extra.tagline || t("site.top_sub")} onClick={() => setPanel("top")} />
             <Row lead={<RowIcon><Rows3 size={18} aria-hidden /></RowIcon>} title={t("site.sections")} sub={t("site.sections_sub", { n: onCount })} onClick={() => setPanel("sections")} />
             <Row lead={<RowIcon><Palette size={18} aria-hidden /></RowIcon>} title={t("site.more_look")} sub={t("site.more_look_sub")} onClick={() => setPanel("look")} />
+            <Row lead={<RowIcon><Languages size={18} aria-hidden /></RowIcon>} title={t("site.lang")}
+              sub={`${(site.lang ?? "cs") === "cs" ? t("site.lang_cs") : t("site.lang_en")} · ${t("site.lang_row_sub")}`} onClick={() => setPanel("lang")} />
           </ListSection>
         </div>
 
@@ -259,7 +261,7 @@ export default function SiteEditorPage() {
               <div className={cn("flex items-center gap-2", full ? "border-b-hair border-line px-4 py-3" : "absolute right-3 top-3 z-10")}>
                 {full && <span className="font-ui text-label font-semibold text-fg">{t("site.preview")}{dirty ? ` · ${t("site.not_saved")}` : ""}</span>}
                 {full && (
-                  <div role="group" aria-label="Device" className="ml-auto flex gap-1 rounded-pill border-hair border-line bg-surface p-1">
+                  <div role="group" aria-label={t("ed.device")} className="ml-auto flex gap-1 rounded-pill border-hair border-line bg-surface p-1">
                     {([["desktop", Monitor], ["phone", Smartphone]] as const).map(([k, Icon]) => (
                       <button key={k} type="button" aria-pressed={device === k} aria-label={k} onClick={() => setDevice(k)}
                         className={cn("grid h-8 w-10 place-items-center rounded-pill", device === k ? "bg-inverse text-on-inverse" : "text-fg-2 hover:text-fg")}><Icon size={15} aria-hidden /></button>
@@ -290,48 +292,48 @@ export default function SiteEditorPage() {
       <Sheet open={panel === "look"} onClose={() => setPanel(null)} title={t("site.more_look")}>
         <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-2.5">
-              <span className="font-ui text-label font-semibold text-fg">Type</span>
+              <span className="font-ui text-label font-semibold text-fg">{t("ed.type")}</span>
               <div className="grid grid-cols-2 gap-2.5">
-                {TYPES.map(t => <Tile key={t.key} on={site.type === t.key} onClick={() => set({ type: t.key })} label={t.label} hint={t.hint}><TypeSketch k={t.key} /></Tile>)}
+                {TYPES.map(x => <Tile key={x.key} on={site.type === x.key} onClick={() => set({ type: x.key })} label={t(`site.t_${x.key}` as MessageKey)} hint={t(`site.t_${x.key}_hint` as MessageKey)}><TypeSketch k={x.key} /></Tile>)}
               </div>
             </div>
 
             <div className="flex flex-col gap-2.5">
-              <span className="font-ui text-label font-semibold text-fg">Header</span>
+              <span className="font-ui text-label font-semibold text-fg">{t("ed.header")}</span>
               <div className="grid grid-cols-3 gap-2.5">
-                {HEADERS.map(h => <Tile key={h.key} on={site.header === h.key} onClick={() => set({ header: h.key })} label={h.label} hint={h.hint}><HeaderSketch k={h.key} /></Tile>)}
+                {HEADERS.map(h => <Tile key={h.key} on={site.header === h.key} onClick={() => set({ header: h.key })} label={t(`site.h_${h.key}` as MessageKey)} hint={t(`site.h_${h.key}_hint` as MessageKey)}><HeaderSketch k={h.key} /></Tile>)}
               </div>
             </div>
 
             <div className="flex flex-col gap-2.5">
-              <span className="font-ui text-label font-semibold text-fg">Grid</span>
+              <span className="font-ui text-label font-semibold text-fg">{t("ed.grid")}</span>
               <div className="grid grid-cols-3 gap-2.5">
-                {GRIDS.map(g => <Tile key={g.key} on={site.grid === g.key} onClick={() => set({ grid: g.key })} label={g.label} hint={g.hint}><GridSketch k={g.key} /></Tile>)}
+                {GRIDS.map(g => <Tile key={g.key} on={site.grid === g.key} onClick={() => set({ grid: g.key })} label={t(`site.g_${g.key}` as MessageKey)} hint={t(`site.g_${g.key}_hint` as MessageKey)}><GridSketch k={g.key} /></Tile>)}
               </div>
             </div>
         </div>
       </Sheet>
       <Sheet open={panel === "top"} onClose={() => setPanel(null)} title={t("site.top")}>
         <div className="flex flex-col gap-4">
-            <Field label="Name on the site" hint="Leave empty to use your profile name.">
+            <Field label={t("ed.name")} hint={t("ed.name_hint")}>
               {p => <Input {...p} value={extra.store_name} onChange={e => setExtra(x => ({ ...x, store_name: e.target.value }))} />}
             </Field>
-            <Field label="One line about you" hint={venue ? "For example: A café gallery for young painters in Holešovice." : "For example: Paintings of water and evening light."}>
+            <Field label={t("ed.line")} hint={venue ? t("ed.line_hint_venue") : t("ed.line_hint")}>
               {p => <Input {...p} maxLength={140} value={extra.tagline} onChange={e => setExtra(x => ({ ...x, tagline: e.target.value }))} />}
             </Field>
             <div className="flex flex-col gap-2">
-              <span className="font-ui text-label font-semibold text-fg">Header image</span>
+              <span className="font-ui text-label font-semibold text-fg">{t("ed.header_img")}</span>
               <div className="relative aspect-[16/7] overflow-hidden rounded-control border-hair border-line bg-sunken">
                 {extra.banner_url
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <img loading="lazy" decoding="async" src={extra.banner_url} alt="" className="h-full w-full object-cover" />
-                  : <span className="grid h-full place-items-center px-4 text-center font-ui text-caption text-fg-3">No image yet. We use your first featured work.</span>}
+                  : <span className="grid h-full place-items-center px-4 text-center font-ui text-caption text-fg-3">{t("ed.no_img")}</span>}
               </div>
               <div className="flex gap-2">
                 <Button variant="secondary" size="sm" onClick={() => fileRef.current?.click()} disabled={uploading}>
-                  <ImagePlus size={14} aria-hidden /> {uploading ? "Uploading…" : extra.banner_url ? "Change" : "Add an image"}
+                  <ImagePlus size={14} aria-hidden /> {uploading ? t("add.uploading") : extra.banner_url ? t("ed.change") : t("ed.add_img")}
                 </Button>
-                {extra.banner_url && <Button variant="ghost" size="sm" onClick={() => setExtra(x => ({ ...x, banner_url: "" }))}><X size={14} aria-hidden /> Remove</Button>}
+                {extra.banner_url && <Button variant="ghost" size="sm" onClick={() => setExtra(x => ({ ...x, banner_url: "" }))}><X size={14} aria-hidden /> {t("ed.remove")}</Button>}
               </div>
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
             </div>
@@ -341,78 +343,83 @@ export default function SiteEditorPage() {
             <ul className="flex flex-col divide-y divide-line">
               {site.sections.map((s, i) => (
                 <li key={s.key} className="flex items-center gap-3 py-2.5">
-                  <Switch checked={s.on} label={SECTION_LABEL[s.key]} onChange={v => set({ sections: site.sections.map(x => (x.key === s.key ? { ...x, on: v } : x)) })} />
+                  <Switch checked={s.on} label={t(secKey(s.key))} onChange={v => set({ sections: site.sections.map(x => (x.key === s.key ? { ...x, on: v } : x)) })} />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className={cn("font-ui text-body-sm font-semibold", s.on ? "text-fg" : "text-fg-3")}>{SECTION_LABEL[s.key]}</span>
-                    <span className="truncate font-ui text-caption text-fg-3">{SECTION_HINT[s.key]}</span>
+                    <span className={cn("font-ui text-body-sm font-semibold", s.on ? "text-fg" : "text-fg-3")}>{t(secKey(s.key))}</span>
+                    <span className="truncate font-ui text-caption text-fg-3">{t(`site.hint_${s.key}` as MessageKey)}</span>
                   </span>
                   <span className="flex shrink-0">
-                    <Button variant="ghost" size="icon" aria-label={`Move ${SECTION_LABEL[s.key]} up`} disabled={i === 0} onClick={() => moveSection(i, -1)}><ArrowUp size={14} aria-hidden /></Button>
-                    <Button variant="ghost" size="icon" aria-label={`Move ${SECTION_LABEL[s.key]} down`} disabled={i === site.sections.length - 1} onClick={() => moveSection(i, 1)}><ArrowDown size={14} aria-hidden /></Button>
+                    <Button variant="ghost" size="icon" aria-label={t("ed.move_up", { name: t(secKey(s.key)) })} disabled={i === 0} onClick={() => moveSection(i, -1)}><ArrowUp size={14} aria-hidden /></Button>
+                    <Button variant="ghost" size="icon" aria-label={t("ed.move_down", { name: t(secKey(s.key)) })} disabled={i === site.sections.length - 1} onClick={() => moveSection(i, 1)}><ArrowDown size={14} aria-hidden /></Button>
                   </span>
                 </li>
               ))}
             </ul>
             <Link href="/dashboard/mystore" className="font-ui text-body-sm font-semibold text-fg underline decoration-line-strong underline-offset-4 hover:decoration-ink">
-              Choose featured works and what&rsquo;s for sale
+              {t("ed.featured_link")}
             </Link>
       </Sheet>
       <Sheet open={panel === "about"} onClose={() => setPanel(null)} title={venue ? t("site.venue") : t("site.about")}>
         <div className="flex flex-col gap-4">
           {venue ? (<>
-              <Field label="Your perspective on art" hint="What you love to show, and why. It opens your site, large.">
-                {p => <Textarea {...p} rows={3} maxLength={400} value={site.perspective || ""} placeholder="Quiet, warm work by young painters, hung where people actually sit with it." onChange={e => set({ perspective: e.target.value })} />}
+              <Field label={t("ed.perspective")} hint={t("ed.perspective_hint")}>
+                {p => <Textarea {...p} rows={3} maxLength={400} value={site.perspective || ""} placeholder={t("ed.perspective_ph")} onChange={e => set({ perspective: e.target.value })} />}
               </Field>
-              <p className="font-ui text-caption text-fg-3">Your bio and the styles you look for come from <Link href="/dashboard/profile" className="underline underline-offset-2">your profile</Link>.</p>
+              <p className="font-ui text-caption text-fg-3">{t("ed.bio_venue")} <Link href="/dashboard/you/profile" className="underline underline-offset-2">{t("ed.your_profile")}</Link>.</p>
               <div className="flex flex-col gap-2">
-                <span className="font-ui text-label font-semibold text-fg">Photos of the space</span>
+                <span className="font-ui text-label font-semibold text-fg">{t("ed.space_photos")}</span>
                 <div className="grid grid-cols-3 gap-2">
                   {(site.space_images || []).map(src => (
                     <span key={src} className="group relative aspect-square overflow-hidden rounded-control bg-sunken">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={src} alt="" className="h-full w-full object-cover" />
-                      <button type="button" aria-label="Remove photo" onClick={() => set({ space_images: (site.space_images || []).filter(x => x !== src) })}
+                      <button type="button" aria-label={t("ed.remove_photo")} onClick={() => set({ space_images: (site.space_images || []).filter(x => x !== src) })}
                         className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-pill border-hair border-ink bg-surface"><X size={12} aria-hidden /></button>
                     </span>
                   ))}
                   {(site.space_images?.length || 0) < 6 && (
                     <button type="button" onClick={() => spaceRef.current?.click()} disabled={uploading}
                       className="grid aspect-square place-items-center rounded-control border-hair border-dashed border-line-strong font-ui text-caption text-fg-3 hover:border-ink hover:text-fg">
-                      <span className="flex flex-col items-center gap-1"><ImagePlus size={16} aria-hidden />{uploading ? "Uploading…" : "Add"}</span>
+                      <span className="flex flex-col items-center gap-1"><ImagePlus size={16} aria-hidden />{uploading ? t("add.uploading") : t("ed.add")}</span>
                     </button>
                   )}
                 </div>
                 <input ref={spaceRef} type="file" accept="image/*" multiple className="hidden" onChange={e => { if (e.target.files?.length) addSpace(e.target.files); e.target.value = ""; }} />
               </div>
-              <Field label="About the space" hint="Walls, light, who comes by.">
+              <Field label={t("ed.space")} hint={t("ed.space_hint")}>
                 {p => <Textarea {...p} rows={3} maxLength={600} value={site.space_note || ""} onChange={e => set({ space_note: e.target.value })} />}
               </Field>
-              <Field label="Opening hours">
-                {p => <Textarea {...p} rows={2} maxLength={200} value={site.hours || ""} placeholder={"Mon–Fri 8:00–20:00\nSat–Sun 10:00–18:00"} onChange={e => set({ hours: e.target.value })} />}
+              <Field label={t("ed.open_hours")}>
+                {p => <Textarea {...p} rows={2} maxLength={200} value={site.hours || ""} placeholder={t("ed.hours_ph")} onChange={e => set({ hours: e.target.value })} />}
               </Field>
           </>) : (<>
-              <Field label="Artist statement" hint="One or two sentences. It shows large, in your headline type.">
+              <Field label={t("ed.statement")} hint={t("ed.statement_hint")}>
                 {p => <Textarea {...p} rows={3} maxLength={400} value={site.statement || ""} onChange={e => set({ statement: e.target.value })} />}
               </Field>
-              <p className="font-ui text-caption text-fg-3">Your bio comes from <Link href="/dashboard/profile" className="underline underline-offset-2">your profile</Link>.</p>
+              <p className="font-ui text-caption text-fg-3">{t("ed.bio")} <Link href="/dashboard/you/profile" className="underline underline-offset-2">{t("ed.your_profile")}</Link>.</p>
               <div className="flex flex-col gap-2">
-                <span className="font-ui text-label font-semibold text-fg">CV</span>
-                {cv.length === 0 && <span className="font-ui text-caption text-fg-3">Shows, studies, awards and residencies. One line each.</span>}
+                <span className="font-ui text-label font-semibold text-fg">{t("site.cv")}</span>
+                {cv.length === 0 && <span className="font-ui text-caption text-fg-3">{t("ed.cv_hint")}</span>}
                 {cv.map((c, i) => (
                   <div key={i} className="flex items-center gap-2">
-                    <Input aria-label="Year" placeholder="2025" value={c.year} className="w-20 shrink-0"
+                    <Input aria-label={t("ed.cv_year")} placeholder="2025" value={c.year} className="w-20 shrink-0"
                       onChange={e => set({ cv: cv.map((x, j) => (j === i ? { ...x, year: e.target.value } : x)) })} />
-                    <Input aria-label="What" placeholder="Group show, Galerie Ost, Prague" value={c.text}
+                    <Input aria-label={t("ed.cv_what")} placeholder={t("ed.cv_ph")} value={c.text}
                       onChange={e => set({ cv: cv.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} />
-                    <Button variant="ghost" size="icon" aria-label="Remove line" onClick={() => set({ cv: cv.filter((_, j) => j !== i) })}><Trash2 size={14} aria-hidden /></Button>
+                    <Button variant="ghost" size="icon" aria-label={t("ed.cv_remove")} onClick={() => set({ cv: cv.filter((_, j) => j !== i) })}><Trash2 size={14} aria-hidden /></Button>
                   </div>
                 ))}
                 <Button variant="secondary" size="sm" className="self-start" onClick={() => set({ cv: [...cv, { year: String(new Date().getFullYear()), text: "" }] })}>
-                  <Plus size={14} aria-hidden /> Add a line
+                  <Plus size={14} aria-hidden /> {t("ed.cv_add")}
                 </Button>
               </div>
           </>)}
         </div>
+      </Sheet>
+
+      <Sheet open={panel === "lang"} onClose={() => setPanel(null)} title={t("site.lang")} description={t("site.lang_hint")}>
+        <Segmented label={t("site.lang")} value={site.lang ?? "cs"} onChange={v => set({ lang: v })}
+          options={[{ value: "cs", label: t("site.lang_cs") }, { value: "en", label: t("site.lang_en") }]} />
       </Sheet>
 
       {/* ── Publish ── */}

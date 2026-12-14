@@ -2,6 +2,8 @@
 // Deals: every offer and request in one list, sorted by what needs you.
 // Each deal shows the works, a 4-step tracker and only the buttons that
 // make sense right now.
+import { durationText, useT } from "@/lib/i18n";
+import { formatAgo } from "@/lib/format";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, FileSignature, ImageOff, MessageSquare, QrCode } from "lucide-react";
@@ -15,6 +17,7 @@ import { workLine } from "@/lib/places";
 import { useKept, useRefresh } from "@/lib/kept";
 
 type Filter = "needs" | "waiting" | "done";
+const STEP_KEYS = ["dl.step_offered", "dl.step_interested", "dl.step_agreement", "dl.step_done"] as const;
 
 const ago = (iso: string) => {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -41,6 +44,7 @@ export function DealsPanel({ onOpenChat, onCount }: { onOpenChat: (conversationI
   const [filled, setFilled] = useState<Record<string, boolean>>({});
   const focused = useRef<HTMLLIElement | null>(null);
   const { toast, later } = useJourney();
+  const { t, locale } = useT();
 
   const reload = useCallback(async (uid: string) => {
     const sb = createClient();
@@ -129,10 +133,10 @@ export function DealsPanel({ onOpenChat, onCount }: { onOpenChat: (conversationI
   function lineFor(d: DealView, status: "interested" | "declined" | "withdrawn") {
     const iAmVenue = d.venue_id === me;
     return status === "interested"
-      ? (iAmVenue ? "We're interested! Let's make it happen. We'll send you an agreement to sign." : "I'm in! Happy to show these with you. Send the agreement when you're ready.")
+      ? (iAmVenue ? t("deal.say.interested.venue") : t("deal.say.interested.artist"))
       : status === "declined"
-        ? (iAmVenue ? "Thank you for the offer. It's not the right fit for us this time." : "Thank you for thinking of me, but I'll pass this time.")
-        : "I've withdrawn this. Thanks for your time.";
+        ? (iAmVenue ? t("deal.say.declined.venue") : t("deal.say.declined.artist"))
+        : t("dp.withdrawn_line");
   }
 
   const patch = (id: string, status: DealView["status"]) => setDeals(p => p && p.map(x => x.id === id ? { ...x, status } : x));
@@ -143,14 +147,14 @@ export function DealsPanel({ onOpenChat, onCount }: { onOpenChat: (conversationI
     setBusy(d.id); setError("");
     const ok = await setStatus(createClient(), d, me, "interested", lineFor(d, "interested"));
     setBusy(null);
-    if (!ok) { setError("That didn't go through. Please try again."); return; }
+    if (!ok) { setError(t("deal.failed")); return; }
     patch(d.id, "interested");
-    const who = d.other?.full_name || (d.venue_id === me ? "The artist" : "The venue");
+    const who = d.other?.full_name || (d.venue_id === me ? t("dp.the_artist") : t("dp.the_venue"));
     if (d.venue_id === me) {
       // The venue's next move is the agreement: offer it right here.
-      toast({ title: `${who} knows you're interested`, body: "Next: send a simple agreement. It's filled in from your post.", action: { label: "Send it now", onClick: () => setAgreeing({ ...d, status: "interested" }) } });
+      toast({ title: t("deal.toast_interested_venue", { who }), body: t("deal.toast_interested_venue_body"), action: { label: t("deal.send_now"), onClick: () => setAgreeing({ ...d, status: "interested" }) } });
     } else {
-      toast({ title: `${who} knows you're in`, body: "They'll send an agreement to sign. We'll tell you the moment it arrives." });
+      toast({ title: t("deal.toast_interested_artist", { who }), body: t("deal.toast_interested_artist_body") });
     }
   }
 
@@ -159,14 +163,14 @@ export function DealsPanel({ onOpenChat, onCount }: { onOpenChat: (conversationI
     if (!me) return;
     const before = d.status;
     patch(d.id, status);
-    const who = d.other?.full_name || "They";
+    const who = d.other?.full_name || t("dl.they");
     later({
-      title: status === "declined" ? "You passed" : "Withdrawn",
-      body: status === "declined" ? `We'll let ${who} know kindly. You can still message each other.` : `${who} will see that you withdrew it.`,
+      title: status === "declined" ? t("deal.passed") : t("deal.withdrawn"),
+      body: status === "declined" ? t("deal.passed_body", { who }) : t("deal.withdrawn_body", { who }),
       tone: "plain",
       commit: async () => {
         const ok = await setStatus(createClient(), d, me, status, lineFor(d, status));
-        if (!ok) { patch(d.id, before); setError("That didn't go through. Please try again."); }
+        if (!ok) { patch(d.id, before); setError(t("deal.failed")); }
       },
       undo: () => patch(d.id, before),
     });
@@ -179,11 +183,11 @@ export function DealsPanel({ onOpenChat, onCount }: { onOpenChat: (conversationI
     return (
       <div className="w-full max-w-3xl">
         <EmptyState
-          title="No deals yet"
+          title={t("dp.none")}
           description={venue
-            ? "When you request works from an artist, or an artist offers you works, it shows up here with every step until it's signed."
-            : "When you offer works to a place looking for art, or a venue asks for your works, it shows up here with every step until it's signed."}
-          action={<ButtonLink variant="secondary" href="/dashboard/looking">{venue ? "Find artists" : "See who's looking for art"}</ButtonLink>}
+            ? t("dp.none_venue")
+            : t("dp.none_artist")}
+          action={<ButtonLink variant="secondary" href="/dashboard/looking">{venue ? t("dp.find_artists") : t("dp.see_looking")}</ButtonLink>}
         />
       </div>
     );
@@ -191,15 +195,15 @@ export function DealsPanel({ onOpenChat, onCount }: { onOpenChat: (conversationI
 
   const shown = groups[filter];
   const tabs: { key: Filter; label: string; n: number }[] = [
-    { key: "needs", label: "Needs you", n: groups.needs.length },
-    { key: "waiting", label: "Waiting", n: groups.waiting.length },
-    { key: "done", label: "Done", n: groups.done.length },
+    { key: "needs", label: t("dp.needs"), n: groups.needs.length },
+    { key: "waiting", label: t("dp.waiting"), n: groups.waiting.length },
+    { key: "done", label: t("dp.done"), n: groups.done.length },
   ];
 
   return (
     <div className="flex w-full max-w-3xl flex-col gap-4">
-      <Hint id="deals" title="Every deal in one place.">Each card shows the works, where it stands, and the one thing to do next. Your turn is marked in yellow.</Hint>
-      <div className="flex gap-2 overflow-x-auto" role="group" aria-label="Show">
+      <Hint id="deals" title={t("dp.hint_title")}>{t("dp.hint")}</Hint>
+      <div className="flex gap-2 overflow-x-auto" role="group" aria-label={t("dp.show")}>
         {tabs.map(t => (
           <Chip key={t.key} selected={filter === t.key} onClick={() => setFilter(t.key)} className="shrink-0">
             {t.label}{t.n > 0 && <span className="tabular-nums opacity-70"> {t.n}</span>}
@@ -210,7 +214,7 @@ export function DealsPanel({ onOpenChat, onCount }: { onOpenChat: (conversationI
         {error && <Alert tone="bad" className="mb-3">{error}</Alert>}
         {shown.length === 0 ? (
           <p className="py-10 text-center font-ui text-body-sm text-fg-3">
-            {filter === "needs" ? "Nothing needs you right now." : filter === "waiting" ? "Nothing waiting on others." : "No finished deals yet."}
+            {filter === "needs" ? t("dp.none_needs") : filter === "waiting" ? t("dp.none_waiting") : t("dp.none_done")}
           </p>
         ) : (
           <ul className="flex flex-col gap-4">
@@ -227,7 +231,7 @@ export function DealsPanel({ onOpenChat, onCount }: { onOpenChat: (conversationI
         {groups.closed.length > 0 && (
           <div className="mt-6">
             <button type="button" onClick={() => setShowClosed(v => !v)} className="font-ui text-body-sm font-semibold text-fg-2 underline underline-offset-4">
-              {showClosed ? "Hide" : "Show"} {groups.closed.length} closed
+              {showClosed ? t("dp.hide_closed", { n: groups.closed.length }) : t("dp.show_closed", { n: groups.closed.length })}
             </button>
             {showClosed && (
               <ul className="mt-3 flex flex-col gap-3 opacity-80">
@@ -251,48 +255,49 @@ function DealCard({ d, me, busy, focused, liRef, signed, agreementCancelled, onM
   onMove: (s: "interested" | "declined" | "withdrawn") => void; onChat: () => void;
   onAgree?: () => void; filled?: boolean; onFill?: () => void;
 }) {
+  const { t, locale } = useT();
   const step = stepIndex(d.status);
   const iStarted = d.started_by === me;
   const iAmVenue = d.venue_id === me;
-  const name = d.other?.full_name || (iAmVenue ? "Artist" : "Venue");
+  const name = d.other?.full_name || (iAmVenue ? t("dp.artist") : t("dp.venue"));
   const terms = d.terms || {};
-  const termLine = [terms.wall, terms.duration, terms.sells === true ? "Sells work" : terms.sells === false ? "Display only" : null,
-    terms.sells && terms.commission != null ? `café keeps ${terms.commission}% of a sale` : null].filter(Boolean).join(" · ");
+  const termLine = [terms.wall, durationText(locale, terms.duration), terms.sells === true ? t("dp.sells") : terms.sells === false ? t("dp.display") : null,
+    terms.sells && terms.commission != null ? t("places.commission", { n: terms.commission }) : null].filter(Boolean).join(" · ");
 
   let actions: React.ReactNode = null;
   if (d.status === "sent" && !iStarted) {
     actions = <>
-      <Button variant="primary" size="sm" disabled={busy} onClick={() => onMove("interested")}><Check size={14} aria-hidden /> {d.project && d.started_by !== d.artist_id ? "I'm in" : "Interested"}</Button>
-      <Button variant="secondary" size="sm" disabled={busy} onClick={() => onMove("declined")}>No thanks</Button>
+      <Button variant="primary" size="sm" disabled={busy} onClick={() => onMove("interested")}><Check size={14} aria-hidden /> {d.project && d.started_by !== d.artist_id ? t("dp.im_in") : t("deal.interested")}</Button>
+      <Button variant="secondary" size="sm" disabled={busy} onClick={() => onMove("declined")}>{t("dp.no_thanks")}</Button>
     </>;
   } else if (d.status === "sent" || (d.status === "interested" && iStarted)) {
-    actions = <Button variant="ghost" size="sm" disabled={busy} onClick={() => onMove("withdrawn")}>Withdraw</Button>;
+    actions = <Button variant="ghost" size="sm" disabled={busy} onClick={() => onMove("withdrawn")}>{t("deal.withdraw")}</Button>;
   }
   if (d.status === "interested" && iAmVenue) {
     actions = <>
-      <Button variant="primary" size="sm" onClick={onAgree}><FileSignature size={14} aria-hidden /> Send agreement</Button>
-      {iStarted && <Button variant="ghost" size="sm" disabled={busy} onClick={() => onMove("withdrawn")}>Withdraw</Button>}
+      <Button variant="primary" size="sm" onClick={onAgree}><FileSignature size={14} aria-hidden /> {t("dp.send_agreement")}</Button>
+      {iStarted && <Button variant="ghost" size="sm" disabled={busy} onClick={() => onMove("withdrawn")}>{t("deal.withdraw")}</Button>}
     </>;
   }
   if (d.status === "agreement_sent" && agreementCancelled) {
     actions = iAmVenue && onAgree
-      ? <Button variant="primary" size="sm" onClick={onAgree}><FileSignature size={14} aria-hidden /> Send a new agreement</Button>
+      ? <Button variant="primary" size="sm" onClick={onAgree}><FileSignature size={14} aria-hidden /> {t("dp.send_new")}</Button>
       : null;
   } else if ((d.status === "agreement_sent" || d.status === "signed") && d.contract_id) {
     actions = <>
       {d.status === "signed" && !iAmVenue && d.works[0] && (
-        <ButtonLink variant="secondary" size="sm" href={`/dashboard/sales?work=${d.works.find(w => (w.status || "").toLowerCase() !== "sold")?.id || d.works[0].id}`}>A work sold? Record it</ButtonLink>
+        <ButtonLink variant="secondary" size="sm" href={`/dashboard/sales?work=${d.works.find(w => (w.status || "").toLowerCase() !== "sold")?.id || d.works[0].id}`}>{t("dp.record_sale")}</ButtonLink>
       )}
       {d.status === "signed" && iAmVenue && d.post && d.post.status === "open" && !filled && onFill && (
-        <Button variant="secondary" size="sm" onClick={onFill}><Check size={14} aria-hidden /> Mark the wall as filled</Button>
+        <Button variant="secondary" size="sm" onClick={onFill}><Check size={14} aria-hidden /> {t("dp.filled")}</Button>
       )}
       {d.status === "signed" && (
         <ButtonLink variant="primary" size="sm" href={`/dashboard/labels/make?deal=${d.id}&back=${encodeURIComponent(`/dashboard/inbox/deals?deal=${d.id}`)}`}>
-          <QrCode size={14} aria-hidden /> Wall labels
+          <QrCode size={14} aria-hidden /> {t("dp.labels")}
         </ButtonLink>
       )}
       <ButtonLink variant={d.status === "agreement_sent" && !signed ? "primary" : "secondary"} size="sm" href={`/dashboard/contracts/${d.contract_id}`}>
-      <FileSignature size={14} aria-hidden /> {d.status === "signed" ? "See the agreement" : signed ? "See the agreement" : "Review and sign"}
+      <FileSignature size={14} aria-hidden /> {d.status === "signed" || signed ? t("deal.see_agreement") : t("deal.review_sign")}
     </ButtonLink>
     </>;
   }
@@ -302,17 +307,17 @@ function DealCard({ d, me, busy, focused, liRef, signed, agreementCancelled, onM
       <div className="flex items-start gap-3">
         <Avatar name={name} src={d.other?.avatar_url} size="md" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="font-ui text-body font-semibold text-fg">{headline(d, me)}</span>
+          <span className="font-ui text-body font-semibold text-fg">{headline(d, me, locale)}</span>
           <span className="truncate font-ui text-caption text-fg-3">
             {d.project
               ? <>{iAmVenue ? <Link href={`/dashboard/projects/${d.project.id}`} className="underline underline-offset-2 hover:text-fg">{d.project.title}</Link> : d.project.title} · </>
-              : d.post ? <>For &ldquo;{d.post.title}&rdquo; · </> : null}{ago(d.updated_at)}
+              : d.post ? <>{t("dp.for_post", { title: d.post.title })}</> : null}{formatAgo(d.updated_at, locale)}
           </span>
         </div>
-        {d.status === "signed" ? <Badge tone="ok" className="shrink-0">Done</Badge>
+        {d.status === "signed" ? <Badge tone="ok" className="shrink-0">{t("dp.done")}</Badge>
           : isClosed(d) ? null
-          : yourTurn ? <Badge tone="mango" className="shrink-0">Your turn</Badge>
-          : <Badge className="shrink-0">Their turn</Badge>}
+          : yourTurn ? <Badge tone="mango" className="shrink-0">{t("dp.your_turn")}</Badge>
+          : <Badge className="shrink-0">{t("dp.their_turn")}</Badge>}
       </div>
 
       <ul className="flex gap-3 overflow-x-auto pb-1">
@@ -336,11 +341,11 @@ function DealCard({ d, me, busy, focused, liRef, signed, agreementCancelled, onM
       {termLine && <p className="font-ui text-caption text-fg-3">{termLine}</p>}
 
       {step >= 0 ? (
-        <ol className="grid grid-cols-4 gap-1.5" aria-label="Progress">
+        <ol className="grid grid-cols-4 gap-1.5" aria-label={t("dp.progress")}>
           {STEPS.map((s, i) => (
             <li key={s} className="flex flex-col gap-1.5" aria-current={i === step ? "step" : undefined}>
               <span className={cn("h-1.5 rounded-pill", i <= step ? (i === 3 ? "bg-ok" : "bg-ink") : "bg-line")} />
-              <span className={cn("font-ui text-caption", i <= step ? "font-semibold text-fg" : "text-fg-3")}>{s}</span>
+              <span className={cn("font-ui text-caption", i <= step ? "font-semibold text-fg" : "text-fg-3")}>{t(STEP_KEYS[i])}</span>
             </li>
           ))}
         </ol>
@@ -349,14 +354,14 @@ function DealCard({ d, me, busy, focused, liRef, signed, agreementCancelled, onM
       <div className="flex flex-col gap-3 border-t-hair border-line pt-3 sm:flex-row sm:items-center">
         <p className="flex-1 font-ui text-body-sm text-fg-2">
           {agreementCancelled && d.status === "agreement_sent"
-            ? (iAmVenue ? "You cancelled the agreement. Send a new one when you're ready." : `${name} cancelled the agreement. They can send a new one.`)
+            ? (iAmVenue ? t("dp.cancelled_me") : t("dp.cancelled_them", { name }))
             : d.status === "agreement_sent" && d.contract_id
-              ? (signed ? `You've signed. Waiting for ${name} to sign, then it's a deal.` : "Your signature is all that's left.")
-              : nextLine(d, me)}
+              ? (signed ? t("dp.signed_wait", { name }) : t("dp.sign_left"))
+              : nextLine(d, me, locale)}
         </p>
         <div className="flex flex-wrap gap-2">
           {actions}
-          {d.conversation_id && <Button variant="ghost" size="sm" onClick={onChat}><MessageSquare size={14} aria-hidden /> Message</Button>}
+          {d.conversation_id && <Button variant="ghost" size="sm" onClick={onChat}><MessageSquare size={14} aria-hidden /> {t("dp.message")}</Button>}
         </div>
       </div>
     </li>

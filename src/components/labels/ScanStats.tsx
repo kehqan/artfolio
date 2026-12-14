@@ -2,6 +2,7 @@
 // "Scans": what happened at the labels for a work (or a set of labels).
 // Totals for anyone who manages the labels; the artist also sees the people
 // who chose to follow or write. Scans are counted, people are not tracked.
+import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
 import { QrCode as QrIcon } from "lucide-react";
@@ -20,6 +21,7 @@ export function ScanStats({ artworkId, labelIds, showPeople, makeHref, title = "
   /** For a narrow column: one column, smaller numbers. */
   compact?: boolean;
 }) {
+  const { t } = useT();
   const [labels, setLabels] = useState<Pick<WallLabel, "id" | "code" | "place_name">[] | null>(null);
   const [sum, setSum] = useState<Summary | null>(null);
   const [byLabel, setByLabel] = useState<Record<string, number>>({});
@@ -91,10 +93,10 @@ export function ScanStats({ artworkId, labelIds, showPeople, makeHref, title = "
     return (
       <Card padding="lg" className={cn("flex flex-col gap-3", !compact && "sm:flex-row sm:items-center sm:justify-between")}>
         <div className="flex flex-col gap-1">
-          <h3 className="font-ui text-body font-semibold text-fg">No wall label yet</h3>
-          <p className="max-w-prose font-ui text-body-sm text-fg-2">Print a label with a QR code for wherever this work hangs. You'll see here how often people scan it.</p>
+          <h3 className="font-ui text-body font-semibold text-fg">{t("scan.none")}</h3>
+          <p className="max-w-prose font-ui text-body-sm text-fg-2">{t("scan.none_sub")}</p>
         </div>
-        {makeHref && <ButtonLink href={makeHref} variant="secondary" className="shrink-0"><QrIcon size={15} aria-hidden /> Make a label</ButtonLink>}
+        {makeHref && <ButtonLink href={makeHref} variant="secondary" className="shrink-0"><QrIcon size={15} aria-hidden /> {t("scan.make")}</ButtonLink>}
       </Card>
     );
   }

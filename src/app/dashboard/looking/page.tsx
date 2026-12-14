@@ -23,9 +23,9 @@ import { SceneDetail } from "../scene/SceneDetail";
 import { WallArt } from "@/components/places/WallArt";
 import { PostFlow } from "../scene/PostFlow";
 import { type Project, PROJECT_COLS, KIND_SHORT, dateLine, placeLine, publicProjectHref } from "@/lib/projects";
-import { useT } from "@/lib/i18n";
+import { durationText, useT } from "@/lib/i18n";
 import { formatDay } from "@/lib/format";
-import { type PlaceArtwork, WALL_LABEL, cityOf, districtOf, districtSort, isSold, missingForWall, sameCity, wallReady, workLine } from "@/lib/places";
+import { type PlaceArtwork, WALL_LABEL, cityOf, districtOf, districtSort, isSold, missingForWall, needText, sameCity, wallReady, workLine } from "@/lib/places";
 
 type Scope = "near" | "everywhere" | "here";
 type Spot = { lat: number; lng: number };
@@ -105,7 +105,7 @@ export default function LookingPage() {
       setCity(c);
       setMyDistrict(districtOf(prof?.location));
       if (!c) setScope("everywhere");
-      if (feed) setItems(feed); else setError("This didn't load. Please refresh the page.");
+      if (feed) setItems(feed); else setError(t("common.load_failed"));
       setMyWorks(((mine || []) as PlaceArtwork[]).filter(a => !isSold(a)));
 
       if (!["venue", "gallery", "curator"].includes(prof?.role || "")) {
@@ -213,7 +213,7 @@ export default function LookingPage() {
 
   async function remove(i: FeedItem) {
     const { error: err } = await deleteItem(createClient(), i);
-    if (err) { setError("That didn't delete. Please try again."); return; }
+    if (err) { setError(t("common.delete_failed")); return; }
     setItems(prev => prev.filter(x => x.key !== i.key));
   }
 
@@ -273,7 +273,7 @@ export default function LookingPage() {
         <div className="flex flex-col gap-4">
           {!venue && !loading && joinable.length > 0 && (
             <section aria-labelledby="projects-open" className="flex flex-col gap-3">
-              <h2 id="projects-open" className="font-display text-h3 text-fg">Shows and collections you can join</h2>
+              <h2 id="projects-open" className="font-display text-h3 text-fg">{t("looking.shows_join")}</h2>
               <ul className="grid gap-3 sm:grid-cols-2">
                 {joinable.map(pr => (
                   <li key={pr.id} className="flex flex-col overflow-hidden rounded-card border-hair border-line bg-surface">
@@ -289,13 +289,13 @@ export default function LookingPage() {
                       <span className="font-ui text-body-sm text-fg-2">{pr.owner?.full_name || "A curator"} · {placeLine(pr)}</span>
                       <div className="mt-3 flex items-center gap-2">
                         {pr.offered ? (
-                          <ButtonLink size="sm" variant="secondary" href="/dashboard/inbox/deals"><Check size={14} aria-hidden /> Offered</ButtonLink>
+                          <ButtonLink size="sm" variant="secondary" href="/dashboard/inbox/deals"><Check size={14} aria-hidden /> {t("looking.offered")}</ButtonLink>
                         ) : (
                           <Button size="sm" variant="primary" onClick={() => setOffer({ recipientId: pr.owner_id, name: pr.owner?.full_name || "the curator", avatar: pr.owner?.avatar_url, projectId: pr.id, contextTitle: pr.title })}>
                             Offer your work
                           </Button>
                         )}
-                        <ButtonLink size="sm" variant="ghost" href={publicProjectHref(pr.id)}>About it</ButtonLink>
+                        <ButtonLink size="sm" variant="ghost" href={publicProjectHref(pr.id)}>{t("looking.about_it")}</ButtonLink>
                       </div>
                     </div>
                   </li>
@@ -310,8 +310,8 @@ export default function LookingPage() {
               <EmptyState
                 icon={<Store size={22} aria-hidden />}
                 title={`No artists are asking ${placeName} yet`}
-                description="Post your walls and artists near you can offer their work straight away."
-                action={<Button variant="secondary" onClick={() => setPosting(true)}><Plus size={15} aria-hidden /> Post your walls</Button>}
+                description={t("looking.post_walls_hint")}
+                action={<Button variant="secondary" onClick={() => setPosting(true)}><Plus size={15} aria-hidden /> {t("looking.post_walls")}</Button>}
               />
             ) : (
               <QuietHere city={district && scope !== "here" ? district : scope === "near" ? city : ""} placeName={placeName} elsewhere={district || scope !== "everywhere" ? everywhereCount : 0}
@@ -324,7 +324,7 @@ export default function LookingPage() {
               </p>}
               <ul className="flex flex-col gap-4">
                 {posts.map(i => (
-                  <WantCard key={i.key} item={i} venueView={venue} actLabel={curator ? "Invite to project" : undefined} onOpen={() => setOpen(i)}
+                  <WantCard key={i.key} item={i} venueView={venue} actLabel={curator ? t("looking.invite_project") : undefined} onOpen={() => setOpen(i)}
                     onAct={() => (venue ? requestFrom(i) : offerTo(i))} />
                 ))}
               </ul>
@@ -334,7 +334,7 @@ export default function LookingPage() {
           {venue && !loading && (
             <section aria-labelledby="open-works" className="mt-4 flex flex-col gap-3">
               <div className="flex items-baseline justify-between gap-3">
-                <h2 id="open-works" className="font-display text-h2 text-fg">{curator ? "Works you could add" : "Works open to a wall"}</h2>
+                <h2 id="open-works" className="font-display text-h2 text-fg">{curator ? t("looking.works_add") : t("looking.works_open")}</h2>
                 <span className="font-ui text-body-sm tabular-nums text-fg-3">{nearWorks.length} {placeName}</span>
               </div>
               {nearWorks.length === 0 ? (
@@ -354,7 +354,7 @@ export default function LookingPage() {
                         {a.artist && (
                           <Button size="sm" variant="secondary" className="mt-2"
                             onClick={() => { setRequestWork([a.id]); setOffer({ mode: "request", recipientId: a.artist!.id, name: a.artist!.full_name || "this artist", avatar: a.artist!.avatar_url, projectId }); }}>
-                            {curator ? "Add to project" : "Request this work"}
+                            {curator ? t("looking.add_project") : t("looking.request_work")}
                           </Button>
                         )}
                       </div>
@@ -378,7 +378,7 @@ export default function LookingPage() {
         mine={!!open && open.userId === userId}
         onClose={() => setOpen(null)}
         onMessage={i => { setMorph(true); if (venue) requestFrom(i); else offerTo(i); }}
-        actionLabel={curator ? "Invite to project" : venue ? "Request works" : "Offer a work"}
+        actionLabel={curator ? t("looking.invite_project") : venue ? t("looking.request_works") : t("looking.offer_work")}
         onEdit={() => {}}
         onDelete={remove}
       />
@@ -418,10 +418,10 @@ export default function LookingPage() {
 // ── One venue (or artist) asking (handoff AR-PLACES card) ───────────
 function WantCard({ item, venueView, actLabel, onOpen, onAct }: { item: FeedItem; venueView: boolean; actLabel?: string; onOpen: () => void; onAct: () => void }) {
   const { t, locale } = useT();
-  const name = item.poster?.full_name || (venueView ? "An artist" : "A venue");
+  const name = item.poster?.full_name || (venueView ? t("looking.an_artist") : t("looking.a_venue"));
   const d = wallDetails(item);
   const terms = [item.where, d.wall, d.sells === true ? t("places.sells") : d.sells === false ? t("places.display") : null,
-    d.sells && d.commission != null ? t("places.commission", { n: d.commission }) : null, d.duration].filter(Boolean).join(" · ");
+    d.sells && d.commission != null ? t("places.commission", { n: d.commission }) : null, durationText(locale, d.duration)].filter(Boolean).join(" · ");
   const when = item.deadline ? t("places.apply_by", { date: formatDay(item.deadline, locale).replace(/^\S+\s/, "") }) : whenLine(item);
   const cover = item.images[0];
   return (
@@ -445,7 +445,7 @@ function WantCard({ item, venueView, actLabel, onOpen, onAct }: { item: FeedItem
       </div>
       <div className="flex items-center gap-2">
         <Button variant="primary" className="am-press h-12 flex-1" onClick={onAct}>
-          <Send size={18} aria-hidden /> {actLabel || (venueView ? "Request works" : t("places.offer"))}
+          <Send size={18} aria-hidden /> {actLabel || (venueView ? t("looking.request_works") : t("places.offer"))}
         </Button>
         <Button variant="ghost" className="am-press h-12 px-5" onClick={onOpen}>{t("places.details")}</Button>
       </div>
@@ -474,56 +474,9 @@ function QuietHere({ city, elsewhere, onEverywhere, onSuggest, ready, total }: {
 }
 
 // ── Your works, ready to place ──────────────────────────────────────
-function ReadyCard({ works, ready, open, loading }: { works: PlaceArtwork[]; ready: number; open: number; loading: boolean }) {
-  const todo = works.filter(a => !wallReady(a)).slice(0, 3);
-  const pct = works.length ? Math.round((ready / works.length) * 100) : 0;
-  return (
-    <Card padding="md" className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="font-ui text-body font-semibold text-fg">Your works</h2>
-        <Link href="/dashboard/works" className="font-ui text-caption font-semibold text-fg-2 hover:text-fg">All works</Link>
-      </div>
-      {loading ? <Skeleton className="h-16 w-full rounded-control" /> : works.length === 0 ? (
-        <p className="font-ui text-body-sm text-fg-2">Add a work with a photo, its size and a price. That&rsquo;s all a venue needs to say yes.</p>
-      ) : (
-        <>
-          <p className="font-ui text-body-sm text-fg-2">
-            <span className="font-display text-h2 tabular-nums text-fg">{ready}</span> of {works.length} ready to place
-            {open > 0 && <span className="text-fg-3"> · {open} open to a wall</span>}
-          </p>
-          <div className="h-2 overflow-hidden rounded-pill border-hair border-line bg-sunken" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Works ready to place">
-            <div className="h-full bg-mango" style={{ width: `${pct}%` }} />
-          </div>
-          {todo.length > 0 ? (
-            <ul className="flex flex-col divide-y divide-line">
-              {todo.map(a => (
-                <li key={a.id}>
-                  <Link href={`/dashboard/artworks/new?finish=${a.id}`} className="flex items-center gap-3 py-2.5 hover:bg-sunken">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-control border-hair border-line bg-sunken">
-                      {a.images?.[0]
-                        // eslint-disable-next-line @next/next/no-img-element
-                        ? <img loading="lazy" decoding="async" src={a.images[0]} alt="" className="h-full w-full object-cover" />
-                        : <ImageOff size={14} aria-hidden className="text-fg-3" />}
-                    </span>
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate font-ui text-body-sm font-semibold text-fg">{a.title}</span>
-                      <span className="truncate font-ui text-caption text-fg-3">Add {missingForWall(a).join(", ")}</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="flex items-center gap-1.5 font-ui text-body-sm text-ok"><Check size={15} aria-hidden /> Every work is ready.</p>
-          )}
-        </>
-      )}
-    </Card>
-  );
-}
-
 // ── Suggest a café we should invite ─────────────────────────────────
 function SuggestModal({ open, onClose, city }: { open: boolean; onClose: () => void; city: string }) {
+  const { t } = useT();
   const [f, setF] = useState({ name: "", city: "", contact: "", note: "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -532,39 +485,39 @@ function SuggestModal({ open, onClose, city }: { open: boolean; onClose: () => v
   useEffect(() => { if (open) { setF({ name: "", city, contact: "", note: "" }); setErr(""); setDone(false); } }, [open, city]);
 
   async function send() {
-    if (!f.name.trim()) { setErr("Add the place's name."); return; }
+    if (!f.name.trim()) { setErr(t("suggest.need_name")); return; }
     setBusy(true); setErr("");
     const { error } = await createClient().from("venue_suggestions").insert({
       name: f.name.trim().slice(0, 200), city: f.city.trim() || null, contact: f.contact.trim() || null, note: f.note.trim() || null,
     });
     setBusy(false);
-    if (error) { setErr("That didn't send. Please try again."); return; }
+    if (error) { setErr(t("common.send_failed")); return; }
     setDone(true);
   }
 
   if (done) {
     return (
-      <Modal open={open} onClose={onClose} size="sm" title="Thank you" footer={<Button variant="primary" onClick={onClose}>Done</Button>}>
-        <p className="font-ui text-body text-fg-2">We&rsquo;ll reach out to {f.name.trim()}. If they join, they&rsquo;ll show up in Looking for art.</p>
+      <Modal open={open} onClose={onClose} size="sm" title={t("suggest.thanks")} footer={<Button variant="primary" onClick={onClose}>{t("common.done")}</Button>}>
+        <p className="font-ui text-body text-fg-2">{t("suggest.thanks_body", { name: f.name.trim() })}</p>
       </Modal>
     );
   }
 
   return (
-    <Modal open={open} onClose={onClose} size="md" title="Suggest a place we should invite"
-      description="A café, bar, shop or gallery that would look good with art on its walls."
+    <Modal open={open} onClose={onClose} size="md" title={t("suggest.title")}
+      description={t("suggest.sub")}
       footer={<>
-        <Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button variant="primary" onClick={send} disabled={busy}>{busy ? "Sending…" : "Send"}</Button>
+        <Button variant="secondary" onClick={onClose}>{t("common.cancel")}</Button>
+        <Button variant="primary" onClick={send} disabled={busy}>{busy ? t("common.sending") : t("common.send")}</Button>
       </>}>
       <div className="flex flex-col gap-4">
         {err && <Alert tone="bad">{err}</Alert>}
-        <Field label="Name">{p => <Input {...p} value={f.name} maxLength={200} placeholder="Café Lounge" onChange={e => setF(v => ({ ...v, name: e.target.value }))} />}</Field>
-        <Field label="City">{p => <Input {...p} value={f.city} maxLength={120} onChange={e => setF(v => ({ ...v, city: e.target.value }))} />}</Field>
-        <Field label="Website, Instagram or who to ask" hint="Optional">
-          {p => <Input {...p} value={f.contact} maxLength={300} placeholder="@cafelounge or the owner's name" onChange={e => setF(v => ({ ...v, contact: e.target.value }))} />}
+        <Field label={t("suggest.name")}>{p => <Input {...p} value={f.name} maxLength={200} placeholder={t("suggest.name_ph")} onChange={e => setF(v => ({ ...v, name: e.target.value }))} />}</Field>
+        <Field label={t("suggest.city")}>{p => <Input {...p} value={f.city} maxLength={120} onChange={e => setF(v => ({ ...v, city: e.target.value }))} />}</Field>
+        <Field label={t("suggest.contact")} hint={t("common.optional")}>
+          {p => <Input {...p} value={f.contact} maxLength={300} placeholder={t("suggest.contact_ph")} onChange={e => setF(v => ({ ...v, contact: e.target.value }))} />}
         </Field>
-        <Field label="Anything we should know" hint="Optional">
+        <Field label={t("suggest.note")} hint={t("common.optional")}>
           {p => <Textarea {...p} rows={3} maxLength={1000} value={f.note} onChange={e => setF(v => ({ ...v, note: e.target.value }))} />}
         </Field>
       </div>

@@ -7,6 +7,7 @@ import { ArrowRight, Clock, ImageIcon, MapPin } from "lucide-react";
 import { cn } from "@/components/ui";
 import { type SectionKey, type SiteConfig, type SiteData, type SiteWork, type WallEntry, fmtRange, isCurrent } from "@/lib/site";
 import { H, SectionHead, WorkGrid } from "./Site";
+import { durationText, useT } from "@/lib/i18n";
 
 const now = (d: SiteData) => d.wall.filter(e => e.side === "venue" && isCurrent(e));
 const all = (d: SiteData) => d.wall.filter(e => e.side === "venue");
@@ -35,19 +36,21 @@ function Pic({ src, alt, className }: { src?: string | null; alt: string; classN
 }
 
 function Artist({ e, preview }: { e: WallEntry; preview?: boolean }) {
-  const name = e.other_name || "An artist";
+  const { t, tn, locale } = useT();
+  const name = e.other_name || t("vsite.an_artist");
   return e.other_username && !preview
     ? <Link href={`/${e.other_username}`} className="underline-offset-4 hover:underline">{name}</Link>
     : <>{name}</>;
 }
 
 function Perspective({ data, site }: { data: SiteData; site: SiteConfig }) {
+  const { t, tn, locale } = useT();
   const tags = data.profile.art_styles_sought || [];
   return (
     <div className="grid gap-10 md:grid-cols-[1.3fr_1fr] md:gap-20">
       <div className="flex flex-col gap-6">
         <span aria-hidden className="h-1 w-10 rounded-pill bg-[var(--site-accent)]" />
-        <H site={site} className="text-[32px] leading-[1.15] sm:text-[44px]">{site.perspective || "The art we love to show."}</H>
+        <H site={site} className="text-[32px] leading-[1.15] sm:text-[44px]">{site.perspective || t("vsite.perspective_ph")}</H>
       </div>
       <div className="flex flex-col gap-6 md:pt-6">
         {data.profile.bio && <p className="whitespace-pre-line font-ui text-[17px] leading-relaxed text-fg-2">{data.profile.bio}</p>}
@@ -62,6 +65,7 @@ function Perspective({ data, site }: { data: SiteData; site: SiteConfig }) {
 }
 
 function OnWalls({ entries, site, preview }: { entries: WallEntry[]; site: SiteConfig; preview?: boolean }) {
+  const { t, tn, locale } = useT();
   return (
     <div className="flex flex-col gap-10">
       {entries.map(e => (
@@ -80,7 +84,7 @@ function OnWalls({ entries, site, preview }: { entries: WallEntry[]; site: SiteC
             </span>
             <H site={site} as="h3" className="text-[36px] leading-tight sm:text-[48px]"><Artist e={e} preview={preview} /></H>
             <span className="font-ui text-body text-fg-2">{e.works.map(w => w.title).join(", ")}</span>
-            <span className="font-ui text-body-sm tabular-nums text-fg-3">{fmtRange(e.start_date, e.end_date)}</span>
+            <span className="font-ui text-body-sm tabular-nums text-fg-3">{fmtRange(e.start_date, e.end_date, locale)}</span>
           </div>
         </article>
       ))}
@@ -89,14 +93,15 @@ function OnWalls({ entries, site, preview }: { entries: WallEntry[]; site: SiteC
 }
 
 function Calls({ data, site, preview }: { data: SiteData; site: SiteConfig; preview?: boolean }) {
+  const { t, tn, locale } = useT();
   return (
     <div className="grid gap-5 md:grid-cols-2">
       {data.calls.map(c => {
         const d = (c.details || {}) as { wall?: string; duration?: string; sells?: boolean; commission?: number };
-        const facts = [d.wall, d.duration, d.sells === true ? `Sells work${d.commission != null ? `, keeps ${d.commission}% of a sale` : ""}` : d.sells === false ? "Display only" : null].filter(Boolean);
+        const facts = [d.wall, durationText(locale, d.duration), d.sells === true ? (d.commission != null ? t("vsite.sells_keeps", { n: d.commission }) : t("vsite.sells")) : d.sells === false ? t("vsite.display") : null].filter(Boolean);
         return (
           <article key={c.id} className="flex flex-col gap-4 rounded-[24px] border-hair border-ink bg-surface p-6 sm:p-8">
-            <span className="font-ui text-caption font-semibold uppercase tracking-[0.12em] text-fg-3">Looking for art</span>
+            <span className="font-ui text-caption font-semibold uppercase tracking-[0.12em] text-fg-3">{t("vsite.looking")}</span>
             <H site={site} as="h3" className="text-[26px] leading-tight">{c.title}</H>
             {c.description && <p className="line-clamp-3 font-ui text-body text-fg-2">{c.description}</p>}
             {facts.length > 0 && (
@@ -115,19 +120,20 @@ function Calls({ data, site, preview }: { data: SiteData; site: SiteConfig; prev
 }
 
 function History({ data, preview }: { data: SiteData; preview?: boolean }) {
+  const { t, tn, locale } = useT();
   type Row = { key: string; date: string; when: string; who: React.ReactNode; what: string; images: (string | null)[] };
   const rows: Row[] = [
-    ...all(data).map(e => ({ key: e.deal_id, date: e.start_date || "", when: fmtRange(e.start_date, e.end_date), who: <Artist e={e} preview={preview} />, what: e.works.map(w => w.title).join(", "), images: e.works.map(w => w.image) })),
-    ...data.shows.map(s => ({ key: s.id, date: s.start_date || "", when: fmtRange(s.start_date, s.end_date), who: <>{s.title}</>, what: s.description || "", images: [s.cover_image || null] })),
+    ...all(data).map(e => ({ key: e.deal_id, date: e.start_date || "", when: fmtRange(e.start_date, e.end_date, locale), who: <Artist e={e} preview={preview} />, what: e.works.map(w => w.title).join(", "), images: e.works.map(w => w.image) })),
+    ...data.shows.map(s => ({ key: s.id, date: s.start_date || "", when: fmtRange(s.start_date, s.end_date, locale), who: <>{s.title}</>, what: s.description || "", images: [s.cover_image || null] })),
   ].sort((a, b) => b.date.localeCompare(a.date));
-  const years = Array.from(new Set(rows.map(r => r.date.slice(0, 4) || "Earlier")));
+  const years = Array.from(new Set(rows.map(r => r.date.slice(0, 4) || t("vsite.earlier"))));
   return (
     <div className="flex flex-col gap-12">
       {years.map(y => (
         <div key={y} className="grid gap-6 md:grid-cols-[160px_1fr]">
           <span className="font-display text-[40px] font-extrabold leading-none tabular-nums text-fg">{y}</span>
           <ol className="flex flex-col">
-            {rows.filter(r => (r.date.slice(0, 4) || "Earlier") === y).map(r => (
+            {rows.filter(r => (r.date.slice(0, 4) || t("vsite.earlier")) === y).map(r => (
               <li key={r.key} className="flex items-center gap-5 border-t-hair border-line py-5">
                 <span className="flex shrink-0 -space-x-3">
                   {(r.images.filter(Boolean).length ? r.images.filter(Boolean) : [null]).slice(0, 3).map((src, i) => <Pic key={i} src={src} alt="" className="h-14 w-14 rounded-pill border-2 border-page" />)}
@@ -169,13 +175,14 @@ function Space({ data, site }: { data: SiteData; site: SiteConfig }) {
 }
 
 export function VenueSection({ k, data, site, onOpenWork, preview }: { k: SectionKey; data: SiteData; site: SiteConfig; onOpenWork: (w: SiteWork) => void; preview?: boolean }) {
+  const { t, tn } = useT();
   switch (k) {
     case "perspective": return <Perspective data={data} site={site} />;
-    case "onwalls": return <><SectionHead site={site} title="On our walls now" /><OnWalls entries={now(data)} site={site} preview={preview} /></>;
-    case "calls": return <><SectionHead site={site} title="Open calls" kicker="For artists" /><Calls data={data} site={site} preview={preview} /></>;
-    case "history": return <><SectionHead site={site} title="Wall history" kicker={`${all(data).length + data.shows.length} shows so far`} /><History data={data} preview={preview} /></>;
-    case "collection": return <><SectionHead site={site} title="Collection" /><WorkGrid works={data.works} site={site} onOpen={onOpenWork} /></>;
-    case "space": return <><SectionHead site={site} title="The space" /><Space data={data} site={site} /></>;
+    case "onwalls": return <><SectionHead site={site} title={t("site.sec_onwalls")} /><OnWalls entries={now(data)} site={site} preview={preview} /></>;
+    case "calls": return <><SectionHead site={site} title={t("site.sec_calls")} kicker={t("vsite.for_artists")} /><Calls data={data} site={site} preview={preview} /></>;
+    case "history": return <><SectionHead site={site} title={t("site.sec_history")} kicker={tn("vsite.shows_so_far", all(data).length + data.shows.length)} /><History data={data} preview={preview} /></>;
+    case "collection": return <><SectionHead site={site} title={t("site.sec_collection")} /><WorkGrid works={data.works} site={site} onOpen={onOpenWork} /></>;
+    case "space": return <><SectionHead site={site} title={t("site.sec_space")} /><Space data={data} site={site} /></>;
     default: return null;
   }
 }

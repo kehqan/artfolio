@@ -44,6 +44,7 @@ function asDate(d: Date | string | number): Date {
 /** cs: "12. 12. 2026" · en: "12 Dec 2026" */
 export function formatDate(d: Date | string | number, locale: Locale = "cs"): string {
   const date = asDate(d);
+  if (Number.isNaN(date.getTime())) return "";
   if (locale === "cs") {
     return new Intl.DateTimeFormat("cs-CZ", { day: "numeric", month: "numeric", year: "numeric", timeZone: TIME_ZONE }).format(date);
   }
@@ -52,6 +53,7 @@ export function formatDate(d: Date | string | number, locale: Locale = "cs"): st
 
 /** 24-hour time in Prague: "18:30". */
 export function formatTime(d: Date | string | number, locale: Locale = "cs"): string {
+  if (Number.isNaN(asDate(d).getTime())) return "";
   return new Intl.DateTimeFormat(locale === "cs" ? "cs-CZ" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: TIME_ZONE }).format(asDate(d));
 }
 
@@ -65,14 +67,17 @@ export function formatDay(d: Date | string | number, locale: Locale = "cs"): str
 }
 
 /** Short "when" for a list: time today, weekday this week, else the day. */
-export function formatAgo(d: Date | string | number, locale: Locale = "cs"): string {
+export function formatAgo(d: Date | string | number | null | undefined, locale: Locale = "cs"): string {
+  if (d == null || d === "") return "";
   const date = asDate(d);
+  if (Number.isNaN(date.getTime())) return "";
   const diff = Date.now() - date.getTime();
   if (diff < 60_000) return locale === "cs" ? "teď" : "now";
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(new Date());
   const that = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(date);
   if (today === that) return formatTime(date, locale);
-  if (diff < 6 * 864e5) return new Intl.DateTimeFormat(locale === "cs" ? "cs-CZ" : "en-GB", { weekday: "short", timeZone: TIME_ZONE }).format(date);
+  // Czech short days ("ne", "po") read as words, so this week says the whole day there.
+  if (diff < 6 * 864e5) return new Intl.DateTimeFormat(locale === "cs" ? "cs-CZ" : "en-GB", { weekday: locale === "cs" ? "long" : "short", timeZone: TIME_ZONE }).format(date);
   return new Intl.DateTimeFormat(locale === "cs" ? "cs-CZ" : "en-GB", locale === "cs" ? { day: "numeric", month: "numeric", timeZone: TIME_ZONE } : { day: "numeric", month: "short", timeZone: TIME_ZONE }).format(date);
 }
 

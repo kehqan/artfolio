@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "@/lib/i18n";
+import type { MessageKey } from "@/i18n/en";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -53,16 +55,17 @@ function PrefixInput({ prefix, icon, ...props }: React.InputHTMLAttributes<HTMLI
 }
 
 function CopyRow({ value, copied, onCopy, openHref }: { value: string; copied: boolean; onCopy: () => void; openHref?: string }) {
+  const { t } = useT();
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
       <code className="min-w-0 flex-1 truncate rounded-control bg-sunken px-3 py-2.5 font-code text-body-sm text-fg">{value}</code>
       <div className="flex gap-2">
         <Button variant="secondary" onClick={onCopy} aria-live="polite">
-          {copied ? <><Check size={15} aria-hidden /> Copied</> : <><Copy size={15} aria-hidden /> Copy</>}
+          {copied ? <><Check size={15} aria-hidden /> {t("pf.copied")}</> : <><Copy size={15} aria-hidden /> {t("pf.copy")}</>}
         </Button>
         {openHref && (
           <a href={openHref} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-2 rounded-control px-3 font-ui text-control font-semibold text-fg-2 hover:bg-sunken hover:text-fg">
-            <ExternalLink size={15} aria-hidden /> Open
+            <ExternalLink size={15} aria-hidden /> {t("pf.open")}
           </a>
         )}
       </div>
@@ -72,6 +75,7 @@ function CopyRow({ value, copied, onCopy, openHref }: { value: string; copied: b
 
 // ══════════════════════════════════════════════════════════════════
 export default function ProfilePage() {
+  const { t } = useT();
   const sb = createClient();
   const [tab, setTab] = useState<Tab>("profile");
   const [loading, setLoading] = useState(true);
@@ -142,7 +146,7 @@ export default function ProfilePage() {
     const clean = { ...form, username: form.username.toLowerCase().trim() };
     if (clean.username && (clean.username.length < 3 || RESERVED.has(clean.username))) {
       setSaving(false);
-      setNotice({ tone: "bad", text: clean.username.length < 3 ? "Use at least 3 letters or numbers for your username." : "That username is taken. Try another." });
+      setNotice({ tone: "bad", text: clean.username.length < 3 ? t("pf.user_short") : t("pf.user_taken") });
       return;
     }
     const { error } = await sb.from("profiles").update({
@@ -160,10 +164,10 @@ export default function ProfilePage() {
       updated_at: new Date().toISOString(),
     }).eq("id", user.id);
     if (error) {
-      setNotice({ tone: "bad", text: /username|duplicate|unique/i.test(error.message) ? "That username is taken. Try another." : error.message });
+      setNotice({ tone: "bad", text: /username|duplicate|unique/i.test(error.message) ? t("pf.user_taken") : error.message });
     } else {
       setForm(clean); setSavedForm(clean);
-      setNotice({ tone: "ok", text: "Saved. Your public page is up to date." });
+      setNotice({ tone: "ok", text: t("pf.saved") });
       setTimeout(() => setNotice(n => (n?.tone === "ok" ? null : n)), 3000);
     }
     setSaving(false);
@@ -171,12 +175,12 @@ export default function ProfilePage() {
 
   async function uploadAvatar(picked: File) {
     setNotice(null);
-    if (!isPicture(picked)) { setNotice({ tone: "bad", text: "Choose an image file (JPG, PNG or WebP)." }); return; }
+    if (!isPicture(picked)) { setNotice({ tone: "bad", text: t("ed.img_type") }); return; }
     setUploading(true);
     // A face never needs more than 800 px.
     const file = await prepareImage(picked, 800);
     if (!uploadable(file)) { setUploading(false); setNotice({ tone: "bad", text: photoProblem(picked) }); return; }
-    if (file.size > 10 * 1024 * 1024) { setUploading(false); setNotice({ tone: "bad", text: "That image is over 10 MB. Try a smaller one." }); return; }
+    if (file.size > 10 * 1024 * 1024) { setUploading(false); setNotice({ tone: "bad", text: t("ed.img_big") }); return; }
     const { data: { user } } = await sb.auth.getUser();
     if (!user) { setUploading(false); return; }
     const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
@@ -184,7 +188,7 @@ export default function ProfilePage() {
     const path = `avatars/${user.id}/avatar-${Date.now()}.${ext}`;
     const { error } = await sb.storage.from("avatars").upload(path, file, { upsert: false, contentType: file.type, cacheControl: IMAGE_CACHE_SECONDS });
     if (error) {
-      setNotice({ tone: "bad", text: "The photo didn't upload. Please try again." });
+      setNotice({ tone: "bad", text: t("pf.photo_failed") });
     } else {
       const { data: { publicUrl } } = sb.storage.from("avatars").getPublicUrl(path);
       await sb.from("profiles").update({ avatar_url: publicUrl }).eq("id", user.id);
@@ -195,12 +199,12 @@ export default function ProfilePage() {
 
   const publicUrl = savedForm.username && origin ? `${origin}/${savedForm.username}` : "";
   const referralUrl = savedForm.username && origin ? `${origin}/register?ref=${savedForm.username}` : "";
-  const inviteText = `I'm using Artomango to keep track of my work, show it and find places to exhibit. Join with my link: ${referralUrl}`;
+  const inviteText = t("pf.invite_text", { url: referralUrl });
 
   const saveBar = (
     <div className="flex flex-col-reverse gap-3 border-t-hair border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
-      <span className="font-ui text-body-sm text-fg-3">{dirty ? "You have unsaved changes." : "Everything is saved."}</span>
-      <Button type="submit" variant="primary" disabled={saving || !dirty}>{saving ? "Saving…" : "Save changes"}</Button>
+      <span className="font-ui text-body-sm text-fg-3">{dirty ? t("pf.unsaved") : t("pf.all_saved")}</span>
+      <Button type="submit" variant="primary" disabled={saving || !dirty}>{saving ? t("pf.saving") : t("pf.save")}</Button>
     </div>
   );
 
@@ -217,24 +221,24 @@ export default function ProfilePage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Your profile"
-        description="What artists, venues and collectors see on your public page."
+        title={t("pf.title")}
+        description={t("pf.sub")}
         actions={publicUrl ? (
           <ButtonLink href={`/${savedForm.username}`} target="_blank" variant="secondary">
-            <ExternalLink size={15} aria-hidden /> View public page
+            <ExternalLink size={15} aria-hidden /> {t("pf.view_public")}
           </ButtonLink>
         ) : undefined}
       />
 
       <Tabs
         items={[
-          { value: "profile", label: "Profile" },
-          { value: "links", label: "Links" },
-          { value: "invite", label: "Invite", count: referralCount || undefined },
+          { value: "profile", label: t("pf.tab_profile") },
+          { value: "links", label: t("pf.tab_links") },
+          { value: "invite", label: t("pf.tab_invite"), count: referralCount || undefined },
         ]}
         value={tab}
         onChange={setTab}
-        label="Profile sections"
+        label={t("pf.tabs")}
         className="max-w-full self-start overflow-x-auto"
       />
 
@@ -252,7 +256,7 @@ export default function ProfilePage() {
                     type="button"
                     onClick={() => fileRef.current?.click()}
                     className="group relative h-20 w-20 shrink-0 overflow-hidden rounded-card border-hair border-line bg-mango-soft"
-                    aria-label="Change photo"
+                    aria-label={t("pf.change_photo")}
                   >
                     {avatar ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -266,21 +270,21 @@ export default function ProfilePage() {
                   </button>
                   <div className="flex flex-col items-start gap-1.5">
                     <Button variant="secondary" size="sm" onClick={() => fileRef.current?.click()} disabled={uploading}>
-                      {uploading ? "Uploading…" : avatar ? "Change photo" : "Add a photo"}
+                      {uploading ? t("add.uploading") : avatar ? t("pf.change_photo") : t("pf.add_photo")}
                     </Button>
-                    <span className="font-ui text-caption text-fg-3">Square works best. Up to 10 MB.</span>
+                    <span className="font-ui text-caption text-fg-3">{t("pf.photo_hint")}</span>
                   </div>
                   <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) uploadAvatar(f); e.target.value = ""; }} />
                 </div>
 
                 {/* Identity */}
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Name" hint={isVenue ? "The person running the account." : "As you sign your work."}>
-                    {p => <Input {...p} required value={form.full_name} onChange={setE("full_name")} placeholder="Your name" />}
+                  <Field label={t("pf.name")} hint={isVenue ? t("pf.name_hint_venue") : t("pf.name_hint")}>
+                    {p => <Input {...p} required value={form.full_name} onChange={setE("full_name")} placeholder={t("pf.name_ph")} />}
                   </Field>
-                  <Field label="Username" hint={form.username ? `Your page: artomango…/${form.username}` : "Letters, numbers and underscores."}>
+                  <Field label={t("pf.username")} hint={form.username ? t("pf.username_page", { name: form.username }) : t("pf.username_hint")}>
                     {p => (
-                      <Input {...p} required value={form.username} placeholder="yourname"
+                      <Input {...p} required value={form.username} placeholder={t("pf.username_ph")}
                         onChange={e => set("username")(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))} />
                     )}
                   </Field>
@@ -288,11 +292,11 @@ export default function ProfilePage() {
 
                 {/* Role */}
                 <fieldset className="flex flex-col gap-2">
-                  <legend className="mb-2 font-ui text-label font-semibold text-fg">You are</legend>
+                  <legend className="mb-2 font-ui text-label font-semibold text-fg">{t("pf.you_are")}</legend>
                   <div className="grid gap-3 sm:grid-cols-2">
                     {[
-                      { venue: false, label: "An artist", desc: "Painter, sculptor, photographer and more", Icon: Palette },
-                      { venue: true, label: "A venue", desc: "Gallery, café, studio, hotel and more", Icon: Building2 },
+                      { venue: false, label: t("pf.artist"), desc: t("pf.artist_d"), Icon: Palette },
+                      { venue: true, label: t("pf.venue"), desc: t("pf.venue_d"), Icon: Building2 },
                     ].map(o => {
                       const active = isVenue === o.venue;
                       return (
@@ -319,32 +323,32 @@ export default function ProfilePage() {
 
                 {isVenue && (
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Venue name">
-                      {p => <Input {...p} value={form.venue_name} onChange={setE("venue_name")} placeholder="e.g. Galerie Nord" />}
+                    <Field label={t("pf.venue_name")}>
+                      {p => <Input {...p} value={form.venue_name} onChange={setE("venue_name")} placeholder={t("pf.venue_name_ph")} />}
                     </Field>
-                    <Field label="Kind of place">
+                    <Field label={t("pf.kind")}>
                       {p => (
                         <Select {...p} value={form.venue_type} onChange={setE("venue_type")}>
-                          <option value="">Choose one</option>
-                          {VENUE_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                          <option value="">{t("pf.choose")}</option>
+                          {VENUE_TYPES.map(v => <option key={v} value={v}>{t(`vt.${v}` as MessageKey)}</option>)}
                         </Select>
                       )}
                     </Field>
                   </div>
                 )}
 
-                <Field label="Bio" hint="A few lines. Shown at the top of your public page.">
-                  {p => <Textarea {...p} rows={4} value={form.bio} onChange={setE("bio")} placeholder={isVenue ? "What your space is and what you like to show" : "What you make and how you work"} />}
+                <Field label={t("pf.bio")} hint={t("pf.bio_hint")}>
+                  {p => <Textarea {...p} rows={4} value={form.bio} onChange={setE("bio")} placeholder={isVenue ? t("pf.bio_ph_venue") : t("pf.bio_ph")} />}
                 </Field>
 
                 <div className="flex flex-col gap-1.5">
-                  <Label>{isVenue ? "Address" : "City"}</Label>
+                  <Label>{isVenue ? t("pf.address") : t("pf.city")}</Label>
                   <PlacesAutocomplete
                     value={form.location}
-                    placeholder={isVenue ? "Search your venue's address" : "Search your city"}
+                    placeholder={isVenue ? t("pf.address_ph") : t("pf.city_ph")}
                     onChange={(_, raw) => set("location")(raw)}
                   />
-                  <span className="font-ui text-caption text-fg-3">{isVenue ? "Helps artists find you on the map." : "Just the city is fine."}</span>
+                  <span className="font-ui text-caption text-fg-3">{isVenue ? t("pf.address_hint") : t("pf.city_hint")}</span>
                 </div>
 
                 {saveBar}
@@ -355,9 +359,9 @@ export default function ProfilePage() {
           {tab === "links" && (
             <form onSubmit={save}>
               <Card padding="lg" className="flex flex-col gap-5">
-                <p className="font-ui text-body text-fg-2">Links show on your public page so people can see more of your work.</p>
+                <p className="font-ui text-body text-fg-2">{t("pf.links_line")}</p>
                 {[
-                  { k: "website" as const, label: "Website", icon: <Globe size={16} />, prefix: "", ph: "yoursite.com" },
+                  { k: "website" as const, label: t("pf.website"), icon: <Globe size={16} />, prefix: "", ph: "yoursite.com" },
                   { k: "instagram" as const, label: "Instagram", icon: <Instagram size={16} />, prefix: "@", ph: "yourhandle" },
                   { k: "behance" as const, label: "Behance", icon: <Palette size={16} />, prefix: "behance.net/", ph: "your-name" },
                   { k: "linkedin" as const, label: "LinkedIn", icon: <Linkedin size={16} />, prefix: "linkedin.com/in/", ph: "your-name" },
@@ -375,33 +379,33 @@ export default function ProfilePage() {
           {tab === "invite" && (
             <Card padding="lg" className="flex flex-col gap-6">
               <div className="flex flex-col gap-1.5">
-                <span className="font-display text-h3 font-bold text-fg">Invite artists you know</span>
+                <span className="font-display text-h3 font-bold text-fg">{t("pf.invite_title")}</span>
                 <p className="font-ui text-body text-fg-2">
-                  Share your link. When someone joins through it, they&rsquo;re linked to you, and you start out connected.
+                  {t("pf.invite_line")}
                 </p>
               </div>
               {referralUrl ? (
                 <>
                   <div className="flex flex-col gap-1.5">
-                    <Label>Your invite link</Label>
+                    <Label>{t("pf.invite_link")}</Label>
                     <CopyRow value={referralUrl} copied={copied === "ref"} onCopy={() => copy("ref", referralUrl)} />
                   </div>
                   <div className="flex flex-col gap-2">
-                    <Label>Send it</Label>
+                    <Label>{t("pf.send_it")}</Label>
                     <div className="flex flex-wrap gap-2">
                       <a href={`https://wa.me/?text=${encodeURIComponent(inviteText)}`} target="_blank" rel="noopener noreferrer"
                         className="inline-flex h-10 items-center gap-2 rounded-control border-outline border-ink bg-surface px-4 font-ui text-control font-semibold text-fg hover:bg-sunken">
                         <MessageCircle size={15} aria-hidden /> WhatsApp
                       </a>
-                      <a href={`mailto:?subject=${encodeURIComponent("Join me on Artomango")}&body=${encodeURIComponent(inviteText)}`}
+                      <a href={`mailto:?subject=${encodeURIComponent(t("pf.join_subject"))}&body=${encodeURIComponent(inviteText)}`}
                         className="inline-flex h-10 items-center gap-2 rounded-control border-outline border-ink bg-surface px-4 font-ui text-control font-semibold text-fg hover:bg-sunken">
-                        <Mail size={15} aria-hidden /> Email
+                        <Mail size={15} aria-hidden /> {t("pf.email")}
                       </a>
                       <Button variant="secondary" onClick={() => copy("msg", inviteText)} aria-live="polite">
-                        {copied === "msg" ? <><Check size={15} aria-hidden /> Message copied</> : <><Copy size={15} aria-hidden /> Copy a message</>}
+                        {copied === "msg" ? <><Check size={15} aria-hidden /> {t("pf.msg_copied")}</> : <><Copy size={15} aria-hidden /> {t("pf.copy_msg")}</>}
                       </Button>
                     </div>
-                    <span className="font-ui text-caption text-fg-3">For Instagram, copy the message and paste it in a DM or your bio.</span>
+                    <span className="font-ui text-caption text-fg-3">{t("pf.ig_hint")}</span>
                   </div>
                   <div className="flex items-baseline gap-2 border-t-hair border-line pt-5">
                     <span className="font-display text-h2 font-bold tabular-nums text-fg">{referralCount}</span>
@@ -409,7 +413,7 @@ export default function ProfilePage() {
                   </div>
                 </>
               ) : (
-                <Alert tone="warn">Pick a username on the Profile tab first. Your invite link uses it.</Alert>
+                <Alert tone="warn">{t("pf.need_username")}</Alert>
               )}
             </Card>
           )}
@@ -419,10 +423,10 @@ export default function ProfilePage() {
         <aside className="flex flex-col gap-4">
           <Card padding="md" className="flex flex-col gap-4">
             <div className="flex items-center gap-3">
-              <Avatar name={form.full_name || "You"} src={avatar} size="md" />
+              <Avatar name={form.full_name || t("pf.you")} src={avatar} size="md" />
               <div className="flex min-w-0 flex-col">
-                <span className="truncate font-ui text-body font-semibold text-fg">{(isVenue && form.venue_name) || form.full_name || "Your name"}</span>
-                <span className="truncate font-ui text-body-sm text-fg-3">{[isVenue ? "Venue" : "Artist", form.location].filter(Boolean).join(" · ")}</span>
+                <span className="truncate font-ui text-body font-semibold text-fg">{(isVenue && form.venue_name) || form.full_name || t("pf.your_name")}</span>
+                <span className="truncate font-ui text-body-sm text-fg-3">{[isVenue ? t("pf.venue_label") : t("pf.artist_label"), form.location].filter(Boolean).join(" · ")}</span>
               </div>
             </div>
             {publicUrl ? (
@@ -430,44 +434,44 @@ export default function ProfilePage() {
                 <code className="truncate rounded-control bg-sunken px-3 py-2 font-code text-caption text-fg">{publicUrl.replace(/^https?:\/\//, "")}</code>
                 <div className="flex gap-2">
                   <Button variant="secondary" size="sm" onClick={() => copy("pub", publicUrl)} aria-live="polite">
-                    {copied === "pub" ? <><Check size={14} aria-hidden /> Copied</> : <><Copy size={14} aria-hidden /> Copy link</>}
+                    {copied === "pub" ? <><Check size={14} aria-hidden /> {t("pf.copied")}</> : <><Copy size={14} aria-hidden /> {t("pf.copy_link")}</>}
                   </Button>
-                  <ButtonLink href={`/${savedForm.username}`} target="_blank" variant="ghost" size="sm">Open</ButtonLink>
+                  <ButtonLink href={`/${savedForm.username}`} target="_blank" variant="ghost" size="sm">{t("pf.open")}</ButtonLink>
                 </div>
               </>
             ) : (
-              <p className="font-ui text-body-sm text-fg-3">Save a username to get your public page link.</p>
+              <p className="font-ui text-body-sm text-fg-3">{t("pf.need_link")}</p>
             )}
           </Card>
           {emails !== null && (
             <Card padding="md" className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-3">
-                <span className="font-ui text-label font-semibold text-fg">Email me</span>
-                <Switch checked={emails} onChange={toggleEmails} label="Email me about offers, agreements and messages" />
+                <span className="font-ui text-label font-semibold text-fg">{t("pf.email_me")}</span>
+                <Switch checked={emails} onChange={toggleEmails} label={t("pf.email_me_label")} />
               </div>
               <p className="font-ui text-body-sm text-fg-2">
                 {emails
-                  ? "When someone offers or asks for work, answers you, sends an agreement or writes to you. At most one email every few minutes."
-                  : "No emails. You'll still see everything in Messages."}
+                  ? t("pf.email_on")
+                  : t("pf.email_off")}
               </p>
               {emails && news !== null && (
                 <div className="mt-2 flex items-center justify-between gap-3 border-t-hair border-line pt-3">
-                  <span className="font-ui text-body-sm text-fg-2">Places near you looking for art</span>
-                  <Switch checked={news} onChange={toggleNews} label="Email me when a place near me is looking for art" />
+                  <span className="font-ui text-body-sm text-fg-2">{t("pf.near")}</span>
+                  <Switch checked={news} onChange={toggleNews} label={t("pf.near_label")} />
                 </div>
               )}
             </Card>
           )}
           <Card padding="md" className="flex flex-col gap-2">
-            <span className="font-ui text-label font-semibold text-fg">Choose what&rsquo;s on show</span>
-            <p className="font-ui text-body-sm text-fg-2">Pick the works for sale, banner and sections on your page in Studio, under Public page.</p>
+            <span className="font-ui text-label font-semibold text-fg">{t("pf.on_show")}</span>
+            <p className="font-ui text-body-sm text-fg-2">{t("pf.on_show_line")}</p>
             <Link href="/dashboard/mystore" className="mt-1 self-start font-ui text-label font-semibold text-fg underline decoration-line-strong underline-offset-4 hover:decoration-ink">
               Edit your public page
             </Link>
           </Card>
           <Card padding="md" className="flex flex-col gap-2">
-            <span className="font-ui text-label font-semibold text-fg">Your account</span>
-            <p className="font-ui text-body-sm text-fg-2">You can leave any time. Deleting removes your works, page and messages.</p>
+            <span className="font-ui text-label font-semibold text-fg">{t("pf.account")}</span>
+            <p className="font-ui text-body-sm text-fg-2">{t("pf.account_line")}</p>
             <DeleteAccount />
           </Card>
         </aside>

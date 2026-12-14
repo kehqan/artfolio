@@ -11,6 +11,7 @@ import {
 import PlacesAutocomplete from "@/components/PlacesAutocomplete";
 import { Card, Chip, Field, Heading, Input, Select, Switch, Textarea, cn } from "@/components/ui";
 import { STAGES, formatPrice } from "@/lib/artwork-stage";
+import { useT } from "@/lib/i18n";
 
 // ── Config ─────────────────────────────────────────────────────────
 export type ArtType = "physical" | "digital" | "print" | "mixed";
@@ -178,10 +179,11 @@ export function ArtTypeSwitch({ value, onChange }: { value: ArtType; onChange: (
 
 // ── Images ─────────────────────────────────────────────────────────
 export function ImageThumb({ src, main, pending, onRemove }: { src: string; main?: boolean; pending?: boolean; onRemove: () => void }) {
+  const { t } = useT();
   return (
     <div className="group relative aspect-square overflow-hidden rounded-control border-hair border-line bg-sunken">
       <img src={src} alt="" className="h-full w-full object-cover" />
-      <button type="button" onClick={onRemove} aria-label="Remove image"
+      <button type="button" onClick={onRemove} aria-label={t("add.remove_image")}
         className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-chip border-hair border-line bg-surface text-fg-2 shadow-hard-1 transition-colors hover:border-ink hover:text-fg">
         <X size={14} aria-hidden />
       </button>
@@ -190,7 +192,7 @@ export function ImageThumb({ src, main, pending, onRemove }: { src: string; main
           "absolute bottom-1.5 left-1.5 rounded-chip px-1.5 py-0.5 font-ui text-caption font-semibold",
           main ? "bg-inverse text-on-inverse" : "bg-surface text-fg-2",
         )}>
-          {main ? "Cover" : "New"}
+          {main ? t("add.cover") : t("add.new")}
         </span>
       )}
     </div>
@@ -200,6 +202,7 @@ export function ImageThumb({ src, main, pending, onRemove }: { src: string; main
 export function Dropzone({ onFiles, remaining }: { onFiles: (files: FileList | null) => void; remaining: number }) {
   const ref = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  const { t } = useT();
   return (
     <>
       <button type="button"
@@ -213,8 +216,8 @@ export function Dropzone({ onFiles, remaining }: { onFiles: (files: FileList | n
           over ? "border-ink bg-sunken" : "border-line-strong bg-page hover:border-ink",
         )}>
         <ImagePlus size={22} strokeWidth={1.75} aria-hidden className="text-fg-3" />
-        <span className="font-ui text-body-sm font-semibold text-fg">Drop images or click to upload</span>
-        <span className="font-ui text-caption text-fg-3">JPG, PNG or WEBP · {remaining} of {MAX_IMAGES} left</span>
+        <span className="font-ui text-body-sm font-semibold text-fg">{t("add.drop")}</span>
+        <span className="font-ui text-caption text-fg-3">{t("add.drop_left", { n: remaining, max: MAX_IMAGES })}</span>
       </button>
       <input ref={ref} type="file" accept="image/*" multiple className="hidden" onChange={e => onFiles(e.target.files)} />
     </>

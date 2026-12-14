@@ -12,7 +12,7 @@ import { Check, ImageOff, Send } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert, Button, ButtonLink, Field, NeverEmpty, Select, Sheet, Skeleton, Textarea, cn } from "@/components/ui";
 import { useT } from "@/lib/i18n";
-import { type PlaceArtwork, isSold, missingForWall, wallReady, workLine } from "@/lib/places";
+import { type PlaceArtwork, isSold, missingForWall, needText, wallReady, workLine } from "@/lib/places";
 import { type Deal, type DealTerms, chatLine, dealLink, workLines } from "@/lib/deals";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { type Project, PROJECT_COLS, inviteNote, isCuratorRole, termsOf } from "@/lib/projects";
@@ -70,7 +70,7 @@ export function OfferWorkModal({ open, onClose, target, preselect = [], morph = 
   const [noteTouched, setNoteTouched] = useState(false);
   const request = target?.mode === "request";
   const { toast, celebrate } = useJourney();
-  const { t } = useT();
+  const { t, locale } = useT();
 
   useEffect(() => { if (open) dealId.current = newId(); }, [open, target?.recipientId]);
 
@@ -147,16 +147,16 @@ export function OfferWorkModal({ open, onClose, target, preselect = [], morph = 
   async function send() {
     if (!target || !me || sending) return;
     const chosen = picked.map(id => works.find(w => w.id === id)).filter(Boolean) as PlaceArtwork[];
-    if (!chosen.length) { setError("Pick at least one work."); return; }
+    if (!chosen.length) { setError(t("offer.pick_one")); return; }
     setSending(true); setError("");
     const sb = createClient();
     const origin = window.location.origin;
     const post = posts.find(p => p.id === postId);
     const project = (curator || !request) && projectId ? projects.find(p => p.id === projectId) || null : null;
     const poolRequestId = request ? postId || null : target.poolRequestId || null;
-    const title = project?.title || target.contextTitle || post?.title || `${chosen.length === 1 ? "A work" : `${chosen.length} works`} for your walls`;
+    const title = project?.title || target.contextTitle || post?.title || (chosen.length === 1 ? t("offer.title_one") : t("offer.title_many", { n: chosen.length }));
     const meta = {
-      title, label: project ? "Project invitation" : request ? "Requested works" : "Offered works",
+      title, label: project ? t("offer.label_project") : request ? t("offer.label_request") : t("offer.label_offer"),
       image: chosen[0].images?.[0] || null,
       subtitle: chosen.map(w => w.title).join(", "),
       works: chosen.map(w => ({ id: w.id, title: w.title, image: w.images?.[0] || null, line: workLine(w) })),
@@ -181,13 +181,13 @@ export function OfferWorkModal({ open, onClose, target, preselect = [], morph = 
     if (!deal && !noDeals) {
       setSending(false);
       setError(dealErr?.hint === "rate_limited" ? dealErr.message
-        : dealErr?.hint === "blocked" ? "You can't send this to them."
-        : "That didn't send. Check your connection and try again.");
+        : dealErr?.hint === "blocked" ? t("offer.blocked")
+        : t("add.err_offline"));
       return;
     }
 
     // 2. The message, with a link to the deal when there is one.
-    const body = `${note.trim()}\n\n${workLines(chosen, origin)}${deal ? `\n\n${request ? "Answer here" : "See the offer"}: ${origin}${dealLink(deal.id)}` : ""}`;
+    const body = `${note.trim()}\n\n${workLines(chosen, origin)}${deal ? `\n\n${request ? t("offer.answer_here") : t("offer.see_offer")}: ${origin}${dealLink(deal.id)}` : ""}`;
     let convo: string | null = null;
     if (deal) {
       convo = await chatLine(sb, deal, me.id, body, { ...meta, deal_id: deal.id });
@@ -200,28 +200,28 @@ export function OfferWorkModal({ open, onClose, target, preselect = [], morph = 
       convo = json?.conversation_id ?? null;
     }
     setSending(false);
-    if (!deal && convo === null) { setError("That didn't send. Please try again."); return; }
+    if (!deal && convo === null) { setError(t("common.send_failed")); return; }
     track("offer_sent", { kind: project ? "project" : request ? "request" : "offer", works: chosen.length });
     // Say what happens next, and celebrate the very first one.
     const n = chosen.length;
     const href = deal ? dealLink(deal.id) : convo ? `/dashboard/inbox?c=${convo}` : "/dashboard/inbox";
     const { count: started } = await sb.from("deals").select("id", { count: "exact", head: true }).eq("started_by", me.id);
     const shown = await celebrate(request ? "first_request" : "first_offer", request ? {
-      title: "Your first request is out",
-      body: `${target.name} gets an email now. If they say yes, you send a simple agreement, already filled in.`,
+      title: t("offer.first_request"),
+      body: t("offer.first_request_body", { name: target.name }),
       image: chosen[0].images?.[0] || null,
-      primary: { label: "See it in Deals", href },
+      primary: { label: t("offer.see_in_deals"), href },
     } : {
-      title: "Your first offer is out",
-      body: `${target.name} gets an email now with your ${n === 1 ? "work" : `${n} works`}. If they're interested, they send an agreement and you both sign. We'll tell you the moment they answer.`,
+      title: t("offer.first_offer"),
+      body: t("offer.first_offer_body", { name: target.name }),
       image: chosen[0].images?.[0] || null,
-      primary: { label: "See it in Deals", href },
+      primary: { label: t("offer.see_in_deals"), href },
     }, (started ?? 1) <= 1);
     if (shown) { onClose(); return; }
     toast({
-      title: project ? `${target.name} is invited to ${project.title}` : `Sent to ${target.name}`,
-      body: request ? "They get an email now. We'll tell you when they answer." : "They get an email now. We'll tell you the moment they answer.",
-      action: { label: deal ? "See it in Deals" : "Open the chat", href },
+      title: project ? t("offer.invited_to", { name: target.name, project: project.title }) : t("offer.sent_to", { name: target.name }),
+      body: request ? t("offer.sent_body_request") : t("offer.sent_body"),
+      action: { label: deal ? t("offer.see_in_deals") : t("offer.open_chat"), href },
     });
     onClose();
   }
@@ -292,7 +292,7 @@ export function OfferWorkModal({ open, onClose, target, preselect = [], morph = 
             </ul>
             <span className="font-ui text-caption tabular-nums text-fg-3">
               {t("offer.count", { n: picked.length, max: MAX })}
-              {gaps.length > 0 && <> · {gaps.map(g => t("offer.needs", { title: g.w.title, what: g.missing.join(", ") })).join(" · ")}</>}
+              {gaps.length > 0 && <> · {gaps.map(g => t("offer.needs", { title: g.w.title, what: needText(g.missing, t, locale) })).join(" · ")}</>}
             </span>
           </div>
         )}

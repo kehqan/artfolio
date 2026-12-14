@@ -12,13 +12,15 @@ import { ShelfChip } from "@/components/public/ShelfChip";
 import { Gallery } from "@/components/public/Gallery";
 import { I18nProvider, useT } from "@/lib/i18n";
 import { formatMoney } from "@/lib/format";
-import { type SiteData, type SiteWork, isSoldWork, isVenueRole } from "@/lib/site";
+import { type SiteData, type SiteWork, isSoldWork, isVenueRole, siteOf } from "@/lib/site";
 
 /** One place on the public "Where it has been" (database: public_journey). */
 export type PublicStop = { place: string; city?: string | null; kind: string; from: string; to?: string | null; photo?: string | null };
 
 export default function WorkPage(props: { data: SiteData; work: SiteWork; journey?: PublicStop[] }) {
-  return <I18nProvider><View {...props} /></I18nProvider>;
+  // The artist's site language first (Your site › Language), then the visitor's pick.
+  const lang = siteOf(props.data.settings.site, props.data.profile.role).lang;
+  return <I18nProvider prefer={lang ?? "cs"}><View {...props} /></I18nProvider>;
 }
 
 function View({ data, work: w, journey = [] }: { data: SiteData; work: SiteWork; journey?: PublicStop[] }) {

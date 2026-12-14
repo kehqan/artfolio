@@ -61,16 +61,22 @@ type Ctx = {
 
 const I18nCtx = createContext<Ctx | null>(null);
 
-export function I18nProvider({ children }: { children: ReactNode }) {
-  // English on the server render (dashboard pages are client pages behind
-  // sign-in), then the real locale right after mount.
-  const [locale, setLoc] = useState<Locale>("en");
+/**
+ * prefer: the language a page is written in (an artist's public site), used
+ * on the server render and when the visitor hasn't picked one with the
+ * CZ | EN switch. force: always start in it (the site editor's preview).
+ */
+export function I18nProvider({ children, prefer, force }: { children: ReactNode; prefer?: Locale; force?: boolean }) {
+  // Without prefer: English on the server render (dashboard pages are client
+  // pages behind sign-in), then the real locale right after mount.
+  const [locale, setLoc] = useState<Locale>(prefer ?? "en");
   const [chosen, setChosen] = useState<Locale | null>(null);
 
   useEffect(() => {
-    setChosen(readLocaleCookie());
-    setLoc(detectLocale());
-  }, []);
+    const saved = readLocaleCookie();
+    setChosen(saved);
+    setLoc(prefer && (force || !saved) ? prefer : detectLocale());
+  }, [prefer, force]);
 
   useEffect(() => { document.documentElement.lang = locale; }, [locale]);
 
@@ -78,8 +84,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     const year = 60 * 60 * 24 * 365;
     document.cookie = l ? `${COOKIE}=${l}; path=/; max-age=${year}; samesite=lax` : `${COOKIE}=; path=/; max-age=0; samesite=lax`;
     setChosen(l);
-    setLoc(l ?? detectLocale());
-  }, []);
+    setLoc(l ?? prefer ?? detectLocale());
+  }, [prefer]);
 
   const value = useMemo<Ctx>(() => ({
     locale, chosen, setLocale,
@@ -105,4 +111,13 @@ export function LocaleOverride({ locale, children }: { locale: Locale; children:
 /** Outside the provider (public pages for now) it answers in English. */
 export function useT(): Ctx {
   return useContext(I18nCtx) || { locale: "en", chosen: null, setLocale: () => {}, t: (k, v) => translate("en", k, v), tn: (b, n, v) => translatePlural("en", b, n, v) };
+}
+
+/** A wall post's "how long" ("2 months", "6 weeks", "Ongoing", as stored) in the reader's language; other text as written. */
+export function durationText(locale: Locale, s?: string | null): string {
+  const v = (s || "").trim();
+  if (/^ongoing$/i.test(v)) return translate(locale, "dur.ongoing");
+  const m = v.match(/^(\d+)\s*(week|month)s?$/i);
+  if (!m) return v;
+  return translatePlural(locale, m[2].toLowerCase() === "week" ? "dur.week" : "dur.month", Number(m[1]));
 }

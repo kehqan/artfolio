@@ -3,6 +3,7 @@ import { Darker_Grotesque, Instrument_Sans, Instrument_Serif } from "next/font/g
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@/components/analytics/Analytics";
 import { PhoneFit } from "@/components/device/PhoneFit";
+import { I18nProvider } from "@/lib/i18n";
 import "../styles/tokens.css";
 import "./globals.css";
 
@@ -115,7 +116,8 @@ export default function RootLayout({
         <meta name="mobile-web-app-capable" content="yes" />
       </head>
       <body className="font-sans bg-page text-fg antialiased">
-        {children}
+        {/* Czech or English everywhere, public pages included (pages may nest their own provider). */}
+        <I18nProvider>{children}</I18nProvider>
         {/* Real visitors' load times (Core Web Vitals), in the Vercel dashboard under Speed Insights. Loads after the page. */}
         <SpeedInsights />
         <PhoneFit />

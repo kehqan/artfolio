@@ -2093,4 +2093,5 @@ export const cs: Record<MessageKey, string> = {
   "add.split_many_one": "{n} dílo",
   "add.split_many_few": "{n} díla",
   "add.split_many_other": "{n} děl",
+  "add.size_recent": "Rozměry, které jste použili naposledy",
 };

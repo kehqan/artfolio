@@ -8,7 +8,7 @@ import { ChevronRight as Arrow, ExternalLink, Inbox, Pencil, Send, Trash2 } from
 import { Avatar, Button, Sheet } from "@/components/ui";
 import { Gallery } from "@/components/public/Gallery";
 import { WallArt } from "@/components/places/WallArt";
-import { useT } from "@/lib/i18n";
+import { durationText, useT } from "@/lib/i18n";
 import { type FeedItem, wallDetails } from "./feed";
 
 type Props = {
@@ -60,7 +60,7 @@ export function SceneDetail({ item: live, mine, onClose, onMessage, actionLabel,
   if (item.raw?.num_artists) tiles.push([t("place.looking_for"), t("place.artists", { n: item.raw.num_artists })]);
   if (wd.wall) tiles.push([t("place.wall"), wd.wall]);
   if (wd.sells != null) tiles.push([t("place.sells"), wd.sells ? (wd.commission != null ? t("place.sells_yes_share", { n: wd.commission }) : t("place.sells_yes")) : t("place.sells_no")]);
-  if (wd.duration) tiles.push([t("place.how_long"), wd.duration]);
+  if (wd.duration) tiles.push([t("place.how_long"), durationText(locale, wd.duration)]);
   if (item.deadline) tiles.push([t("place.apply_by"), day(item.deadline)]);
   if (item.kind === "show" && item.start) tiles.push([t("place.when"), item.end && item.end !== item.start ? `${day(item.start)} – ${day(item.end)}` : day(item.start)]);
   else if (item.start) tiles.push([t("place.starts"), day(item.start)]);

@@ -21,7 +21,7 @@ import { createPortal } from "react-dom";
 import { createClient } from "@/lib/supabase/client";
 import { Alert, Button, ButtonLink, Chip, Input, Select, cn } from "@/components/ui";
 import { CURRENCIES, Dropzone, ImageThumb, MAX_IMAGES, WALL_TERMS, type ArtType } from "../_form/parts";
-import { type PlaceArtwork, missingForWall, wallReady } from "@/lib/places";
+import { type PlaceArtwork, missingForWall, needText, wallReady } from "@/lib/places";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { Burst } from "@/components/journey/Burst";
 import { IMAGE_CACHE_SECONDS, isPicture, photoProblem, prepareImage, uploadable } from "@/lib/image";
@@ -114,7 +114,9 @@ export default function AddWorkPage() {
   const [camOk, setCamOk] = useState<boolean | null>(null);
   // The camera opens only when the person taps "Take a photo" (never by itself).
   const [cam, setCam] = useState(false);
-  const canCam = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
+  // Known only in the browser: checked after the first paint so the server page and the phone agree.
+  const [canCam, setCanCam] = useState(false);
+  useEffect(() => { setCanCam(!!navigator.mediaDevices?.getUserMedia); }, []);
 
   // The very first work in the studio gets a small moment.
   useEffect(() => {
@@ -148,7 +150,7 @@ export default function AddWorkPage() {
     if (!files || !userId) return;
     const sb = createClient();
     const picked = Array.from(files).filter(isPicture).slice(0, MAX_IMAGES - photos.length);
-    if (!picked.length && Array.from(files).length) { setError("Pick a photo: JPG, PNG, WebP or an iPhone photo."); return; }
+    if (!picked.length && Array.from(files).length) { setError(t("add.err_pick")); return; }
     const added = picked.map((f, i) => {
       const key = `${Date.now()}-${i}-${f.name}`;
       // Shrunk and turned into WebP first (lib/image), then uploaded.
@@ -183,23 +185,23 @@ export default function AddWorkPage() {
     setBusy(true);
     const { error: e } = await createClient().from("artworks").update(fields).eq("id", work.id);
     setBusy(false);
-    if (e) { setError("That didn't save. Please try again."); return false; }
+    if (e) { setError(t("add.err_save")); return false; }
     setWork(wk => (wk ? { ...wk, ...fields } as Work : wk));
     return true;
   }
 
-  async function saveTitle(t: string) {
+  async function saveTitle(name: string) {
     if (!userId) return;
     if (busy) return;
-    if (work) { if (await update({ title: t })) next(); return; }
+    if (work) { if (await update({ title: name })) next(); return; }
     setBusy(true); setError("");
     const images = await photoUrls();
     const { data, error: e } = await insertOnce(createClient(), "artworks", {
-      id: workId.current, user_id: userId, title: t, images, art_type: "physical", status: "complete", currency,
+      id: workId.current, user_id: userId, title: name, images, art_type: "physical", status: "complete", currency,
       authentication_status: "original",
     });
     setBusy(false);
-    if (e || !data) { setError(e?.hint === "rate_limited" ? e.message : "That didn't save. Check your connection and try again."); return; }
+    if (e || !data) { setError(e?.hint === "rate_limited" ? e.message : t("add.err_offline")); return; }
     track("work_added", { from: "add" });
     setWork({ ...data, images: data.images || [] } as Work);
     next();
@@ -255,7 +257,10 @@ export default function AddWorkPage() {
 
   if (step === "details") {
     const yearNow = new Date().getFullYear();
-    const mediums = Array.from(new Set([lastMedium, "Oil on canvas", "Acrylic"].filter(Boolean))).slice(0, 2);
+    // The same medium in the other language counts once ("Oil on canvas" = "Olej na plátně").
+    const same: Record<string, string> = { "oil on canvas": t("add.m_oil_canvas"), "olej na plátně": t("add.m_oil_canvas"), acrylic: t("add.m_acrylic"), akryl: t("add.m_acrylic") };
+    const last = same[lastMedium.trim().toLowerCase()] ?? lastMedium;
+    const mediums = Array.from(new Set([last, t("add.m_oil_canvas"), t("add.m_acrylic")].filter(Boolean))).slice(0, 2);
     const priceChips = range ? Array.from(new Set([range[0], range[1]])) : [];
     body = (
       <form className="flex flex-col gap-5" onSubmit={e => { e.preventDefault(); saveDetails(); }}>
@@ -300,10 +305,10 @@ export default function AddWorkPage() {
 
   if (step === "photos") {
     body = (
-      <Screen title={finishId ? "Add a photo" : "Start with a photo"} hint="The first one is the cover. You can add up to 8."
+      <Screen title={finishId ? t("add.photo_add") : t("add.no_camera")} hint={t("add.no_camera_hint")}
         primary={<Button variant="primary" size="md" disabled={!photos.length || uploading || busy}
-          onClick={() => (work ? savePhotosOnly() : next())}>{uploading ? "Uploading…" : "Continue"} <ArrowRight size={16} aria-hidden /></Button>}
-        secondary={!photos.length ? <Button variant="ghost" onClick={skip}>No photo yet</Button> : null}>
+          onClick={() => (work ? savePhotosOnly() : next())}>{uploading ? t("add.uploading") : t("add.continue")} <ArrowRight size={16} aria-hidden /></Button>}
+        secondary={!photos.length ? <Button variant="ghost" onClick={skip}>{t("add.no_photo")}</Button> : null}>
         {photos.length > 0 && (
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
             {photos.map((p, i) => (
@@ -312,10 +317,10 @@ export default function AddWorkPage() {
                 {i > 0 && p.url && (
                   <button type="button" onClick={() => makeCover(p.key)}
                     className="absolute bottom-1.5 left-1.5 rounded-chip bg-surface px-1.5 py-0.5 font-ui text-caption font-semibold text-fg-2 hover:text-fg">
-                    Make cover
+                    {t("add.make_cover")}
                   </button>
                 )}
-                {p.failed && <span className="absolute inset-x-1.5 top-1.5 rounded-chip bg-surface px-1.5 font-ui text-caption text-bad">Didn&rsquo;t upload</span>}
+                {p.failed && <span className="absolute inset-x-1.5 top-1.5 rounded-chip bg-surface px-1.5 font-ui text-caption text-bad">{t("add.failed")}</span>}
               </div>
             ))}
           </div>
@@ -327,45 +332,6 @@ export default function AddWorkPage() {
           </button>
         )}
         {photos.length < MAX_IMAGES && <Dropzone onFiles={addPhotos} remaining={MAX_IMAGES - photos.length} />}
-      </Screen>
-    );
-  }
-
-  if (step === "title") {
-    body = (
-      <Screen title="What's it called?" hint="Untitled is a fine title too."
-        onSubmit={() => title.trim() && saveTitle(title.trim())}
-        primary={<Button type="submit" variant="primary" disabled={!title.trim() || busy}>{busy ? "Saving…" : "Continue"} <ArrowRight size={16} aria-hidden /></Button>}
-        secondary={<Button variant="ghost" disabled={busy} onClick={() => saveTitle("Untitled")}>It&rsquo;s untitled</Button>}>
-        <Input value={title} maxLength={200} onChange={e => setTitle(e.target.value)} placeholder="Harbour at dusk" aria-label="Title" className="h-12 text-body" />
-      </Screen>
-    );
-  }
-
-  if (step === "finished") {
-    body = (
-      <Screen title="Is it finished?" hint="Works in progress stay in your studio until you say they're done.">
-        <Options options={[
-          { label: "Yes, it's finished", onPick: () => { setFinished(true); answer({ status: "complete" })(); } },
-          { label: "Still working on it", onPick: () => { setFinished(false); answer({ status: "in_progress" })(); } },
-        ]} />
-      </Screen>
-    );
-  }
-
-  if (step === "medium") {
-    body = (
-      <Screen title="What's it made with?" hint="Pick one or write your own."
-        onSubmit={() => medium.trim() && answer({ medium: medium.trim(), art_type: artType })()}
-        primary={<Button type="submit" variant="primary" disabled={!medium.trim() || busy}>Continue <ArrowRight size={16} aria-hidden /></Button>}
-        secondary={<Button variant="ghost" onClick={skip}>I don&rsquo;t know yet</Button>}>
-        <div className="flex flex-wrap gap-2">
-          {MEDIUMS.map(m => (
-            <Chip key={m.label} selected={medium === m.label} onClick={() => { setMedium(m.label); setArtType(m.type); }}>{m.label}</Chip>
-          ))}
-        </div>
-        <Input value={MEDIUMS.some(m => m.label === medium) ? "" : medium} onChange={e => { setMedium(e.target.value); setArtType("physical"); }}
-          placeholder="Or write it, e.g. Oil on linen" aria-label="Medium" />
       </Screen>
     );
   }
@@ -386,49 +352,21 @@ export default function AddWorkPage() {
     );
   }
 
-  if (step === "year") {
-    body = (
-      <Screen title="When did you make it?"
-        onSubmit={() => num(year) && answer({ year: num(year) })()}
-        primary={<Button type="submit" variant="primary" disabled={!num(year) || busy}>Continue <ArrowRight size={16} aria-hidden /></Button>}
-        secondary={<Button variant="ghost" onClick={skip}>Not sure</Button>}>
-        <div className="flex flex-wrap gap-2">
-          {[thisYear, thisYear - 1, thisYear - 2].map(y => (
-            <Chip key={y} selected={year === String(y)} onClick={() => setYear(String(y))}>{y}</Chip>
-          ))}
-        </div>
-        <Input inputMode="numeric" value={year} maxLength={4} onChange={e => setYear(e.target.value.replace(/\D/g, ""))} placeholder="Another year" aria-label="Year" className="max-w-[180px]" />
-      </Screen>
-    );
-  }
-
   if (step === "price") {
     body = (
-      <Screen title="Is it for sale?" hint="Add a price and venues and collectors can say yes faster. You can change it anytime."
+      <Screen title={t("add.for_sale")} hint={t("add.for_sale_hint")}
         onSubmit={() => num(price) != null && answer({ price: num(price), currency, status: "available", sale_method: "direct" })()}
-        primary={<Button type="submit" variant="primary" disabled={num(price) == null || busy}>Continue <ArrowRight size={16} aria-hidden /></Button>}
+        primary={<Button type="submit" variant="primary" disabled={num(price) == null || busy}>{t("add.continue")} <ArrowRight size={16} aria-hidden /></Button>}
         secondary={<>
-          <Button variant="ghost" onClick={answer({ sale_method: "not_for_sale", price: null })}>Not for sale</Button>
-          <Button variant="ghost" onClick={skip}>I don&rsquo;t know yet</Button>
+          <Button variant="ghost" onClick={answer({ sale_method: "not_for_sale", price: null })}>{t("add.not_for_sale")}</Button>
+          <Button variant="ghost" onClick={skip}>{t("add.dont_know")}</Button>
         </>}>
         <div className="flex gap-2">
-          <Input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value.replace(/[^\d.]/g, ""))} placeholder="Price" aria-label="Price" className="h-12 flex-1 text-body" />
-          <Select value={currency} onChange={e => setCurrency(e.target.value)} aria-label="Currency" className="h-12 w-28">
+          <Input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value.replace(/[^\d.]/g, ""))} placeholder={t("add.price_label")} aria-label={t("add.price_label")} className="h-12 flex-1 text-body" />
+          <Select value={currency} onChange={e => setCurrency(e.target.value)} aria-label={t("add.currency")} className="h-12 w-28">
             {Array.from(new Set([currency, ...CURRENCIES])).map(c => <option key={c}>{c}</option>)}
           </Select>
         </div>
-      </Screen>
-    );
-  }
-
-  if (step === "wall") {
-    body = (
-      <Screen title="Would you show it in a café or venue?" hint="Places looking for art will see it. You decide on every offer."
-        secondary={<Button variant="ghost" onClick={answer({ wall_terms: null })}>Not now</Button>}>
-        <Options options={WALL_TERMS.map(t => ({
-          label: t.key === "either" ? "Yes, to sell or to lend" : t.key === "sale" ? "Yes, if they can sell it" : "Yes, on loan only",
-          onPick: answer({ wall_terms: t.key }),
-        }))} />
       </Screen>
     );
   }
@@ -448,20 +386,20 @@ export default function AddWorkPage() {
           </div>
         </div>
         <div className="flex flex-col gap-2">
-          <h1 className="font-display text-h1 leading-tight text-fg">{finishId ? "All set" : first ? "Your first work is in" : `${work.title} is in your studio`}</h1>
+          <h1 className="font-display text-h1 leading-tight text-fg">{finishId ? t("add.all_set") : first ? t("add.first_in") : t("add.in_studio", { title: work.title })}</h1>
           <p className="mx-auto max-w-sm font-ui text-body text-fg-2">
             {ready
-              ? "It's ready to place. Cafés and venues looking for art can say yes to it."
+              ? t("add.ready_line")
               : need.length
-                ? `When you have ${need.join(" and ")}, it's ready to offer to cafés and venues. No rush.`
-                : "You can add more details anytime."}
+                ? t("add.need_line", { need: needText(need, t, locale) })
+                : t("add.more_later")}
           </p>
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-          {ready && <ButtonLink variant="primary" href={`/dashboard/places?work=${work.id}`}>Find a place for it <ArrowRight size={16} aria-hidden /></ButtonLink>}
-          <ButtonLink variant={ready ? "secondary" : "primary"} href={`/dashboard/artworks/${work.id}`}>See the work</ButtonLink>
+          {ready && <ButtonLink variant="primary" href={`/dashboard/places?work=${work.id}`}>{t("add.find_place")} <ArrowRight size={16} aria-hidden /></ButtonLink>}
+          <ButtonLink variant={ready ? "secondary" : "primary"} href={`/dashboard/artworks/${work.id}`}>{t("add.see_work")}</ButtonLink>
           {!finishId && (
-            <Button variant="ghost" onClick={() => window.location.assign("/dashboard/artworks/new")}>Add another</Button>
+            <Button variant="ghost" onClick={() => window.location.assign("/dashboard/artworks/new")}>{t("add.another")}</Button>
           )}
         </div>
       </div>
@@ -474,15 +412,15 @@ export default function AddWorkPage() {
     <div className="mx-auto flex min-h-[calc(100dvh-var(--shell-header)-4rem-var(--tabbar-space,0px))] w-full max-w-[560px] flex-col gap-8">
       <div className="flex items-center gap-3">
         <button type="button" onClick={back} disabled={idx <= 0 || step === "done"}
-          aria-label="Back" className="grid h-9 w-9 shrink-0 place-items-center rounded-control border-hair border-line bg-surface text-fg-2 transition-colors hover:border-ink hover:text-fg disabled:invisible">
+          aria-label={t("add.back")} className="grid h-9 w-9 shrink-0 place-items-center rounded-control border-hair border-line bg-surface text-fg-2 transition-colors hover:border-ink hover:text-fg disabled:invisible">
           <ArrowLeft size={17} aria-hidden />
         </button>
-        <div className="flex flex-1 gap-1" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={questions} aria-valuenow={Math.min(idx, questions)}>
+        <div className="flex flex-1 gap-1" role="progressbar" aria-label={t("add.progress")} aria-valuemin={0} aria-valuemax={questions} aria-valuenow={Math.min(idx, questions)}>
           {Array.from({ length: questions }).map((_, i) => (
             <span key={i} className={cn("h-1.5 flex-1 rounded-pill transition-colors duration-base", i < idx || step === "done" ? "bg-ink" : i === idx ? "bg-mango" : "bg-line")} />
           ))}
         </div>
-        <Link href={closeHref} aria-label={work ? "Close, your work is saved" : "Close"} title={work ? "Your work is saved" : undefined}
+        <Link href={closeHref} aria-label={work ? t("add.close_saved") : t("add.close")} title={work ? t("add.saved_title") : undefined}
           className="grid h-9 w-9 shrink-0 place-items-center rounded-control border-hair border-line bg-surface text-fg-2 transition-colors hover:border-ink hover:text-fg">
           {step === "done" ? <Check size={17} aria-hidden /> : <X size={17} aria-hidden />}
         </Link>

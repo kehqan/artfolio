@@ -299,6 +299,7 @@ export default function ProjectPage() {
 }
 
 function WorkSheet({ w, papers, onClose, onAgree }: { w: GatheredWork; papers: Map<string, Paper>; onClose: () => void; onAgree: () => void }) {
+  const { locale } = useT();
   const d = w.deal;
   const paper = d.contract_id ? papers.get(d.contract_id) : null;
   const rows: [string, string | null | undefined][] = [
@@ -330,7 +331,7 @@ function WorkSheet({ w, papers, onClose, onAgree }: { w: GatheredWork; papers: M
           {rows.filter(([, v]) => v).map(([k, v]) => <div key={k} className="contents"><dt className="text-fg-3">{k}</dt><dd className="text-fg">{v}</dd></div>)}
         </dl>
         <p className="flex items-center gap-2 rounded-control bg-sunken px-3 py-2 font-ui text-body-sm text-fg-2">
-          {w.step === "signed" ? <Check size={15} aria-hidden className="shrink-0 text-ok" /> : null}{nextLine(d, d.venue_id)}
+          {w.step === "signed" ? <Check size={15} aria-hidden className="shrink-0 text-ok" /> : null}{nextLine(d, d.venue_id, locale)}
         </p>
       </div>
     </Modal>

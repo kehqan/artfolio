@@ -6,7 +6,9 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { DealPins, DealsButton, useDealPins } from "./DealPins";
 import { SwipeRow } from "./SwipeRow";
 import { useJourney } from "@/components/journey/JourneyProvider";
-import { useT } from "@/lib/i18n";
+import { readLocaleCookie, translate, useT } from "@/lib/i18n";
+import type { MessageKey } from "@/i18n/en";
+import { formatAgo, formatTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { fetchJson, forget, timeoutSignal } from "@/lib/fetch-json";
 import { keep, peek, useKept } from "@/lib/kept";
@@ -32,19 +34,14 @@ type Message = {
   body: string; template_key: string | null; created_at: string; read_by_a: boolean; read_by_b: boolean;
 };
 
-const QUICK_REPLIES = [
-  { key: "interested", label: "I'm interested", body: "Hi! I'm very interested. Could we chat to discuss the details?" },
-  { key: "tell_more", label: "Tell me more", body: "Could you share more details? I'd love to understand what you're looking for." },
-  { key: "available", label: "I'm available", body: "Thanks for reaching out! I'm available and would love to discuss further." },
-  { key: "price", label: "Ask the price", body: "Could you tell me more about the pricing for this?" },
-  { key: "visit", label: "Let's meet", body: "I'd love to arrange a meeting. What dates work best for you?" },
-  { key: "pass", label: "Not a fit", body: "Thank you for reaching out! This isn't quite the right fit for me right now." },
-];
+const QUICK_REPLIES = (["interested", "tell_more", "available", "price", "visit", "pass"] as const).map(key => ({
+  key, label: `inbox.q_${key}` as MessageKey, body: `inbox.q_${key}_b` as MessageKey,
+}));
 
-const CONTEXT: Record<string, { label: string; tone: BadgeTone }> = {
-  collab: { label: "Collab", tone: "violet" },
-  artwork_inquiry: { label: "About a work", tone: "info" },
-  direct: { label: "Message", tone: "neutral" },
+const CONTEXT: Record<string, { label: MessageKey; tone: BadgeTone }> = {
+  collab: { label: "inbox.ctx_collab", tone: "violet" },
+  artwork_inquiry: { label: "inbox.ctx_artwork", tone: "info" },
+  direct: { label: "inbox.ctx_direct", tone: "neutral" },
 };
 
 function timeAgo(d: string) {
@@ -66,13 +63,14 @@ function dayLabel(d: string) {
   return date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" });
 }
 
-const nameOf = (c: Conversation) => c.other_profile?.full_name || c.guest_name || "Guest";
+const nameOf = (c: Conversation) => c.other_profile?.full_name || c.guest_name || translate(readLocaleCookie() ?? "en", "inbox.guest");
 const profileUrlOf = (c: Conversation) =>
   c.other_profile?.username && typeof window !== "undefined" ? `${window.location.origin}/${c.other_profile.username}` : null;
 const hasContext = (c: Conversation) => !!(c.context_title || c.context_meta);
 
 /** The post or work the conversation started from. */
 function ContextCard({ convo }: { convo: Conversation }) {
+  const { t } = useT();
   const ctx = CONTEXT[convo.context_type || "direct"] || CONTEXT.direct;
   const meta = convo.context_meta;
   const href = convo.context_type === "collab" ? "/dashboard/scene"
@@ -84,7 +82,7 @@ function ContextCard({ convo }: { convo: Conversation }) {
         <img loading="lazy" decoding="async" src={meta.image} alt="" className="h-12 w-12 shrink-0 rounded-chip border-hair border-line bg-sunken object-contain" />
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <Badge tone={ctx.tone} className="w-fit">{meta?.label || ctx.label}</Badge>
+        <Badge tone={ctx.tone} className="w-fit">{meta?.label || t(ctx.label)}</Badge>
         {convo.context_title && <span className="truncate font-ui text-label font-semibold text-fg">{convo.context_title}</span>}
         {meta?.subtitle && <span className="truncate font-ui text-caption text-fg-3">{meta.subtitle}</span>}
       </span>
@@ -100,7 +98,7 @@ function ContextCard({ convo }: { convo: Conversation }) {
 /** Inbox: one list. Deals that need you are pinned on top, then every
  *  conversation. The full deals list is one level down (/dashboard/inbox/deals). */
 export default function InboxPage() {
-  const { t, tn } = useT();
+  const { t, tn, locale } = useT();
   const pins = useDealPins();
   const need = pins?.mine.length ?? 0;
   return (
@@ -117,7 +115,7 @@ export default function InboxPage() {
 }
 
 function ChatsView({ top, fab }: { top?: React.ReactNode; fab?: React.ReactNode }) {
-  const { t, tn } = useT();
+  const { t, tn, locale } = useT();
   const { later } = useJourney();
   const [showArchived, setShowArchived] = useState(false);
   const [back, setBack] = useState(false);
@@ -150,7 +148,7 @@ function ChatsView({ top, fab }: { top?: React.ReactNode; fab?: React.ReactNode 
       const list: Conversation[] = data.conversations || [];
       setConvos(list);
       return list;
-    } catch { setError("Your messages didn't load. Please refresh the page."); }
+    } catch { setError(t("inbox.load_failed")); }
     finally { setLoading(false); }
     return null;
   }
@@ -229,8 +227,8 @@ function ChatsView({ top, fab }: { top?: React.ReactNode; fab?: React.ReactNode 
       if (data.message) {
         setMessages(p => p.map(m => (m.id === tmpId ? data.message : m)));
         seen.current = { id: active.id, n: seen.current.n + 1 };
-      } else { undo(); setSendError(data.error || "Your message didn't send. Please try again."); }
-    } catch { undo(); setSendError("Your message didn't send. Check your connection and try again."); }
+      } else { undo(); setSendError(data.error || t("inbox.send_failed")); }
+    } catch { undo(); setSendError(t("inbox.send_offline")); }
     setSending(false);
     inputRef.current?.focus();
   }
@@ -306,12 +304,12 @@ function ChatsView({ top, fab }: { top?: React.ReactNode; fab?: React.ReactNode 
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="flex items-baseline justify-between gap-2">
                         <span className={cn("truncate font-ui text-label text-fg", unread ? "font-bold" : "font-semibold")}>{nameOf(c)}</span>
-                        <span className="shrink-0 font-ui text-caption tabular-nums text-fg-3">{timeAgo(c.last_message_at)}</span>
+                        <span className="shrink-0 font-ui text-caption tabular-nums text-fg-3">{formatAgo(c.last_message_at, locale)}</span>
                       </span>
-                      {ctx && c.context_title && <span className="truncate font-ui text-caption text-fg-2">{ctx.label} · {c.context_title}</span>}
+                      {ctx && c.context_title && <span className="truncate font-ui text-caption text-fg-2">{t(ctx.label)} · {c.context_title}</span>}
                       <span className="flex items-center gap-2">
                         <span className={cn("min-w-0 flex-1 truncate font-ui text-body-sm", unread ? "font-semibold text-fg" : "text-fg-3")}>
-                          {c.last_message_preview || "No messages yet"}
+                          {c.last_message_preview || t("inbox.no_msgs")}
                         </span>
                         {unread && (
                           <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-pill bg-ink px-1.5 font-ui text-caption font-bold leading-none text-on-inverse">
@@ -348,13 +346,13 @@ function ChatsView({ top, fab }: { top?: React.ReactNode; fab?: React.ReactNode 
         active ? "fixed inset-x-0 top-0 z-[90] flex bottom-[max(var(--tabbar-space),var(--kb,0px))] am-push-in md:static md:z-auto md:animate-none" : "hidden md:flex")}>
         {!active ? (
           <div className="grid flex-1 place-items-center p-6">
-            <EmptyState icon={<MessageSquare size={20} aria-hidden />} title="Pick a conversation"
-              description="Choose someone on the left to read and reply." className="border-none bg-transparent" />
+            <EmptyState icon={<MessageSquare size={20} aria-hidden />} title={t("inbox.pick")}
+              description={t("inbox.pick_sub")} className="border-none bg-transparent" />
           </div>
         ) : (
           <>
             <header className="flex items-center gap-3 border-b-hair border-line bg-surface px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] md:pt-3">
-              <button type="button" aria-label="Back to conversations" onClick={() => { setBack(true); setActive(null); }}
+              <button type="button" aria-label={t("inbox.back")} onClick={() => { setBack(true); setActive(null); }}
                 className="-ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-pill text-fg-2 hover:bg-sunken hover:text-fg md:hidden">
                 <ArrowLeft size={18} aria-hidden />
               </button>
@@ -369,13 +367,13 @@ function ChatsView({ top, fab }: { top?: React.ReactNode; fab?: React.ReactNode 
               </span>
               {active.other_profile?.username && (
                 <ButtonLink href={`/${active.other_profile.username}`} target="_blank" rel="noopener noreferrer" variant="ghost" size="sm">
-                  Profile <ChevronRight size={14} aria-hidden />
+                  {t("inbox.profile")} <ChevronRight size={14} aria-hidden />
                 </ButtonLink>
               )}
               {active.other_profile && (
-                <Menu label={`More for ${nameOf(active)}`} items={[
-                  { label: "Report", icon: Flag, onSelect: () => { window.location.href = reportPersonHref(profileUrlOf(active)); } },
-                  { label: active.blocked_by_me ? "Unblock" : "Block", icon: Ban, danger: !active.blocked_by_me, onSelect: () => setBlocking(true) },
+                <Menu label={t("inbox.more_for", { name: nameOf(active) })} items={[
+                  { label: t("inbox.report"), icon: Flag, onSelect: () => { window.location.href = reportPersonHref(profileUrlOf(active)); } },
+                  { label: active.blocked_by_me ? t("inbox.unblock") : t("inbox.block"), icon: Ban, danger: !active.blocked_by_me, onSelect: () => setBlocking(true) },
                 ]} />
               )}
             </header>
@@ -393,7 +391,7 @@ function ChatsView({ top, fab }: { top?: React.ReactNode; fab?: React.ReactNode 
               {msgLoading ? (
                 <div className="flex flex-col gap-3">{[0, 1, 2].map(i => <Skeleton key={i} className={cn("h-10 w-2/3 rounded-card", i % 2 === 1 && "ml-auto")} />)}</div>
               ) : messages.length === 0 ? (
-                <p className="py-10 text-center font-ui text-body-sm text-fg-3">No messages yet. Say hello.</p>
+                <p className="py-10 text-center font-ui text-body-sm text-fg-3">{t("inbox.say_hello")}</p>
               ) : (
                 <ol className="flex flex-col gap-1">
                   {messages.map((m, i) => {
@@ -405,14 +403,14 @@ function ChatsView({ top, fab }: { top?: React.ReactNode; fab?: React.ReactNode 
                       <li key={m.id} className="flex flex-col">
                         {newDay && <span className="my-3 self-center font-ui text-caption font-semibold text-fg-3">{dayLabel(m.created_at)}</span>}
                         <div className={cn("flex min-w-0 max-w-[85%] flex-col md:max-w-[78%]", mine ? "items-end self-end" : "items-start self-start")}>
-                          {m.template_key && m.template_key !== "deal" && <span className="mb-0.5 inline-flex items-center gap-1 font-ui text-caption text-fg-3"><Sparkles size={11} aria-hidden /> Quick reply</span>}
+                          {m.template_key && m.template_key !== "deal" && <span className="mb-0.5 inline-flex items-center gap-1 font-ui text-caption text-fg-3"><Sparkles size={11} aria-hidden /> {t("inbox.quick_reply")}</span>}
                           <div className={cn("min-w-0 max-w-full rounded-card border-outline px-3.5 py-2 font-ui text-body [overflow-wrap:anywhere]",
                             mine ? "border-ink bg-mango text-on-mango" : "border-line bg-surface text-fg")}>
                             <MessageBody body={m.body} mine={mine} me={myId} />
                           </div>
                           {lastOfRun && (
                             <span className="mt-1 inline-flex items-center gap-1 px-1 font-ui text-caption tabular-nums text-fg-3">
-                              {fmtTime(m.created_at)}
+                              {formatTime(m.created_at, locale)}
                               {mine && (m.read_by_b ? <CheckCheck size={13} aria-label="Read" className="text-ok" /> : <Check size={13} aria-label="Sent" />)}
                             </span>
                           )}
@@ -427,27 +425,27 @@ function ChatsView({ top, fab }: { top?: React.ReactNode; fab?: React.ReactNode 
 
             {active.blocked_by_me ? (
               <div className="flex flex-wrap items-center justify-between gap-3 border-t-hair border-line bg-surface px-4 py-3">
-                <p className="font-ui text-body-sm text-fg-2">You blocked {nameOf(active).split(" ")[0]}. You can&rsquo;t message each other.</p>
-                <Button size="sm" variant="secondary" onClick={() => setBlocking(true)}>Unblock</Button>
+                <p className="font-ui text-body-sm text-fg-2">{t("inbox.blocked_line", { name: nameOf(active).split(" ")[0] })}</p>
+                <Button size="sm" variant="secondary" onClick={() => setBlocking(true)}>{t("inbox.unblock")}</Button>
               </div>
             ) : <>
             {sendError && <p role="alert" className="border-t-hair border-line bg-surface px-4 pt-3 font-ui text-body-sm text-bad">{sendError}</p>}
             {showQuick && (
-              <div className="flex gap-2 overflow-x-auto border-t-hair border-line bg-surface px-4 py-3" role="group" aria-label="Quick replies">
-                {QUICK_REPLIES.map(t => <Chip key={t.key} onClick={() => send(t.body)} className="shrink-0">{t.label}</Chip>)}
+              <div className="flex gap-2 overflow-x-auto border-t-hair border-line bg-surface px-4 py-3" role="group" aria-label={t("inbox.quick_replies")}>
+                {QUICK_REPLIES.map(q => <Chip key={q.key} onClick={() => send(t(q.body))} className="shrink-0">{t(q.label)}</Chip>)}
               </div>
             )}
 
             <form onSubmit={e => { e.preventDefault(); send(); }} className="flex shrink-0 items-end gap-2 border-t-hair border-line bg-surface px-3 py-2.5">
-              <button type="button" aria-label="Quick replies" aria-pressed={showQuick} onClick={() => setShowQuick(v => !v)}
+              <button type="button" aria-label={t("inbox.quick_replies")} aria-pressed={showQuick} onClick={() => setShowQuick(v => !v)}
                 className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-pill transition-colors duration-fast",
                   showQuick ? "bg-inverse text-on-inverse" : "text-fg-2 hover:bg-sunken hover:text-fg")}>
                 <Sparkles size={18} aria-hidden />
               </button>
-              <textarea ref={inputRef} value={input} rows={1} aria-label="Message"
+              <textarea ref={inputRef} value={input} rows={1} aria-label={t("inbox.message")}
                 onChange={e => { setInput(e.target.value); e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 140) + "px"; }}
                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-                placeholder="Write a message"
+                placeholder={t("inbox.write")}
                 autoComplete="off" enterKeyHint="send"
                 className="max-h-36 min-h-10 min-w-0 flex-1 resize-none rounded-control border-hair border-line-strong bg-surface px-3 py-2 font-ui text-[16px] text-fg outline-none placeholder:text-fg-3 focus:border-ink focus:shadow-hard-1" />
               <button type="submit" aria-label="Send" disabled={!input.trim() || sending}

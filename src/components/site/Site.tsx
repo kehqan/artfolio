@@ -14,6 +14,12 @@ import {
   SECTION_LABEL, accentOf, fmtRange, isCurrent, isSoldWork, isVenueRole, webHref,
 } from "@/lib/site";
 import { VenueSection, venueHas } from "./VenueSections";
+import { useT } from "@/lib/i18n";
+import { LangSwitch } from "@/components/public/BuyBar";
+import { en, type MessageKey } from "@/i18n/en";
+
+/** A section's name in the visitor's language. */
+export const secKey = (k: SectionKey) => `site.sec_${k}` as MessageKey;
 
 type Props = {
   data: SiteData;
@@ -71,24 +77,26 @@ function Img({ src, alt, className, fit = "contain" }: { src?: string | null; al
     : <span className="grid h-full w-full place-items-center text-fg-disabled"><ImageIcon size={28} aria-hidden /></span>;
 }
 
-function priceLine(w: SiteWork) {
-  if (isSoldWork(w)) return "Sold";
-  if ((w.status || "").toLowerCase() === "reserved") return "Reserved";
+function priceLine(w: SiteWork, t: (k: MessageKey) => string) {
+  if (isSoldWork(w)) return t("site.sold");
+  if ((w.status || "").toLowerCase() === "reserved") return t("site.reserved");
   if (w.sale_method === "not_for_sale") return "";
-  if (w.sale_method === "price_on_request") return "Price on request";
+  if (w.sale_method === "price_on_request") return t("site.on_request");
   return formatPrice(w.price, w.currency);
 }
 
 function Caption({ w, center }: { w: SiteWork; center?: boolean }) {
-  const p = priceLine(w);
+  const { t } = useT();
+  const p = priceLine(w, t);
+  const sold = isSoldWork(w);
   return (
     <span className={cn("flex flex-col gap-0.5 pt-3", center && "items-center text-center")}>
       <span className="font-ui text-body font-semibold text-fg">{w.title}</span>
       <span className="flex flex-wrap items-center gap-x-2 font-ui text-body-sm text-fg-3">
         {[w.year, w.medium].filter(Boolean).join(", ")}
         {p && (
-          <span className={cn("inline-flex items-center gap-1.5 tabular-nums", p === "Sold" ? "text-fg-3" : "font-semibold text-fg")}>
-            {p === "Sold" && <span aria-hidden className="h-2 w-2 rounded-pill bg-[var(--site-accent)]" />}{p}
+          <span className={cn("inline-flex items-center gap-1.5 tabular-nums", sold ? "text-fg-3" : "font-semibold text-fg")}>
+            {sold && <span aria-hidden className="h-2 w-2 rounded-pill bg-[var(--site-accent)]" />}{p}
           </span>
         )}
       </span>
@@ -154,15 +162,16 @@ export function WorkGrid({ works, site, onOpen }: { works: SiteWork[]; site: Sit
 
 // ── Headers ─────────────────────────────────────────────────────────
 function Header({ data, site, heroImage, onWork, onMessage }: { data: SiteData; site: SiteConfig; heroImage: string | null; onWork: string; onMessage: () => void }) {
+  const { t } = useT();
   const p = data.profile;
   const name = data.settings.store_name || (isVenueRole(p.role) ? p.venue_name : null) || p.full_name;
   const tagline = data.settings.tagline;
   const where = data.settings.show_location !== false ? p.location : null;
-  const kicker = [isVenueRole(p.role) ? (p.venue_type || "Art venue") : "Artist", where].filter(Boolean).join(" · ");
+  const kicker = [isVenueRole(p.role) ? (p.venue_type ? (`vt.${p.venue_type}` in en ? t(`vt.${p.venue_type}` as MessageKey) : p.venue_type) : t("site.art_venue")) : t("site.artist"), where].filter(Boolean).join(" · ");
   const buttons = (
     <div className="flex flex-wrap gap-3">
-      <a href={onWork} className={accentBtn}>{isVenueRole(p.role) ? "See what's on" : "See the work"} <ArrowRight size={16} aria-hidden /></a>
-      <button type="button" onClick={onMessage} className={ghostBtn}><MessageSquare size={15} aria-hidden /> Get in touch</button>
+      <a href={onWork} className={accentBtn}>{isVenueRole(p.role) ? t("site.see_on") : t("site.see_work")} <ArrowRight size={16} aria-hidden /></a>
+      <button type="button" onClick={onMessage} className={ghostBtn}><MessageSquare size={15} aria-hidden /> {t("site.get_in_touch")}</button>
     </div>
   );
 
@@ -182,10 +191,10 @@ function Header({ data, site, heroImage, onWork, onMessage }: { data: SiteData; 
           {tagline && <p className="max-w-[52ch] font-ui text-[18px] leading-relaxed opacity-90">{tagline}</p>}
           <div className="flex flex-wrap gap-3 pt-2">
             <a href={onWork} className={cn("inline-flex h-11 items-center gap-2 rounded-pill px-5 font-ui text-label font-semibold transition hover:opacity-90", heroImage ? "bg-white text-fg" : "bg-[var(--site-on)] text-[var(--site-accent)]")}>
-              {isVenueRole(p.role) ? "See what's on" : "See the work"} <ArrowRight size={16} aria-hidden />
+              {isVenueRole(p.role) ? t("site.see_on") : t("site.see_work")} <ArrowRight size={16} aria-hidden />
             </a>
             <button type="button" onClick={onMessage} className="inline-flex h-11 items-center gap-2 rounded-pill border-hair border-current px-5 font-ui text-label font-semibold transition hover:bg-white/10">
-              <MessageSquare size={15} aria-hidden /> Get in touch
+              <MessageSquare size={15} aria-hidden /> {t("site.get_in_touch")}
             </button>
           </div>
         </div>
@@ -253,14 +262,15 @@ function Featured({ works, site, onOpen }: { works: SiteWork[]; site: SiteConfig
 }
 
 function Coming({ first, onMessage }: { first: string; onMessage: () => void }) {
+  const { t } = useT();
   return (
     <div className="mt-10 flex flex-col gap-3 rounded-[20px] border-hair border-dashed border-ink p-5 sm:flex-row sm:items-center sm:justify-between">
       <span className="flex flex-col gap-0.5">
-        <span className="font-ui text-body font-semibold text-fg">More works are coming</span>
-        <span className="font-ui text-body-sm text-fg-2">{first} is adding work. Ask about commissions or what&rsquo;s in the studio.</span>
+        <span className="font-ui text-body font-semibold text-fg">{t("site.coming")}</span>
+        <span className="font-ui text-body-sm text-fg-2">{first ? t("site.coming_sub", { first }) : t("site.coming_sub_anon")}</span>
       </span>
       <button type="button" onClick={onMessage} className={ghostBtn + " shrink-0 self-start sm:self-auto"}>
-        <MessageSquare size={16} aria-hidden /> Message {first}
+        <MessageSquare size={16} aria-hidden /> {t("site.message")}
       </button>
     </div>
   );
@@ -268,15 +278,16 @@ function Coming({ first, onMessage }: { first: string; onMessage: () => void }) 
 
 type Filter = "all" | "available" | "sold";
 function WorkSection({ works, site, onOpen }: { works: SiteWork[]; site: SiteConfig; onOpen: (w: SiteWork) => void }) {
+  const { t } = useT();
   const [filter, setFilter] = useState<Filter>("all");
   const sold = works.filter(isSoldWork);
   const available = works.filter(w => !isSoldWork(w) && w.sale_method !== "not_for_sale");
   const shown = filter === "sold" ? sold : filter === "available" ? available : works;
-  const chips: [Filter, string, number][] = [["all", "All", works.length], ["available", "Available", available.length], ["sold", "Sold", sold.length]];
+  const chips: [Filter, string, number][] = [["all", t("site.f_all"), works.length], ["available", t("site.f_available"), available.length], ["sold", t("site.sold"), sold.length]];
   return (
     <>
-      <SectionHead site={site} title="Work" action={sold.length > 0 && available.length > 0 ? (
-        <div role="group" aria-label="Show" className="flex gap-1 rounded-pill border-hair border-line p-1">
+      <SectionHead site={site} title={t("site.sec_work")} action={sold.length > 0 && available.length > 0 ? (
+        <div role="group" aria-label={t("site.f_show")} className="flex gap-1 rounded-pill border-hair border-line p-1">
           {chips.map(([k, l, n]) => (
             <button key={k} type="button" onClick={() => setFilter(k)} aria-pressed={filter === k}
               className={cn("h-9 rounded-pill px-4 font-ui text-label font-semibold transition", filter === k ? "bg-[var(--site-accent)] text-[var(--site-on)]" : "text-fg-2 hover:text-fg")}>
@@ -306,15 +317,16 @@ function ShowRow({ title, sub, when, image, href }: { title: string; sub?: strin
 }
 
 function OnShow({ entries, site }: { entries: WallEntry[]; site: SiteConfig }) {
+  const { t, locale } = useT();
   return (
     <div className="grid gap-6 md:grid-cols-2">
       {entries.map(e => (
         <article key={e.deal_id} className="flex flex-col gap-5 rounded-[24px] bg-[var(--site-tint)] p-6 sm:p-8">
           <span className="inline-flex items-center gap-2 self-start rounded-pill bg-[var(--site-accent)] px-3 py-1 font-ui text-caption font-semibold text-[var(--site-on)]">
-            <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-pill bg-current" /> On show now
+            <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-pill bg-current" /> {t("site.sec_onshow")}
           </span>
-          <H site={site} as="h3" className="text-[28px] leading-tight">{e.venue_name || "A venue"}</H>
-          <span className="font-ui text-body-sm text-fg-2">{fmtRange(e.start_date, e.end_date)}</span>
+          <H site={site} as="h3" className="text-[28px] leading-tight">{e.venue_name || t("site.a_venue")}</H>
+          <span className="font-ui text-body-sm text-fg-2">{fmtRange(e.start_date, e.end_date, locale)}</span>
           <div className="flex gap-3">
             {e.works.slice(0, 4).map(w => (
               <span key={w.id} className="h-20 w-20 overflow-hidden bg-surface p-1.5" title={w.title}><Img src={w.image} alt={w.title} /></span>
@@ -327,6 +339,7 @@ function OnShow({ entries, site }: { entries: WallEntry[]; site: SiteConfig }) {
 }
 
 function About({ data, site }: { data: SiteData; site: SiteConfig }) {
+  const { t } = useT();
   const cv = site.cv || [];
   return (
     <div className="grid gap-12 md:grid-cols-[1.2fr_1fr] md:gap-20">
@@ -336,7 +349,7 @@ function About({ data, site }: { data: SiteData; site: SiteConfig }) {
       </div>
       {cv.length > 0 && (
         <div className="flex flex-col gap-4">
-          <span className="font-ui text-caption font-semibold uppercase tracking-[0.12em] text-fg-3">CV</span>
+          <span className="font-ui text-caption font-semibold uppercase tracking-[0.12em] text-fg-3">{t("site.cv")}</span>
           <ul className="flex flex-col">
             {cv.map((c, i) => (
               <li key={i} className="flex gap-6 border-t-hair border-line py-3 font-ui text-body">
@@ -359,17 +372,18 @@ export function Contact({ data, site, onMessage }: { data: SiteData; site: SiteC
   if (p.behance) links.push([<Behance key="b" size={16} aria-hidden />, "Behance", p.behance.startsWith("http") ? p.behance : `https://behance.net/${p.behance}`]);
   if (p.linkedin) links.push([<Linkedin key="l" size={16} aria-hidden />, "LinkedIn", p.linkedin.startsWith("http") ? p.linkedin : `https://linkedin.com/in/${p.linkedin}`]);
   const first = (p.full_name || "").split(" ")[0];
+  const { t } = useT();
   return (
     <div className="grid gap-10 rounded-[28px] bg-[var(--site-accent)] p-8 text-[var(--site-on)] sm:p-14 md:grid-cols-[1.4fr_1fr] md:items-end">
       <div className="flex flex-col gap-5">
         <H site={site} className="text-[40px] leading-[1.02] !text-current sm:text-[56px]">
-          {isVenueRole(p.role) ? "Want to show here?" : `Let's talk${first ? `, I'm ${first}` : ""}.`}
+          {isVenueRole(p.role) ? t("site.talk_venue") : first ? t("site.talk_named", { first }) : t("site.talk")}
         </H>
         <p className="max-w-[44ch] font-ui text-[17px] leading-relaxed opacity-85">
-          {isVenueRole(p.role) ? "Artists, curators and neighbours: send us a message." : "About a work, a commission or a show. I read every message."}
+          {isVenueRole(p.role) ? t("site.talk_sub_venue") : t("site.talk_sub")}
         </p>
         <button type="button" onClick={onMessage} className="inline-flex h-12 items-center gap-2 self-start rounded-pill bg-[var(--site-on)] px-6 font-ui text-label font-semibold text-[var(--site-accent)] transition hover:opacity-90">
-          <MessageSquare size={16} aria-hidden /> Send a message
+          <MessageSquare size={16} aria-hidden /> {t("site.message")}
         </button>
       </div>
       {(links.length > 0 || p.location) && (
@@ -386,6 +400,7 @@ export function Contact({ data, site, onMessage }: { data: SiteData; site: SiteC
 
 // ── The site ────────────────────────────────────────────────────────
 export function Site({ data, site, onOpenWork, onMessage, preview, onBlock, blocked }: Props) {
+  const { t, locale } = useT();
   const p = data.profile;
   const venue = isVenueRole(p.role);
   const featured = useMemo(() => data.works.filter(w => w.featured).slice(0, 3), [data.works]);
@@ -411,23 +426,23 @@ export function Site({ data, site, onOpenWork, onMessage, preview, onBlock, bloc
 
   function render(k: SectionKey): ReactNode {
     switch (k) {
-      case "featured": return <><SectionHead site={site} title="Featured" /><Featured works={featured} site={site} onOpen={onOpenWork} /></>;
+      case "featured": return <><SectionHead site={site} title={t("site.sec_featured")} /><Featured works={featured} site={site} onOpen={onOpenWork} /></>;
       case "work": return (
         <>
           <WorkSection works={data.works} site={site} onOpen={onOpenWork} />
           {/* Never empty (Main P5): a young site says more is coming. */}
-          {!venue && data.works.length <= 3 && <Coming first={(p.full_name || "").split(" ")[0] || "the artist"} onMessage={onMessage} />}
+          {!venue && data.works.length <= 3 && <Coming first={(p.full_name || "").split(" ")[0]} onMessage={onMessage} />}
         </>
       );
-      case "onshow": return <><SectionHead site={site} title="On show now" /><OnShow entries={nowOn} site={site} /></>;
-      case "about": return <><SectionHead site={site} title="About" /><About data={data} site={site} /></>;
+      case "onshow": return <><SectionHead site={site} title={t("site.sec_onshow")} /><OnShow entries={nowOn} site={site} /></>;
+      case "about": return <><SectionHead site={site} title={venue ? t("site.about_venue") : t("site.sec_about")} /><About data={data} site={site} /></>;
       case "shows": return (
         <>
-          <SectionHead site={site} title="Exhibitions" />
+          <SectionHead site={site} title={t("site.sec_shows")} />
           <ul className="border-b-hair border-line">
             {[
-              ...data.shows.map(s => ({ key: s.id, title: s.title, sub: s.venue, when: fmtRange(s.start_date, s.end_date), image: s.cover_image, date: s.start_date || "" })),
-              ...pastWall.map(e => ({ key: e.deal_id, title: e.venue_name || "Show", sub: e.works.map(w => w.title).join(", "), when: fmtRange(e.start_date, e.end_date), image: e.works[0]?.image, date: e.start_date || "" })),
+              ...data.shows.map(s => ({ key: s.id, title: s.title, sub: s.venue, when: fmtRange(s.start_date, s.end_date, locale), image: s.cover_image, date: s.start_date || "" })),
+              ...pastWall.map(e => ({ key: e.deal_id, title: e.venue_name || t("site.show"), sub: e.works.map(w => w.title).join(", "), when: fmtRange(e.start_date, e.end_date, locale), image: e.works[0]?.image, date: e.start_date || "" })),
             ].sort((a, b) => b.date.localeCompare(a.date)).map(r => <ShowRow key={r.key} title={r.title} sub={r.sub} when={r.when} image={r.image} />)}
           </ul>
         </>
@@ -450,11 +465,12 @@ export function Site({ data, site, onOpenWork, onMessage, preview, onBlock, bloc
           </a>
           <ul className="ml-auto hidden items-center gap-1 md:flex">
             {navKeys.map(k => (
-              <li key={k}><a href={`#${k}`} className="rounded-pill px-3 py-2 font-ui text-label font-semibold text-fg-2 hover:text-fg">{SECTION_LABEL[k]}</a></li>
+              <li key={k}><a href={`#${k}`} className="rounded-pill px-3 py-2 font-ui text-label font-semibold text-fg-2 hover:text-fg">{k === "about" && venue ? t("site.about_venue") : t(secKey(k))}</a></li>
             ))}
           </ul>
-          <button type="button" onClick={onMessage} className="ml-auto inline-flex h-9 shrink-0 items-center gap-2 rounded-pill bg-[var(--site-accent)] px-4 font-ui text-label font-semibold text-[var(--site-on)] md:ml-2">
-            Contact
+          {!preview && <LangSwitch className="ml-auto md:ml-2" />}
+          <button type="button" onClick={onMessage} className={cn(preview ? "ml-auto" : "ml-0", "inline-flex h-9 shrink-0 items-center gap-2 rounded-pill bg-[var(--site-accent)] px-4 font-ui text-label font-semibold text-[var(--site-on)] md:ml-2")}>
+            {t("site.contact")}
           </button>
         </div>
       </nav>
@@ -472,9 +488,9 @@ export function Site({ data, site, onOpenWork, onMessage, preview, onBlock, bloc
         <div className={cn(wrap, "flex flex-col gap-3 py-8 font-ui text-body-sm text-fg-3 sm:flex-row sm:items-center sm:justify-between")}>
           <span suppressHydrationWarning>© {new Date().getFullYear()} {name}</span>
           <span className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <a href="/register" className="inline-flex items-center gap-1.5 hover:text-fg">Made with <MangoMark size={16} /><span className="font-semibold text-fg">Artomango</span></a>
-            <a href="/report" onClick={e => { e.currentTarget.href = `/report?url=${encodeURIComponent(window.location.href)}`; }} className="hover:text-fg">Report</a>
-            {onBlock && <button type="button" onClick={onBlock} className="hover:text-fg">{blocked ? "Unblock" : "Block"}</button>}
+            <a href="/register" className="inline-flex items-center gap-1.5 hover:text-fg">{t("site.made_with")} <MangoMark size={16} /><span className="font-semibold text-fg">Artomango</span></a>
+            <a href="/report" onClick={e => { e.currentTarget.href = `/report?url=${encodeURIComponent(window.location.href)}`; }} className="hover:text-fg">{t("site.report")}</a>
+            {onBlock && <button type="button" onClick={onBlock} className="hover:text-fg">{blocked ? t("site.unblock") : t("site.block")}</button>}
           </span>
         </div>
       </footer>

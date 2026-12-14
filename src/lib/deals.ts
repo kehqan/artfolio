@@ -9,6 +9,8 @@
 // people's chat, so the conversation stays in one place. Those lines are
 // tagged "deal" so they aren't emailed on their own: each step already has
 // its own email (database/migrations/20261124_emails.sql).
+import { type Locale, translate, translatePlural } from "@/lib/i18n";
+import type { MessageKey } from "@/i18n/en";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type PlaceArtwork, workLine } from "@/lib/places";
 
@@ -51,29 +53,31 @@ export function needsMe(d: Deal, me: string): boolean {
 }
 
 /** "Mina offered 2 works", "Café Lounge asked for 1 work". */
-export function headline(d: DealView, me: string): string {
-  const n = d.artwork_ids.length;
-  const works = `${n} ${n === 1 ? "work" : "works"}`;
-  const name = d.other?.full_name || (d.venue_id === me ? "An artist" : "A venue");
+export function headline(d: DealView, me: string, locale: Locale = "en"): string {
+  const t = (k: MessageKey, v?: Record<string, string | number>) => translate(locale, k, v);
+  const works = translatePlural(locale, "dl.works", d.artwork_ids.length);
+  const name = d.other?.full_name || (d.venue_id === me ? t("dl.an_artist") : t("dl.a_venue"));
+  const project = d.project?.title || "";
   const iStarted = d.started_by === me;
   const offer = d.started_by === d.artist_id;
-  if (d.project && !offer) return iStarted ? `You invited ${name} to ${d.project.title}` : `${name} invited you to ${d.project.title}`;
-  if (d.project && offer) return iStarted ? `You offered ${works} to ${d.project.title}` : `${name} offered ${works} for ${d.project.title}`;
-  if (iStarted) return offer ? `You offered ${works} to ${name}` : `You asked ${name} for ${works}`;
-  return offer ? `${name} offered you ${works}` : `${name} asked for ${works}`;
+  if (d.project && !offer) return iStarted ? t("dl.h_you_invited", { name, project }) : t("dl.h_invited_you", { name, project });
+  if (d.project && offer) return iStarted ? t("dl.h_you_offered_project", { works, project }) : t("dl.h_offered_project", { name, works, project });
+  if (iStarted) return offer ? t("dl.h_you_offered", { works, name }) : t("dl.h_you_asked", { name, works });
+  return offer ? t("dl.h_offered_you", { name, works }) : t("dl.h_asked", { name, works });
 }
 
 /** What happens now, in plain words. */
-export function nextLine(d: DealView, me: string): string {
-  const other = d.other?.full_name || "They";
+export function nextLine(d: DealView, me: string, locale: Locale = "en"): string {
+  const t = (k: MessageKey, v?: Record<string, string | number>) => translate(locale, k, v);
+  const who = d.other?.full_name || t("dl.they");
   const iAmVenue = d.venue_id === me;
   switch (d.status) {
-    case "sent": return d.started_by === me ? `Waiting for ${other} to answer.` : d.project && d.started_by !== d.artist_id ? "Would you like to join?" : "Are you interested?";
-    case "interested": return iAmVenue ? "Send an agreement to make it official." : `${other} is interested. They'll send an agreement.`;
-    case "agreement_sent": return "The agreement is waiting for signatures.";
-    case "signed": return "Signed by both. It's a deal.";
-    case "declined": return d.started_by === me ? `${other} passed this time.` : "You passed on this one.";
-    case "withdrawn": return d.started_by === me ? "You withdrew this." : `${other} withdrew this.`;
+    case "sent": return d.started_by === me ? t("dl.n_waiting", { who }) : d.project && d.started_by !== d.artist_id ? t("dl.n_join") : t("dl.n_interested");
+    case "interested": return iAmVenue ? t("dl.n_send") : t("dl.n_they_interested", { who });
+    case "agreement_sent": return t("dl.n_agreement");
+    case "signed": return t("dl.n_signed");
+    case "declined": return d.started_by === me ? t("dl.n_declined_them", { who }) : t("dl.n_declined_me");
+    case "withdrawn": return d.started_by === me ? t("dl.n_withdrawn_me") : t("dl.n_withdrawn_them", { who });
   }
 }
 

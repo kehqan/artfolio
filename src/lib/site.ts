@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadBuyHosts } from "./buy";
 import { asDate, localDay } from "@/lib/dates";
+import { formatDate } from "@/lib/format";
 
 // ── Presets ─────────────────────────────────────────────────────────
 export type AccentKey = "mango" | "ink" | "clay" | "moss" | "ocean" | "plum" | "rose" | "sand";
@@ -77,6 +78,8 @@ export type SiteConfig = {
   hours?: string;
   space_note?: string;
   space_images?: string[];
+  /** The language visitors see first (they can switch). Unset: Czech, Prague first. */
+  lang?: "cs" | "en";
 };
 
 export const isVenueRole = (r?: string | null) => r === "venue" || r === "gallery";
@@ -103,6 +106,7 @@ export function siteOf(raw: unknown, role?: string | null): SiteConfig {
     sections: [...saved.map(s => ({ key: s.key, on: s.on !== false })), ...base.sections.filter(s => !seen.has(s.key))],
     cv: Array.isArray(r.cv) ? r.cv.filter(c => c && (c.year || c.text)) : [],
     space_images: Array.isArray(r.space_images) ? r.space_images.filter(Boolean) : [],
+    lang: r.lang === "en" || r.lang === "cs" ? r.lang : undefined,
   };
 }
 
@@ -200,8 +204,8 @@ export const webHref = (url: string) => (url.startsWith("http") ? url : `https:/
 export const today = () => localDay();
 export const isCurrent = (e: { start_date: string | null; end_date: string | null }) =>
   (!e.end_date || e.end_date >= today()) && (!e.start_date || e.start_date <= today());
-export const fmtRange = (a?: string | null, b?: string | null) => {
-  const f = (d: string) => asDate(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-  if (!a) return b ? `Until ${f(b)}` : "";
+export const fmtRange = (a?: string | null, b?: string | null, locale: "cs" | "en" = "en") => {
+  const f = (d: string) => formatDate(asDate(d), locale);
+  if (!a) return b ? `${locale === "cs" ? "Do" : "Until"} ${f(b)}` : "";
   return b && b !== a ? `${f(a)} – ${f(b)}` : f(a);
 };

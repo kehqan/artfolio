@@ -92,6 +92,14 @@ export function missingForWall(a: PlaceArtwork): string[] {
   return out;
 }
 
+const NEED_KEY: Record<string, "need.photo" | "need.size" | "need.price"> = { "a photo": "need.photo", "its size": "need.size", "a price": "need.price" };
+
+/** missingForWall() in the reader's language, joined the way people say it ("a photo and its size"). */
+export function needText(missing: string[], t: (k: "need.photo" | "need.size" | "need.price") => string, locale: "cs" | "en"): string {
+  const words = missing.map(m => (NEED_KEY[m] ? t(NEED_KEY[m]) : m));
+  return new Intl.ListFormat(locale === "cs" ? "cs-CZ" : "en-GB", { type: "conjunction" }).format(words);
+}
+
 export function sizeLine(a: PlaceArtwork): string | null {
   if (!a.width_cm || !a.height_cm) return null;
   return `${Number(a.width_cm)} × ${Number(a.height_cm)} cm`;

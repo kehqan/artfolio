@@ -22,29 +22,14 @@
 import { useState, useEffect, useRef } from "react";
 import { X, Send, Sparkles, Check, MessageSquare, ArrowRight, User } from "lucide-react";
 import { focusOnDesktop } from "@/lib/focus";
+import { useT } from "@/lib/i18n";
+import type { MessageKey } from "@/i18n/en";
 
 // ── Template sets per context ──────────────────────────────────────
-const TEMPLATES: Record<string, { label: string; body: string }[]> = {
-  collab: [
-    { label: "I'm interested! 🤝",  body: "Hi! I saw your collab request and I'm very interested. Could we chat to discuss the details?" },
-    { label: "Tell me more",         body: "Hello! Your request caught my eye. Could you share more about what you're looking for and the timeline?" },
-    { label: "I'm available",        body: "Hi! I'm available for this collaboration and would love to discuss further. When would be a good time to connect?" },
-    { label: "Love the idea ✨",     body: "This sounds like a fascinating project! I'd love to be involved. Can you tell me more about your vision?" },
-    { label: "Not quite right",      body: "Thank you for your request! This isn't quite the right fit for me right now, but I'd love to stay in touch for future opportunities." },
-  ],
-  artwork_inquiry: [
-    { label: "Price & availability", body: "Hi! I'm interested in this artwork. Could you let me know the price and whether it's still available?" },
-    { label: "Commission inquiry",   body: "Hello! I love your work. Would you be open to creating a commission piece in a similar style?" },
-    { label: "Gallery interest",     body: "Hi! I represent a gallery and would love to discuss the possibility of showing your work. Could we set up a call?" },
-    { label: "Shipping question",    body: "Hi! I'm interested in purchasing this piece. Could you tell me about shipping options and costs to my location?" },
-    { label: "Just admiring 💛",    body: "I came across this piece and had to reach out — it's absolutely stunning. Thank you for sharing your work!" },
-  ],
-  direct: [
-    { label: "Love your work 💛",   body: "Hi! I came across your profile and I absolutely love what you're creating. I'd love to connect!" },
-    { label: "Collaboration idea",   body: "Hello! I have an exciting collaboration idea I'd love to share with you. Would you be open to a conversation?" },
-    { label: "Exhibition interest",  body: "Hi! I'm interested in featuring your work at an upcoming exhibition. Could we discuss the details?" },
-    { label: "Press / media",        body: "Hello! I'm working on an article about artists in the region and I'd love to feature your work. Are you open to an interview?" },
-  ],
+const TEMPLATES: Record<string, { label: MessageKey; body: MessageKey }[]> = {
+  collab: [0, 1, 2, 3, 4].map(i => ({ label: `msg.collab_${i}` as MessageKey, body: `msg.collab_${i}_b` as MessageKey })),
+  artwork_inquiry: [0, 1, 2, 3, 4].map(i => ({ label: `msg.art_${i}` as MessageKey, body: `msg.art_${i}_b` as MessageKey })),
+  direct: [0, 1, 2, 3].map(i => ({ label: `msg.direct_${i}` as MessageKey, body: `msg.direct_${i}_b` as MessageKey })),
 };
 
 type ContextMeta = {
@@ -80,6 +65,7 @@ export default function MessageModal({
   const [sent, setSent]             = useState(false);
   const [error, setError]           = useState("");
   const textRef = useRef<HTMLTextAreaElement>(null);
+  const { t } = useT();
 
   const templates = TEMPLATES[contextType] || TEMPLATES.direct;
 
@@ -96,9 +82,9 @@ export default function MessageModal({
   if (!isOpen) return null;
 
   async function handleSend() {
-    if (!body.trim()) { setError("Please write a message."); return; }
+    if (!body.trim()) { setError(t("msg.need_body")); return; }
     if (!isLoggedIn && (!guestName.trim() || !guestEmail.trim())) {
-      setError("Please enter your name and email so the artist can reply."); return;
+      setError(t("msg.need_guest")); return;
     }
     setSending(true); setError("");
 
@@ -110,7 +96,7 @@ export default function MessageModal({
           recipient_id: recipientId,
           context_type: contextType,
           context_id: contextId || null,
-          context_title: contextTitle || `Message to ${recipientName}`,
+          context_title: contextTitle || t("msg.to", { name: recipientName }),
           context_meta: contextMeta || null,
           initial_message: body.trim(),
           guest_name: !isLoggedIn ? guestName.trim() : undefined,
@@ -122,7 +108,7 @@ export default function MessageModal({
       setSent(true); setSending(false);
       setTimeout(() => { onClose(); setSent(false); }, 2200);
     } catch {
-      setError("Something went wrong. Please try again.");
+      setError(t("msg.failed"));
       setSending(false);
     }
   }
@@ -130,8 +116,8 @@ export default function MessageModal({
   const initials = (recipientName || "?").split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase();
 
   const contextLabel = contextType === "collab"
-    ? "Collab Request" : contextType === "artwork_inquiry"
-    ? "Artwork Inquiry" : "Direct Message";
+    ? t("msg.ctx_collab") : contextType === "artwork_inquiry"
+    ? t("msg.ctx_artwork") : t("msg.ctx_direct");
 
   return (
     <>
@@ -216,10 +202,10 @@ export default function MessageModal({
               <div style={{ width: 60, height: 60, borderRadius: "50%", background: "#DCFCE7", border: "2.5px solid #16A34A", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}>
                 <Check size={26} color="#16A34A" strokeWidth={3} />
               </div>
-              <div style={{ fontSize: 18, fontWeight: 900, color: "#111110", marginBottom: 6 }}>Message sent! 🎉</div>
+              <div style={{ fontSize: 18, fontWeight: 900, color: "#111110", marginBottom: 6 }}>{t("msg.sent")}</div>
               <div style={{ fontSize: 13, color: "#9B8F7A", fontWeight: 600, lineHeight: 1.6 }}>
-                {recipientName} will receive your message and can reply directly.
-                {!isLoggedIn && " Check your email for their response."}
+                {t("msg.sent_body", { name: recipientName })}
+                {!isLoggedIn && ` ${t("msg.sent_email")}`}
               </div>
             </div>
           ) : (
@@ -229,26 +215,26 @@ export default function MessageModal({
               {isLoggedIn === false && (
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
                   <div>
-                    <div style={LABEL_S}>Your name *</div>
+                    <div style={LABEL_S}>{t("msg.your_name")}</div>
                     <input
                       style={INPUT_S}
                       value={guestName}
                       onChange={e => setGuestName(e.target.value)}
-                      placeholder="Jane Smith"
+                      placeholder={t("msg.name_ph")}
                     />
                   </div>
                   <div>
-                    <div style={LABEL_S}>Email *</div>
+                    <div style={LABEL_S}>{t("msg.email")}</div>
                     <input
                       style={INPUT_S}
                       type="email"
                       value={guestEmail}
                       onChange={e => setGuestEmail(e.target.value)}
-                      placeholder="jane@example.com"
+                      placeholder={t("msg.email_ph")}
                     />
                   </div>
                   <div style={{ gridColumn: "1/-1", fontSize: 10, color: "#C0B8A8", fontWeight: 600 }}>
-                    Your contact details are only shared with {recipientName} so they can reply.
+                    {t("msg.shared_only", { name: recipientName })}
                   </div>
                 </div>
               )}
@@ -256,21 +242,21 @@ export default function MessageModal({
               {/* Quick reply templates */}
               <div style={{ marginBottom: 10 }}>
                 <div style={{ fontSize: 9, fontWeight: 800, color: "#9B8F7A", textTransform: "uppercase", letterSpacing: ".18em", display: "flex", alignItems: "center", gap: 4, marginBottom: 7 }}>
-                  <Sparkles size={9} /> Quick replies
+                  <Sparkles size={9} /> {t("msg.quick")}
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-                  {templates.map(t => (
+                  {templates.map(tp => (
                     <button
-                      key={t.label}
-                      onClick={() => { setBody(t.body); setTimeout(() => textRef.current?.focus(), 50); }}
+                      key={tp.label}
+                      onClick={() => { setBody(t(tp.body)); setTimeout(() => textRef.current?.focus(), 50); }}
                       style={{
-                        padding: "4px 11px", background: body === t.body ? "#FFD400" : "#F5F0E8",
-                        border: `1.5px solid ${body === t.body ? "#111110" : "#E8E0D0"}`,
+                        padding: "4px 11px", background: body === t(tp.body) ? "#FFD400" : "#F5F0E8",
+                        border: `1.5px solid ${body === t(tp.body) ? "#111110" : "#E8E0D0"}`,
                         borderRadius: 99, fontSize: 11, fontWeight: 700, color: "#111110",
                         cursor: "pointer", fontFamily: "inherit", transition: "all .12s",
                       }}
                     >
-                      {t.label}
+                      {t(tp.label)}
                     </button>
                   ))}
                 </div>
@@ -278,13 +264,13 @@ export default function MessageModal({
 
               {/* Message textarea */}
               <div style={{ marginBottom: 10 }}>
-                <div style={LABEL_S}>Your message *</div>
+                <div style={LABEL_S}>{t("msg.your_msg")}</div>
                 <textarea
                   ref={textRef}
                   value={body}
                   onChange={e => setBody(e.target.value)}
                   onKeyDown={e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleSend(); }}
-                  placeholder={`Write to ${recipientName}… (Cmd+Enter to send)`}
+                  placeholder={t("msg.write_to", { name: recipientName })}
                   rows={4}
                   style={{ ...INPUT_S, resize: "vertical", minHeight: 90 }}
                 />
@@ -307,8 +293,8 @@ export default function MessageModal({
                 }}
               >
                 {sending
-                  ? <><div style={SPINNER} /> Sending…</>
-                  : <><Send size={15} /> Send Message</>
+                  ? <><div style={SPINNER} /> {t("common.sending")}</>
+                  : <><Send size={15} /> {t("msg.send")}</>
                 }
               </button>
             </div>

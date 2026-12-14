@@ -6,16 +6,16 @@
 // the café's %, the artist brings and hangs the work. Nothing is binding
 // until both sign that agreement.
 import { ChevronDown, FileText } from "lucide-react";
-import { useT } from "@/lib/i18n";
+import { durationText, useT } from "@/lib/i18n";
 import { cn } from "@/components/ui";
 
 export type WallTermsInput = { sells?: boolean | null; commission?: number | null; duration?: string | null; wall?: string | null } | null | undefined;
 
 export function WallTerms({ terms, open, className }: { terms: WallTermsInput; open?: boolean; className?: string }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const d = terms || {};
   const rows: string[] = [];
-  rows.push(d.duration ? t("terms.how_long", { d: d.duration }) : t("terms.how_long_open"));
+  rows.push(d.duration ? t("terms.how_long", { d: durationText(locale, d.duration) }) : t("terms.how_long_open"));
   if (d.sells === false) rows.push(t("terms.display"));
   else if (d.sells && d.commission != null) rows.push(t("places.share_explain", { n: d.commission }));
   else rows.push(t("terms.sale"));

@@ -181,7 +181,7 @@ export default function EditArtworkPage() {
         <Row lead={icon(CalendarDays)} title={t("ed.year")} sub={w.year ? String(w.year) : empty("ed.add")} onClick={() => setPane("year")} />
         {kind.key !== "digital" && <Row lead={icon(Ruler)} title={t("ed.size")} sub={size || empty("ed.size_need")} onClick={() => setPane("size")} />}
         <Row lead={icon(BookText)} title={t("ed.story")} sub={w.description ? <span className="line-clamp-2">{w.description}</span> : empty("ed.story_add")} onClick={() => setPane("story")} />
-        {kind.key === "print" && <Row lead={icon(Hash)} title={t("ed.edition")} sub={w.edition_number && w.edition_total ? `${w.edition_number} / ${w.edition_total}` : empty("ed.add")} onClick={() => setPane("edition")} />}
+        {kind.key === "print" && <Row lead={icon(Hash)} title={t("ed.edition")} sub={w.edition_number && w.edition_total ? `${w.edition_number} / ${w.edition_total}` : w.edition_total ? t("add.edition_of_n", { n: w.edition_total }) : empty("ed.add")} onClick={() => setPane("edition")} />}
         {(kind.key === "digital" || kind.key === "mixed") && <Row lead={icon(FileDigit)} title={t("ed.file")} sub={[w.file_format, w.resolution].filter(Boolean).join(" · ") || empty("ed.add")} onClick={() => setPane("file")} />}
       </ListSection>
 

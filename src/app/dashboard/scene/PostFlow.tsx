@@ -434,7 +434,7 @@ export function PostFlow({ open, onClose, onPosted, start }: Props) {
             <label className="flex flex-col gap-1.5">
               <span className="font-ui text-label font-semibold text-fg">Your commission <span className="font-normal text-fg-3">(optional, leave empty if none)</span></span>
               <span className="relative max-w-[160px]">
-                <Input inputMode="decimal" value={a.commission} onChange={e => set("commission", e.target.value.replace(/[^\d.]/g, ""))} placeholder="15" className="h-12 pr-8 text-body" />
+                <Input inputMode="decimal" value={a.commission} onChange={e => set("commission", e.target.value.replace(/,/g, ".").replace(/[^\d.]/g, ""))} placeholder="15" className="h-12 pr-8 text-body" />
                 <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-ui text-body-sm text-fg-3">%</span>
               </span>
             </label>

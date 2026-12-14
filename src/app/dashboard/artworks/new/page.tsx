@@ -28,16 +28,20 @@ import { IMAGE_CACHE_SECONDS, isPicture, photoProblem, prepareImage, uploadable 
 import { track } from "@/lib/analytics";
 import { insertOnce, newId } from "@/lib/once";
 import { useT } from "@/lib/i18n";
+import type { MessageKey } from "@/i18n/en";
 import { formatMoney } from "@/lib/format";
 
 type Step = "photos" | "details" | "title" | "finished" | "medium" | "size" | "year" | "price" | "wall" | "done";
 
-const MEDIUMS: { label: string; type: ArtType }[] = [
-  { label: "Oil", type: "physical" }, { label: "Acrylic", type: "physical" }, { label: "Watercolour", type: "physical" },
-  { label: "Ink", type: "physical" }, { label: "Drawing", type: "physical" }, { label: "Mixed media", type: "mixed" },
-  { label: "Photography", type: "digital" }, { label: "Digital", type: "digital" }, { label: "Print", type: "print" },
-  { label: "Sculpture", type: "physical" }, { label: "Textile", type: "physical" }, { label: "Ceramics", type: "physical" },
-];
+// Every kind of work gets its own chip (the testers made tapestries, prints,
+// photos and ceramics, not only paintings). Prints and photos come in editions;
+// digital work has no size to ask about.
+const MEDIUMS = [
+  { key: "add.m_oil_canvas", type: "physical" }, { key: "add.m_acrylic", type: "physical" }, { key: "add.m_watercolour", type: "physical" },
+  { key: "add.m_ink", type: "physical" }, { key: "add.m_drawing", type: "physical" }, { key: "add.m_mixed", type: "mixed" },
+  { key: "add.m_print", type: "print" }, { key: "add.m_photo", type: "print" }, { key: "add.m_digital", type: "digital" },
+  { key: "add.m_textile", type: "physical" }, { key: "add.m_ceramics", type: "physical" }, { key: "add.m_sculpture", type: "physical" },
+] as const satisfies readonly { key: MessageKey; type: ArtType }[];
 
 type Photo = { key: string; preview: string; url: string | null; failed?: boolean };
 
@@ -68,7 +72,7 @@ export default function AddWorkPage() {
   const [openWall, setOpenWall] = useState(true);
   const [mediumOther, setMediumOther] = useState(false);
   const [yearOther, setYearOther] = useState(false);
-  const [priceOther, setPriceOther] = useState(false);
+  const [edNo, setEdNo] = useState(""); const [edOf, setEdOf] = useState("");
   const { t, locale } = useT();
 
   const uploads = useRef<Record<string, Promise<string | null>>>({});
@@ -214,6 +218,7 @@ export default function AddWorkPage() {
       title: title.trim() || t("add.untitled"),
       medium: medium.trim() || null, art_type: artType,
       year: num(year),
+      ...(artType === "print" && num(edOf) ? { edition_number: num(edNo), edition_total: num(edOf) } : {}),
       ...(priceMode === "price" && num(price) != null ? { price: num(price), currency, status: "available", sale_method: "direct" }
         : priceMode === "nfs" ? { price: null, sale_method: "not_for_sale" } : {}),
       wall_terms: openWall ? "either" : null,
@@ -260,8 +265,12 @@ export default function AddWorkPage() {
     // The same medium in the other language counts once ("Oil on canvas" = "Olej na plátně").
     const same: Record<string, string> = { "oil on canvas": t("add.m_oil_canvas"), "olej na plátně": t("add.m_oil_canvas"), acrylic: t("add.m_acrylic"), akryl: t("add.m_acrylic") };
     const last = same[lastMedium.trim().toLowerCase()] ?? lastMedium;
-    const mediums = Array.from(new Set([last, t("add.m_oil_canvas"), t("add.m_acrylic")].filter(Boolean))).slice(0, 2);
+    const known = MEDIUMS.map(m => ({ label: t(m.key), type: m.type as ArtType }));
+    // What they used last goes first; the rest keep their order.
+    const lastKnown = known.find(m => m.label.toLowerCase() === last.trim().toLowerCase());
+    const mediums = last ? [lastKnown ?? { label: last, type: artType }, ...known.filter(m => m !== lastKnown)] : known;
     const priceChips = range ? Array.from(new Set([range[0], range[1]])) : [];
+    const editioned = artType === "print";
     body = (
       <form className="flex flex-col gap-5" onSubmit={e => { e.preventDefault(); saveDetails(); }}>
         <h1 className="font-display text-display leading-none text-fg">{t("add.details")}</h1>
@@ -270,23 +279,35 @@ export default function AddWorkPage() {
           <Input value={title} maxLength={200} onChange={e => setTitle(e.target.value)} placeholder={t("add.title_ph")} className="h-14 rounded-card border-ink text-body" />
         </label>
         <Group label={t("add.medium")} tag={lastMedium ? t("add.same") : undefined}>
-          {mediums.map(m => <BigChip key={m} on={!mediumOther && medium === m} onClick={() => { setMedium(m); setMediumOther(false); setArtType("physical"); }}>{m}</BigChip>)}
-          <BigChip on={mediumOther} onClick={() => { setMediumOther(true); setMedium(""); }}>{t("add.other")}</BigChip>
+          {mediums.map(m => <BigChip key={m.label} small on={!mediumOther && medium === m.label} onClick={() => { setMedium(m.label); setMediumOther(false); setArtType(m.type); }}>{m.label}</BigChip>)}
+          <BigChip small on={mediumOther} onClick={() => { setMediumOther(true); setMedium(""); setArtType("physical"); }}>{t("add.other")}</BigChip>
           {mediumOther && <Input value={medium} onChange={e => setMedium(e.target.value)} placeholder={t("add.medium_ph")} className="h-12 basis-full" />}
         </Group>
+        {editioned && (
+          <Group label={t("add.edition")} tag={t("add.edition_tag")}>
+            <span className="flex basis-full items-center gap-2">
+              <Input inputMode="numeric" value={edNo} maxLength={5} onChange={e => setEdNo(e.target.value.replace(/\D/g, ""))} aria-label={t("add.edition_no")} placeholder={t("add.edition_no")} className="h-12 w-24 text-center text-body" />
+              <span className="font-ui text-body text-fg-2">{t("add.edition_of")}</span>
+              <Input inputMode="numeric" value={edOf} maxLength={5} onChange={e => setEdOf(e.target.value.replace(/\D/g, ""))} aria-label={t("add.edition_total")} placeholder={t("add.edition_total")} className="h-12 w-24 text-center text-body" />
+            </span>
+          </Group>
+        )}
         <Group label={t("add.year")}>
           {[yearNow, yearNow - 1].map(y => <BigChip key={y} on={!yearOther && year === String(y)} onClick={() => { setYear(String(y)); setYearOther(false); }}>{y}</BigChip>)}
           <BigChip on={yearOther} onClick={() => { setYearOther(true); setYear(""); }}>{t("add.earlier")}</BigChip>
           {yearOther && <Input inputMode="numeric" maxLength={4} value={year} onChange={e => setYear(e.target.value.replace(/\D/g, ""))} className="h-12 max-w-[160px] basis-full" />}
         </Group>
         <Group label={t("add.price")} tag={range ? t("add.range", { range: range[0] === range[1] ? formatMoney(range[0], currency)! : `${formatMoney(range[0], currency)} – ${formatMoney(range[1], currency)}` }) : undefined}>
-          {priceChips.map(v => <BigChip key={v} on={priceMode === "price" && !priceOther && price === String(v)} onClick={() => { setPrice(String(v)); setPriceMode("price"); setPriceOther(false); }}>{formatMoney(v, currency)}</BigChip>)}
-          <BigChip on={priceMode === "price" && (priceOther || !priceChips.length) && !!price} onClick={() => { setPriceOther(true); setPriceMode("price"); setPrice(""); }}>{t("add.other")}</BigChip>
-          <BigChip on={priceMode === "nfs"} onClick={() => setPriceMode("nfs")}>{t("add.not_for_sale")}</BigChip>
-          <BigChip on={priceMode === "unknown"} onClick={() => setPriceMode("unknown")}>{t("add.dont_know")}</BigChip>
-          {priceMode === "price" && (priceOther || !priceChips.length) && (
-            <Input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value.replace(/[^\d.]/g, ""))} placeholder={t("add.price_ph")} className="h-12 max-w-[220px] basis-full" />
-          )}
+          {/* The price field is always there: type it, or tap one of your usual prices. */}
+          <span className="relative basis-full">
+            <Input inputMode="decimal" value={priceMode === "price" ? price : ""} aria-label={t("add.price")}
+              onChange={e => { setPrice(e.target.value.replace(/,/g, ".").replace(/[^\d.]/g, "")); setPriceMode("price"); }}
+              placeholder={t("add.price_type")} className="h-12 pr-12 text-body" />
+            <span aria-hidden className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 font-ui text-body font-semibold text-fg-3">{currency === "CZK" ? "Kč" : currency}</span>
+          </span>
+          {priceChips.map(v => <BigChip key={v} small on={priceMode === "price" && price === String(v)} onClick={() => { setPrice(String(v)); setPriceMode("price"); }}>{formatMoney(v, currency)}</BigChip>)}
+          <BigChip small on={priceMode === "nfs"} onClick={() => setPriceMode("nfs")}>{t("add.not_for_sale")}</BigChip>
+          <BigChip small on={priceMode === "unknown"} onClick={() => setPriceMode("unknown")}>{t("add.dont_know")}</BigChip>
         </Group>
         <button type="button" role="switch" aria-checked={openWall} onClick={() => setOpenWall(v => !v)}
           className="am-press flex items-center gap-4 rounded-card border-outline border-ink bg-surface p-4 text-left shadow-hard-1">
@@ -348,6 +369,17 @@ export default function AddWorkPage() {
           <Measure label={t("add.height")} value={h} onChange={setH} />
         </div>
         <div className="max-w-[calc(50%-1rem)]"><Measure label={t("add.depth")} value={d} onChange={setD} /></div>
+        {/* Paper sizes in one tap for drawings and prints. */}
+        {(artType === "print" || medium === t("add.m_drawing") || medium === t("add.m_ink") || medium === t("add.m_watercolour")) && (
+          <div className="flex flex-wrap gap-2">
+            {([["A5", 14.8, 21], ["A4", 21, 29.7], ["A3", 29.7, 42], ["A2", 42, 59.4]] as const).map(([name, a, b]) => (
+              <BigChip key={name} small on={w === String(a) && h === String(b)} onClick={() => { setW(String(a)); setH(String(b)); }}>{name}</BigChip>
+            ))}
+          </div>
+        )}
+        {Math.max(num(w) ?? 0, num(h) ?? 0, num(d) ?? 0) > 500 && (
+          <p role="status" className="font-ui text-body-sm font-semibold text-bad">{t("add.size_big")}</p>
+        )}
       </Screen>
     );
   }
@@ -362,7 +394,7 @@ export default function AddWorkPage() {
           <Button variant="ghost" onClick={skip}>{t("add.dont_know")}</Button>
         </>}>
         <div className="flex gap-2">
-          <Input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value.replace(/[^\d.]/g, ""))} placeholder={t("add.price_label")} aria-label={t("add.price_label")} className="h-12 flex-1 text-body" />
+          <Input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value.replace(/,/g, ".").replace(/[^\d.]/g, ""))} placeholder={t("add.price_label")} aria-label={t("add.price_label")} className="h-12 flex-1 text-body" />
           <Select value={currency} onChange={e => setCurrency(e.target.value)} aria-label={t("add.currency")} className="h-12 w-28">
             {Array.from(new Set([currency, ...CURRENCIES])).map(c => <option key={c}>{c}</option>)}
           </Select>
@@ -476,7 +508,7 @@ function Measure({ label, value, onChange, autoFocus }: { label: string; value: 
     <label className="flex flex-col gap-1.5">
       <span className="font-ui text-label font-semibold text-fg">{label}</span>
       <span className="relative">
-        <Input inputMode="decimal" value={value} onChange={e => onChange(e.target.value.replace(/[^\d.]/g, ""))} className="h-12 pr-10 text-body" />
+        <Input inputMode="decimal" value={value} onChange={e => onChange(e.target.value.replace(/,/g, ".").replace(/[^\d.]/g, ""))} className="h-12 pr-10 text-body" />
         <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-ui text-body-sm text-fg-3">cm</span>
       </span>
     </label>
@@ -494,10 +526,11 @@ function Group({ label, tag, children }: { label: string; tag?: string; children
   );
 }
 
-function BigChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+function BigChip({ on, onClick, children, small }: { on: boolean; onClick: () => void; children: React.ReactNode; small?: boolean }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={on}
-      className={cn("am-press h-12 rounded-pill border-hair px-5 font-ui text-body font-semibold transition-colors duration-fast",
+      className={cn("am-press rounded-pill border-hair font-ui font-semibold transition-colors duration-fast",
+        small ? "h-11 px-4 text-body-sm" : "h-12 px-5 text-body",
         on ? "border-ink bg-ink text-surface" : "border-line-strong bg-surface text-fg hover:border-ink")}>
       {children}
     </button>

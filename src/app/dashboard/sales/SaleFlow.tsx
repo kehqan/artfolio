@@ -250,7 +250,7 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
       body = (
         <div className="flex gap-2">
           <div className="min-w-0 flex-1">
-            <Input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0" aria-label="Price" className="!h-14 !font-display !text-h2 tabular-nums" />
+            <Input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value.replace(/,/g, ".").replace(/[^\d.]/g, ""))} placeholder="0" aria-label="Price" className="!h-14 !font-display !text-h2 tabular-nums" />
           </div>
           <div className="w-28 shrink-0">
             <Select aria-label="Currency" value={currency} onChange={e => setCurrency(e.target.value)} className="!h-14">
@@ -284,7 +284,7 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
           {channel === "venue" && !dealId && (
             <label className="mt-1 flex items-center gap-3 rounded-card bg-sunken p-3">
               <span className="flex-1 font-ui text-body-sm text-fg">Their commission</span>
-              <span className="w-20 shrink-0"><Input inputMode="decimal" value={commission} onChange={e => setCommission(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0" className="text-right" aria-label="Commission percent" /></span>
+              <span className="w-20 shrink-0"><Input inputMode="decimal" value={commission} onChange={e => setCommission(e.target.value.replace(/,/g, ".").replace(/[^\d.]/g, ""))} placeholder="0" className="text-right" aria-label="Commission percent" /></span>
               <span className="font-ui text-body-sm text-fg-3">%</span>
             </label>
           )}

@@ -1,12 +1,15 @@
 // Where to go after signing in or up: ?next=/some/page, only ever a path on
 // this site (never another site), so a link can't send people elsewhere.
 const KEY = "artomango.next";
-const safe = (n: string) => n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/\\");
+// A path on this site: starts with one "/", and has no backslash, space or
+// control character (browsers drop tabs and newlines, so "/\t/evil.com"
+// would become "//evil.com").
+export const safePath = (n: string) => n.startsWith("/") && !n.startsWith("//") && !/[\\\s\u0000-\u001f\u007f]/.test(n);
 
 export function nextPath(fallback = "/dashboard"): string {
   if (typeof window === "undefined") return fallback;
   const n = new URLSearchParams(window.location.search).get("next") || "";
-  if (safe(n)) return n;
+  if (safePath(n)) return n;
   return fallback;
 }
 
@@ -19,7 +22,7 @@ export function takeRememberedNext(fallback = "/dashboard"): string {
   try {
     const n = localStorage.getItem(KEY) || "";
     localStorage.removeItem(KEY);
-    if (safe(n)) return n;
+    if (safePath(n)) return n;
   } catch {}
   return fallback;
 }

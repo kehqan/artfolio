@@ -67,6 +67,8 @@ export default function AddWorkPage() {
   const [year, setYear] = useState("");
   const [price, setPrice] = useState(""); const [currency, setCurrency] = useState("CZK");
   const [lastMedium, setLastMedium] = useState("");
+  // Sizes you used lately, one tap away (Dec 2026 testers: "I paint the same 3 formats").
+  const [recentSizes, setRecentSizes] = useState<[number, number, number | null][]>([]);
   const [range, setRange] = useState<[number, number] | null>(null);
   const [priceMode, setPriceMode] = useState<"price" | "nfs" | "unknown">("price");
   const [openWall, setOpenWall] = useState(true);
@@ -90,8 +92,17 @@ export default function AddWorkPage() {
       const { data: last } = await sb.from("artworks").select("currency").eq("user_id", user.id)
         .not("currency", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (last?.currency) setCurrency(String(last.currency).toUpperCase());
-      const { data: mine } = await sb.from("artworks").select("medium, price, currency, created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(60);
-      const ms = (mine || []) as { medium: string | null; price: number | null; currency: string | null }[];
+      const { data: mine } = await sb.from("artworks").select("medium, price, currency, width_cm, height_cm, depth_cm, created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(60);
+      const ms = (mine || []) as { medium: string | null; price: number | null; currency: string | null; width_cm: number | null; height_cm: number | null; depth_cm: number | null }[];
+      const seen = new Set<string>(); const sizes: [number, number, number | null][] = [];
+      for (const m of ms) {
+        if (!m.width_cm || !m.height_cm) continue;
+        const k = `${Number(m.width_cm)}x${Number(m.height_cm)}x${m.depth_cm ? Number(m.depth_cm) : ""}`;
+        if (seen.has(k)) continue;
+        seen.add(k); sizes.push([Number(m.width_cm), Number(m.height_cm), m.depth_cm ? Number(m.depth_cm) : null]);
+        if (sizes.length === 3) break;
+      }
+      setRecentSizes(sizes);
       setLastMedium(ms.find(m => m.medium)?.medium || "");
       const prices = ms.filter(m => m.price != null && (!m.currency || m.currency.toUpperCase() === (last?.currency || "CZK").toUpperCase())).map(m => Number(m.price)).sort((a, b) => a - b);
       if (prices.length) setRange([prices[0], prices[prices.length - 1]]);
@@ -262,6 +273,22 @@ export default function AddWorkPage() {
     router.push("/dashboard/works");
   }
 
+  /** Photos in: the work is saved right away as a draft, so leaving now loses nothing. */
+  async function saveDraft() {
+    if (!userId || busy) return;
+    setBusy(true); setError("");
+    const images = await photoUrls();
+    const { data, error: e } = await insertOnce(createClient(), "artworks", {
+      id: workId.current, user_id: userId, title: t("add.untitled"), images, art_type: "physical", status: "complete", currency,
+      authentication_status: "original",
+    });
+    setBusy(false);
+    if (e || !data) { next(); return; }   // offline: the details step tries again
+    track("work_added", { from: "add" });
+    setWork({ ...data, images: data.images || [] } as Work);
+    next();
+  }
+
   async function savePhotosOnly() {
     const images = await photoUrls();
     if (await update({ images })) next();
@@ -353,7 +380,7 @@ export default function AddWorkPage() {
     body = (
       <Screen title={finishId ? t("add.photo_add") : t("add.no_camera")} hint={t("add.no_camera_hint")}
         primary={<Button variant="primary" size="md" disabled={!photos.length || uploading || busy}
-          onClick={() => (work ? savePhotosOnly() : next())}>{uploading ? t("add.uploading") : t("add.continue")} <ArrowRight size={16} aria-hidden /></Button>}
+          onClick={() => (work ? savePhotosOnly() : saveDraft())}>{uploading ? t("add.uploading") : t("add.continue")} <ArrowRight size={16} aria-hidden /></Button>}
         secondary={!photos.length ? <Button variant="ghost" onClick={skip}>{t("add.no_photo")}</Button> : null}>
         {!finishId && !work && kind === null && photos.length >= 2 && (
           <div className="am-rise flex flex-col gap-2.5 rounded-card border-outline border-ink bg-mango-soft p-4" role="group" aria-label={tn("add.split_q", photos.length)}>
@@ -411,6 +438,18 @@ export default function AddWorkPage() {
           <Measure label={t("add.height")} value={h} onChange={setH} />
         </div>
         <div className="max-w-[calc(50%-1rem)]"><Measure label={t("add.depth")} value={d} onChange={setD} /></div>
+        {recentSizes.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <span className="font-ui text-label font-semibold text-fg-2">{t("add.size_recent")}</span>
+            <div className="flex flex-wrap gap-2">
+              {recentSizes.map(([a, b, c]) => {
+                const on = w === String(a) && h === String(b) && d === (c ? String(c) : "");
+                const show = (x: number) => (locale === "cs" ? String(x).replace(".", ",") : String(x));
+                return <BigChip key={`${a}-${b}-${c}`} small on={on} onClick={() => { setW(String(a)); setH(String(b)); setD(c ? String(c) : ""); }}>{[a, b, c].filter(Boolean).map(x => show(x as number)).join(" × ")} cm</BigChip>;
+              })}
+            </div>
+          </div>
+        )}
         {/* Paper sizes in one tap for drawings and prints. */}
         {(artType === "print" || medium === t("add.m_drawing") || medium === t("add.m_ink") || medium === t("add.m_watercolour")) && (
           <div className="flex flex-wrap gap-2">

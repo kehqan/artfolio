@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import Link from "next/link";
 import { growTo } from "@/lib/grow";
 import { useRouter } from "next/navigation";
-import { Archive, ArrowRight, BadgeCheck, Check, ChevronRight, Download, ImageIcon, LayoutGrid, List as ListIcon, Plus, X } from "lucide-react";
+import { Archive, ArrowRight, BadgeCheck, Check, ChevronRight, Download, EyeOff, ImageIcon, LayoutGrid, List as ListIcon, Plus, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ButtonLink, NeverEmpty, SearchField, Segmented, Skeleton, cn } from "@/components/ui";
 import { formatPrice } from "@/lib/artwork-stage";
@@ -24,8 +24,9 @@ import { useT } from "@/lib/i18n";
 import type { MessageKey } from "@/i18n/en";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { useKept, useRefresh } from "@/lib/kept";
+import { ONLY_ME } from "@/lib/visibility";
 
-type Work = PlaceArtwork & { year?: number | null; description?: string | null; created_at: string; updated_at?: string | null };
+type Work = PlaceArtwork & { year?: number | null; description?: string | null; created_at: string; updated_at?: string | null; onlyMe?: boolean };
 /** What the group widgets need besides the works themselves. */
 type Extra = {
   months: number[]; lastSold: { title: string; date: string | null } | null;
@@ -131,6 +132,13 @@ export default function WorksPage() {
     thisYear.forEach(s => { months[new Date(s.sale_date).getMonth()] += Number(s.sale_price) || 0; });
     const list = (ws || []) as Work[];
     setWorks(list);
+    // "Only me" works get a small eye mark. Asked on its own so Works still
+    // loads if the column isn't there yet (database/migrations/20261214_only_me.sql).
+    sb.from("artworks").select("id").eq("user_id", user.id).eq("visibility_online", ONLY_ME).then(({ data, error }) => {
+      if (error || !data?.length) return;
+      const hidden = new Set((data as { id: string }[]).map(r => r.id));
+      setWorks(l => l && l.map(w => (hidden.has(w.id) ? { ...w, onlyMe: true } : w)));
+    });
     // The rest only dresses the widgets: if it fails, the page still works.
     try {
       const ids = list.map(w => w.id);
@@ -427,6 +435,7 @@ function GridItem({ w, pick, overlay, below, href, dashed, grey }: { w: Work; pi
           <Thumb src={w.images?.[0]} className={cn("aspect-[4/5] w-full rounded-control transition-shadow duration-fast",
             dashed && "border-2 border-dashed !border-fg-3 opacity-75", grey && "opacity-60 grayscale", on && "border-outline border-ink shadow-hard-2")} />
           {!pick.on && overlay}
+          {!pick.on && w.onlyMe && <OnlyMeMark />}
           {pick.on && <Tick on={on} />}
         </span>
         <span className="truncate font-ui text-label font-semibold text-fg">{w.title || t("works.untitled")}</span>
@@ -515,6 +524,7 @@ function WorkRow({ w, badge, pick }: { w: Work; badge?: GroupKey; pick: Pick }) 
         className={cn("am-press flex select-none items-center gap-3 py-3 [-webkit-touch-callout:none]", on && "bg-mango-soft")}>
         <span className="relative shrink-0">
           <Thumb src={w.images?.[0]} className="h-14 w-14 rounded-control" />
+          {!pick.on && w.onlyMe && <OnlyMeMark />}
           {pick.on && <Tick on={on} />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
@@ -525,6 +535,17 @@ function WorkRow({ w, badge, pick }: { w: Work; badge?: GroupKey; pick: Pick }) 
           badge === "available" ? "bg-ok-well text-ok" : badge === "sold" ? "bg-ink text-surface" : "bg-sunken text-fg-2")}>{t(`works.g.${badge}` as MessageKey)}</span>}
       </Link>
     </li>
+  );
+}
+
+/** A work kept off the public page ("Only me" on its work page). */
+function OnlyMeMark() {
+  const { t } = useT();
+  return (
+    <span role="img" aria-label={t("aw.only_me")} title={t("aw.only_me")}
+      className="absolute left-1 top-1 grid h-6 w-6 place-items-center rounded-pill border-outline border-ink bg-surface text-fg">
+      <EyeOff size={13} aria-hidden />
+    </span>
   );
 }
 

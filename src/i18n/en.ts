@@ -2093,6 +2093,7 @@ export const en = {
   "add.split_many_one": "{n} work",
   "add.split_many_few": "{n} works",
   "add.split_many_other": "{n} works",
+  "add.size_recent": "Sizes you used lately",
 } as const;
 
 export type MessageKey = keyof typeof en;

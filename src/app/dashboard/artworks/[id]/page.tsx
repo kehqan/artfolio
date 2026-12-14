@@ -242,7 +242,10 @@ export default function ArtworkDetailPage() {
 
           {/* Four actions; each opens a sheet or the place it belongs, you never lose the work. */}
           <div className="am-stagger grid grid-cols-4 gap-2.5">
-            <Action icon={<MapPin size={22} aria-hidden />} label={t("work.place")} href={`/dashboard/places?work=${id}`} disabled={isSold(artwork)} />
+            {/* Sold: no wall to find any more; its certificate is the next thing to hand over. */}
+            {isSold(artwork)
+              ? <Action icon={<Shield size={22} aria-hidden />} label={t("aw.passport")} href={`/dashboard/artworks/${id}/passport`} />
+              : <Action icon={<MapPin size={22} aria-hidden />} label={t("work.place")} href={`/dashboard/places?work=${id}`} />}
             <Action icon={<CircleDollarSign size={22} aria-hidden />} label={t("work.sell")} onClick={() => setSheet("sell")} />
             <Action icon={<Megaphone size={22} aria-hidden />} label={t("work.promote")} href={`/dashboard/artworks/${id}/promote`} />
             <Action icon={<Tags size={22} aria-hidden />} label={t("work.label")} href={`/dashboard/labels/make?work=${id}`} />

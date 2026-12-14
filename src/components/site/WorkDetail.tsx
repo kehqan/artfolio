@@ -49,7 +49,7 @@ export function WorkDetail({ aw, firstName, onClose, onMessage, buyHost }: {
       footer={
         <>
           <ButtonLink href={`/artwork/${aw.id}/passport`} variant="ghost">
-            <FileText size={15} aria-hidden /> Passport
+            <FileText size={15} aria-hidden /> Certificate
           </ButtonLink>
           {shop ? (
             <>

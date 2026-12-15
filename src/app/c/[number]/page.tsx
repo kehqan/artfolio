@@ -21,7 +21,7 @@ type Cert = {
 };
 
 async function load(n: string): Promise<Cert | null> {
-  const clean = (n || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20);
+  const clean = (n || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
   if (!clean) return null;
   const { data } = await publicClient().rpc("verify_certificate", { p_number: clean });
   return ((Array.isArray(data) ? data[0] : data) as Cert) || null;
@@ -56,7 +56,7 @@ export default async function CertificatePage({ params }: { params: { number: st
         <main className="mx-auto flex max-w-[640px] flex-col gap-3 px-4 py-12">
           <ShieldX size={32} aria-hidden />
           <h1 className="font-display text-h1 text-fg">Tento certifikát neexistuje<br /><span className="text-fg-2">There is no certificate with that number</span></h1>
-          <p className="font-ui text-body text-fg-2">Zkontrolujte číslo, např. ART-2026-0001. · Check the number, for example ART-2026-0001.</p>
+          <p className="font-ui text-body text-fg-2">Zkontrolujte číslo, např. ART-2026-0001-K7QM. · Check the number, for example ART-2026-0001-K7QM.</p>
           <Link href="/explore" className="font-ui text-label font-semibold text-fg underline">Artomango</Link>
         </main>
       </div>

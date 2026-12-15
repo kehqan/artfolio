@@ -1,6 +1,6 @@
 "use client";
 // The buyer's payment page /pay/<code> (Main frames K5-K8, P6). No account:
-// the 6-letter code is the key. Shows how to pay the artist directly, the
+// the reservation code (10 letters; older ones 6) is the key. Shows how to pay the artist directly, the
 // hold time, "I've paid", and the certificate once the artist confirms.
 // Artomango never holds the money.
 import { useCallback, useEffect, useState } from "react";
@@ -153,7 +153,7 @@ function Pay() {
             {r.method === "revolut" && <p className="font-ui text-body-sm text-fg-2">{t("paypg.revolut_note", { amount, code })}</p>}
             {r.method === "bar" && (
               <div className="rounded-card border-outline border-ink bg-surface p-5 text-center">
-                <p className="font-display text-display font-extrabold tabular-nums tracking-[0.25em] text-fg">{code}</p>
+                <p className="font-display text-display font-extrabold tabular-nums tracking-[0.12em] text-fg">{code.length > 6 ? code.replace(/(.{5})(?=.)/g, "$1 ") : code}</p>
                 <p className="pt-2 font-ui text-body text-fg-2">{t("paypg.bar_line", { amount })}</p>
               </div>
             )}

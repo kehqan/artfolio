@@ -239,7 +239,7 @@ function useSpecs(): Spec[] {
           <T src={IMG.field} label={<span className="font-ui text-label font-semibold">Field in July</span>}><PriceTag price="9 500 Kč" /></T>
           <T src={IMG.garden} label={<span className="font-ui text-label font-semibold">Garden</span>}><ScanBadge n={7} /></T>
           <T src={IMG.zizkov} label={<span className="font-ui text-label font-semibold">Žižkov</span>}><HoldRing hours={31} size={52} className="absolute right-1.5 top-1.5" /></T>
-          <T src={IMG.field} label={<><span className="font-ui text-label font-semibold">Field</span><CertChip number="ART-2026-0014" /></>}><SoldStamp /></T>
+          <T src={IMG.field} label={<><span className="font-ui text-label font-semibold">Field</span><CertChip number="ART-2026-0014-K7QM" /></>}><SoldStamp /></T>
           <T src={IMG.garden} label={<><span className="font-ui text-label font-semibold">Garden</span><StageChip idea={false} /></>} />
         </div>
       ) });

@@ -1,5 +1,6 @@
 import { AvailableNearYou } from "../AvailableNearYou";
 
-export default function AvailableInCityPage({ params }: { params: { city: string } }) {
+export default async function AvailableInCityPage(props: { params: Promise<{ city: string }> }) {
+  const params = await props.params;
   return <AvailableNearYou slug={decodeURIComponent(params.city).toLowerCase()} />;
 }

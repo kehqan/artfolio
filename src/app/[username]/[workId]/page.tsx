@@ -20,9 +20,10 @@ const load = cache(async (username: string, id: string) => {
   return { data: d, work, journey: (Array.isArray(journey) ? journey : []) as PublicStop[] };
 });
 
-type Params = { params: { username: string; workId: string } };
+type Params = { params: Promise<{ username: string; workId: string }> };
 
-export async function generateMetadata({ params }: Params): Promise<Metadata> {
+export async function generateMetadata(props: Params): Promise<Metadata> {
+  const params = await props.params;
   const r = await load(decode(params.username), params.workId);
   if (!r) return { title: "Not found" };
   const name = r.data.profile.full_name || r.data.profile.username;
@@ -34,7 +35,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   };
 }
 
-export default async function Page({ params }: Params) {
+export default async function Page(props: Params) {
+  const params = await props.params;
   const r = await load(decode(params.username), params.workId);
   if (!r) notFound();
   return <WorkPage data={r.data} work={r.work} journey={r.journey} />;

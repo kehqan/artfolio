@@ -2094,4 +2094,11 @@ export const cs: Record<MessageKey, string> = {
   "add.split_many_few": "{n} díla",
   "add.split_many_other": "{n} děl",
   "add.size_recent": "Rozměry, které jste použili naposledy",
+  "pub.edition_left_one": "Edice {of} kusů · zbývá poslední",
+  "pub.edition_left_few": "Edice {of} kusů · zbývají {n}",
+  "pub.edition_left_other": "Edice {of} kusů · zbývá {n}",
+  "pub.edition_gone": "Edice {of} kusů · vše prodáno",
+  "aw.edition_left_one": "Zbývá {n} z {of}",
+  "aw.edition_left_few": "Zbývají {n} z {of}",
+  "aw.edition_left_other": "Zbývá {n} z {of}",
 };

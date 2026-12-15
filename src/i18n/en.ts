@@ -2094,6 +2094,13 @@ export const en = {
   "add.split_many_few": "{n} works",
   "add.split_many_other": "{n} works",
   "add.size_recent": "Sizes you used lately",
+  "pub.edition_left_one": "Edition of {of} · last one left",
+  "pub.edition_left_few": "Edition of {of} · {n} left",
+  "pub.edition_left_other": "Edition of {of} · {n} left",
+  "pub.edition_gone": "Edition of {of} · all sold",
+  "aw.edition_left_one": "{n} of {of} left",
+  "aw.edition_left_few": "{n} of {of} left",
+  "aw.edition_left_other": "{n} of {of} left",
 } as const;
 
 export type MessageKey = keyof typeof en;

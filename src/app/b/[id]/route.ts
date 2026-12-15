@@ -20,7 +20,8 @@ const known = (host: string) => KNOWN.some(k => host === k || host.endsWith(`.${
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const id = params.id || "";
   const from = request.nextUrl.searchParams.get("from") || "other";
   const code = (request.nextUrl.searchParams.get("l") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);

@@ -30,7 +30,8 @@ const load = cache(async (code: string): Promise<Page | null> => {
   return page;
 });
 
-export async function generateMetadata({ params }: { params: { code: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ code: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const p = await load(params.code);
   if (!p) return { title: "Artwork" };
   const by = p.artist?.full_name ? ` by ${p.artist.full_name}` : "";
@@ -42,7 +43,8 @@ export async function generateMetadata({ params }: { params: { code: string } })
   };
 }
 
-export default async function PiecePage({ params }: { params: { code: string } }) {
+export default async function PiecePage(props: { params: Promise<{ code: string }> }) {
+  const params = await props.params;
   const p = await load(params.code);
   if (!p) {
     return (

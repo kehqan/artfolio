@@ -19,7 +19,7 @@ const empty = (status = 200) =>
 
 export async function GET(req: NextRequest) {
   // Signed-in users only, so this can't be used as an open proxy.
-  const { data: { user } } = await createClient().auth.getUser();
+  const { data: { user } } = await (await createClient()).auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const url = req.nextUrl.searchParams.get("url");

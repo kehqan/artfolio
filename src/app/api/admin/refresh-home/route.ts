@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
 export async function POST() {
-  const sb = createClient();
+  const sb = await createClient();
   const { data: isAdmin } = await sb.rpc("is_admin");
   if (!isAdmin) return NextResponse.json({ ok: false }, { status: 403 });
   revalidatePath("/");

@@ -14,7 +14,8 @@ export async function generateStaticParams() { return []; }
 const decode = (u: string) => { try { return decodeURIComponent(u); } catch { return u; } };
 const load = cache((username: string) => loadSiteData(publicClient(), { username }));
 
-export async function generateMetadata({ params }: { params: { username: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ username: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const d = await load(decode(params.username));
   if (!d) return { title: "Not found" };
   const p = d.profile;
@@ -27,7 +28,8 @@ export async function generateMetadata({ params }: { params: { username: string 
   };
 }
 
-export default async function PublicProfilePage({ params }: { params: { username: string } }) {
+export default async function PublicProfilePage(props: { params: Promise<{ username: string }> }) {
+  const params = await props.params;
   const username = decode(params.username);
   const data = await load(username);
   return <ProfileClient username={username} initial={data} />;

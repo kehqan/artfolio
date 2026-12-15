@@ -7,13 +7,14 @@ import { waitUntil } from "@vercel/functions";
 import { createClient } from "@/lib/supabase/server";
 import { trackServer } from "@/lib/analytics-server";
 
-export async function GET(request: NextRequest, { params }: { params: { code: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ code: string }> }) {
+  const params = await props.params;
   const code = (params.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
   if (code) {
     // Count the scan in the background: the visitor is sent on right away
     // instead of waiting for the database (Vercel keeps the work running).
     try {
-      waitUntil(Promise.resolve(createClient().rpc("record_label_event", { p_code: code, p_action: "scan" })).catch(() => {}));
+      waitUntil(createClient().then(sb => sb.rpc("record_label_event", { p_code: code, p_action: "scan" })).then(() => {}, () => {}));
       waitUntil(trackServer("label_scanned"));
     } catch { /* still open the page */ }
   }

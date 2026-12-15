@@ -18,8 +18,6 @@ const nextConfig = {
   // The site never uses next/image, so switch the image resizer off entirely:
   // nothing for anyone to call (several Next.js advisories are about it).
   images: { unoptimized: true },
-  // Next 14 only runs src/instrumentation.ts (crash reports) with this on.
-  experimental: { instrumentationHook: true },
   // One address per screen (docs/ux handoff, section 3). Old addresses move
   // to the new tab names as each part of the app is rebuilt; query strings
   // carry through. Temporary (307) until launch.

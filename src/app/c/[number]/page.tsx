@@ -27,7 +27,8 @@ async function load(n: string): Promise<Cert | null> {
   return ((Array.isArray(data) ? data[0] : data) as Cert) || null;
 }
 
-export async function generateMetadata({ params }: { params: { number: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ number: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const c = await load(params.number);
   return { title: c ? `Certificate ${c.number} · ${c.title}` : "Certificate", robots: { index: false } };
 }
@@ -44,7 +45,8 @@ function Field({ cs, en, value }: { cs: string; en: string; value: string | null
   );
 }
 
-export default async function CertificatePage({ params }: { params: { number: string } }) {
+export default async function CertificatePage(props: { params: Promise<{ number: string }> }) {
+  const params = await props.params;
   const c = await load(params.number);
   const origin = process.env.NEXT_PUBLIC_SITE_URL
     || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "https://artomango.com");

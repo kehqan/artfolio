@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { adminCodeFresh } from "@/lib/admin-code";
 
 export async function middleware(request: NextRequest) {
   // QR codes are upper case (lib/labels qrUrl, lib/promote): /S/CODE is served by /s/CODE
@@ -53,6 +54,19 @@ export async function middleware(request: NextRequest) {
     if (!user) return NextResponse.redirect(new URL("/login", request.url));
     const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
     if (me?.role !== "admin") return NextResponse.redirect(new URL("/dashboard", request.url));
+    // Admin also needs a code from an authenticator app, entered in the last
+    // 12 hours (the database checks the same in is_admin()). /admin/verify
+    // asks for it, or sets the app up the first time.
+    if (path !== "/admin/verify") {
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (!adminCodeFresh(aal?.currentLevel, aal?.currentAuthenticationMethods)) {
+        const to = new URL("/admin/verify", request.url);
+        to.searchParams.set("next", path);
+        return NextResponse.redirect(to);
+      }
+    }
+    supabaseResponse.headers.set("X-Robots-Tag", "noindex, nofollow");
+    supabaseResponse.headers.set("Cache-Control", "no-store");
   }
   if (user && (request.nextUrl.pathname === "/login" || request.nextUrl.pathname === "/register")) {
     return NextResponse.redirect(new URL("/dashboard", request.url));

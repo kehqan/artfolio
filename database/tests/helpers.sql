@@ -6,6 +6,11 @@ grant usage on schema test to anon, authenticated;
 
 create function test.login(p_user uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true); $$;
+-- Signed in with an authenticator code p_age ago (Supabase MFA, aal2).
+create function test.login_mfa(p_user uuid, p_age interval default '5 minutes') returns void language sql as $$
+  select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated', 'aal', 'aal2',
+    'amr', json_build_array(json_build_object('method', 'password', 'timestamp', extract(epoch from now() - p_age)::bigint),
+                            json_build_object('method', 'totp', 'timestamp', extract(epoch from now() - p_age)::bigint)))::text, true); $$;
 create function test.anon() returns void language sql as $$
   select set_config('request.jwt.claims', '{"role":"anon"}', true); $$;
 

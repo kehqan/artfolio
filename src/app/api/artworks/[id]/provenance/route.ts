@@ -26,14 +26,9 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     }
 
     // Check ownership
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .single();
-
     const isOwner = artwork.user_id === user.id;
-    const isAdmin = profile?.role === "admin";
+    // Admin powers need the admin's authenticator code too (is_admin()).
+    const { data: isAdmin } = await supabase.rpc("is_admin");
 
     if (!isOwner && !isAdmin) {
       return NextResponse.json(

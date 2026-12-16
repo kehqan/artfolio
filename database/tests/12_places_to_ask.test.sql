@@ -17,7 +17,7 @@ select test.ok((select count(*) = 0 from wish_keeps), 'C can''t see A''s keeps')
 select test.ok((select not kept and keeps = 1 from wish_feed() where name = 'Místo'), 'C sees the keep count, not as his');
 select test.refused($$delete from wish_keeps where artist_id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, 'C can''t remove A''s keep');
 
-select test.login('dddddddd-0000-0000-0000-000000000004');
+select test.login_mfa('dddddddd-0000-0000-0000-000000000004');
 select test.ok((select keeps = 1 and seen = 1 and asks = 1 from admin_wish_places() a join wish_places p using (id) where p.name = 'Místo'), 'admin sees asks, keeps and seen');
 select test.ok((select n = 1 and title = 'Public work' from admin_wish_works((select id from wish_places where name = 'Místo'))), 'admin sees the work offered');
 select test.allowed($$select admin_wish_merge((select id from wish_places where name = 'Café Nová'), (select id from wish_places where name = 'Café Letka'))$$, 'admin merges a suggestion');

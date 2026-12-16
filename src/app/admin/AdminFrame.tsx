@@ -1,11 +1,12 @@
 "use client";
 // The admin's own frame: a quiet top bar with the admin's places.
-// Only Kasra (role admin) gets here; middleware and the database both check.
+// Only Kasra (role admin) with a fresh authenticator code gets here;
+// middleware and the database (is_admin()) both check.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Lock, ScrollText } from "lucide-react";
 import { MangoMark } from "@/components/brand/MangoMark";
 import { cn } from "@/components/ui";
 
@@ -38,6 +39,8 @@ function useNewReports() {
 export default function AdminFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
   const reports = useNewReports();
+  // Lock = sign out here. The code is asked again on the next visit.
+  const lock = () => { createClient().auth.signOut({ scope: "local" }).finally(() => window.location.replace("/login")); };
   return (
     <div className="min-h-screen bg-page font-ui text-fg [&_button]:font-ui">
       <header className="sticky top-0 z-30 border-b-hair border-line bg-surface">
@@ -61,6 +64,14 @@ export default function AdminFrame({ children }: { children: ReactNode }) {
               );
             })}
           </nav>
+          <Link href="/admin/log" aria-current={path.startsWith("/admin/log") ? "page" : undefined}
+            className={cn("flex shrink-0 items-center gap-1.5 text-label font-semibold hover:text-fg", path.startsWith("/admin/log") ? "text-fg" : "text-fg-3")}>
+            <ScrollText size={14} aria-hidden /> Log
+          </Link>
+          <button type="button" onClick={lock} title="Sign out; admin asks for the code again next time"
+            className="flex shrink-0 items-center gap-1.5 text-label font-semibold text-fg-3 hover:text-fg">
+            <Lock size={14} aria-hidden /> Lock
+          </button>
           <Link href="/dashboard" className="hidden shrink-0 items-center gap-1.5 text-label font-semibold text-fg-3 hover:text-fg sm:flex">
             <ArrowLeft size={14} aria-hidden /> Back to the app
           </Link>

@@ -64,6 +64,13 @@ export default function LookingPage() {
   const [myDistrict, setMyDistrict] = useKept<string | null>("places:district", null);
 
   const [open, setOpen] = useState<FeedItem | null>(null);
+  // Opened from Places › Open for you: show that wall straight away.
+  const [wantItem, setWantItem] = useState<string | null>(null);
+  useEffect(() => {
+    if (!wantItem) return;
+    const hit = items.find(i => i.key === wantItem);
+    if (hit) { setOpen(hit); setWantItem(null); }
+  }, [wantItem, items]);
   const [offer, setOffer] = useState<OfferTarget | null>(null);
   const [morph, setMorph] = useState(false);
   const [messaging, setMessaging] = useState<{ id: string; name: string; avatar?: string; role?: string; title: string; contextId?: string; label: string; image?: string } | null>(null);
@@ -87,6 +94,7 @@ export default function LookingPage() {
     if (k === "walls" || k === "calls" || k === "shows") setKind(k);
     if (new URLSearchParams(window.location.search).get("post") === "1") setPosting(true);
     setProjectId(new URLSearchParams(window.location.search).get("project"));
+    setWantItem(new URLSearchParams(window.location.search).get("item"));
     if (peek<string>("places:city") === "" && peek<boolean>("places:loaded")) setScope("everywhere");
   }, []);
 

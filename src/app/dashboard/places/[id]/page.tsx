@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Check, ExternalLink, Heart, KeyRound, Link2, Printer } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, ExternalLink, Heart, KeyRound, Link2, Printer } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useT } from "@/lib/i18n";
 import { formatAgo } from "@/lib/format";
@@ -20,7 +20,7 @@ import { loadWall, pitchHref, type WallWork } from "@/lib/wish";
 export default function PlacePage() {
   const { id } = useParams<{ id: string }>();
   const { t, tn, locale } = useT();
-  const { me, list, asked, unask } = useWish();
+  const { me, list, asked, unask, keep } = useWish();
   const place = useMemo(() => list?.find(p => p.id === id) || null, [list, id]);
   const [wall, setWall] = useState<WallWork[] | null>(null);
   const [asking, setAsking] = useState(false);
@@ -147,6 +147,14 @@ export default function PlacePage() {
       {/* Bottom actions, above the tab bar. */}
       <div className="fixed inset-x-0 bottom-[max(var(--tabbar-space,0px),var(--kb,0px))] z-dropdown border-t-hair border-line bg-page px-4 py-3 lg:left-[var(--shell-rail,0px)]">
         <div className="mx-auto flex max-w-[520px] gap-2.5">
+          {!place.asked && place.status !== "open" && (
+            <button type="button" onClick={() => keep(place.id, !place.kept)} aria-pressed={place.kept}
+              className={cn("am-press flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-control border-outline border-ink font-ui text-[10px] font-bold leading-3",
+                place.kept ? "bg-ink text-on-inverse" : "bg-surface")}>
+              {place.kept ? <BookmarkCheck size={18} className="text-mango" aria-hidden /> : <Bookmark size={18} aria-hidden />}
+              {place.kept ? t("wish.kept") : t("wish.keep")}
+            </button>
+          )}
           <Button variant="primary" className="h-12 flex-1 text-body font-bold" onClick={() => setAsking(true)}>
             {place.asked ? <><Check size={18} aria-hidden /> {place.my_works.length ? t("wish.change_works") : t("wish.asked")}</> : <><Heart size={18} fill="currentColor" aria-hidden /> {t("wish.ask")}</>}
           </Button>

@@ -32,3 +32,4 @@ database/migrations/20261214_audit_fixes.sql
 database/migrations/20261214_storage_and_signup.sql
 database/migrations/20261215_privacy.sql
 database/migrations/20261216_editions.sql
+database/migrations/20261217_places_keep.sql

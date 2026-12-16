@@ -23,7 +23,7 @@ export default function TodayPage() {
       const since = weekAgo();
       const soon = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
       const today = new Date().toISOString().slice(0, 10);
-      const [reports, artists, venues, calls, works, labels, rep, ends] = await Promise.all([
+      const [reports, artists, venues, calls, works, labels, rep, ends, newVenues, sugg] = await Promise.all([
         count(sb.from("content_reports").select("id", { count: "exact", head: true }).eq("status", "new")),
         count(sb.from("profiles").select("id", { count: "exact", head: true }).eq("role", "artist").gte("created_at", since)),
         count(sb.from("profiles").select("id", { count: "exact", head: true }).eq("role", "venue").gte("created_at", since)),
@@ -32,19 +32,25 @@ export default function TodayPage() {
         count(sb.from("wall_labels").select("id", { count: "exact", head: true }).gte("created_at", since)),
         sb.from("content_reports").select("id,url,reason,created_at").eq("status", "new").order("created_at").limit(8),
         sb.from("open_calls").select("id,title,organizer,deadline").gte("deadline", today).lte("deadline", soon).order("deadline").limit(5),
+        sb.from("profiles").select("id,full_name,username,location,created_at").in("role", ["venue", "gallery", "curator"]).gte("created_at", since).order("created_at").limit(8),
+        sb.from("wish_places").select("id,name,district,created_at,published,found_by,reviewed").not("found_by", "is", null).eq("published", false).order("created_at").limit(8),
       ]);
       setStats([
         { label: "Reports waiting", n: reports, href: "/admin/reports" },
-        { label: "New artists this week", n: artists, href: "/admin" },
-        { label: "New venues this week", n: venues, href: "/admin" },
-        { label: "Open calls ending this week", n: calls, href: "/dashboard/calls" },
+        { label: "New artists this week", n: artists, href: "/admin/people" },
+        { label: "New venues this week", n: venues, href: "/admin/people" },
+        { label: "Open calls ending this week", n: calls, href: "/admin/calls" },
       ]);
       setWeek([{ label: "Works added", n: works }, { label: "Wall labels made", n: labels }, { label: "New artists", n: artists }, { label: "New venues", n: venues }]);
       const list: Need[] = [];
       ((rep.data || []) as { id: number; url: string; reason: string; created_at: string }[]).forEach(r =>
         list.push({ what: `Report #${r.id}: ${WHY[r.reason] || r.reason}`, who: r.url.replace(/^https?:\/\/[^/]+/, ""), since: formatAgo(r.created_at, "en"), href: "/admin/reports" }));
       ((ends.data || []) as { title: string; organizer: string | null; deadline: string }[]).forEach(c =>
-        list.push({ what: `Open call ends ${formatDate(c.deadline, "en")}`, who: [c.title, c.organizer].filter(Boolean).join(" · "), since: "", href: "/dashboard/calls" }));
+        list.push({ what: `Open call ends ${formatDate(c.deadline, "en")}`, who: [c.title, c.organizer].filter(Boolean).join(" · "), since: "", href: "/admin/calls" }));
+      ((newVenues.data || []) as { id: string; full_name: string | null; username: string | null; location: string | null; created_at: string }[]).forEach(v =>
+        list.push({ what: "Joined: say hello", who: [v.full_name || v.username, v.location].filter(Boolean).join(" · "), since: formatAgo(v.created_at, "en"), href: `/admin/people/${v.id}` }));
+      ((sugg.data || []) as { id: string; name: string; district: string | null; created_at: string; reviewed?: boolean | null }[]).filter(p => !p.reviewed).forEach(p =>
+        list.push({ what: "Place suggested by an artist", who: [p.name, p.district].filter(Boolean).join(" · "), since: formatAgo(p.created_at, "en"), href: `/admin/places/${p.id}` }));
       setNeeds(list);
     })();
   }, []);

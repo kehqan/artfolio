@@ -2118,6 +2118,8 @@ export const cs: Record<MessageKey, string> = {
   "aw.only_me": "Jen pro mě",
   "aw.only_me_sub": "Zapněte a dílo zmizí z vašeho webu, Objevovat i z nabídky pro kavárny",
   "aw.only_me_sub_on": "Skryté. Vidíte ho jen vy, tady v Dílech",
+  "aw.hidden_by_us": "Skryto týmem Artomango",
+  "aw.hidden_by_us_sub": "Znovu ho může zobrazit jen Artomango. Pokud jde podle vás o omyl, napište nám.",
   "aw.only_me_on": "Teď ho vidíte jen vy. Web se obnoví do minuty.",
   "aw.only_me_off": "Zpátky na vašem webu",
   "add.split_q_one": "{n} fotka. Co na ní je?",

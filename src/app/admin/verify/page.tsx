@@ -15,6 +15,14 @@ import { safePath } from "@/lib/next-path";
 import { focusOnDesktop } from "@/lib/focus";
 import { ADMIN_CODE_HOURS } from "@/lib/admin-code";
 
+// supabase-js hands back "data:image/svg+xml;utf-8,<svg …>" with the SVG
+// unencoded; a "#" in it (colours) cuts the data URL short and the QR code
+// doesn't show. Encode the SVG part properly.
+function qrSrc(raw: string) {
+  const at = raw.indexOf("<svg");
+  return at < 0 ? raw : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(raw.slice(at));
+}
+
 type Mode =
   | { kind: "loading" }
   | { kind: "setup"; factorId: string; qr: string; secret: string }
@@ -46,7 +54,7 @@ function Verify() {
         setMode({ kind: "error", text: "Couldn't start the authenticator setup. Check that app codes (TOTP) are switched on in Supabase › Authentication › Multi-factor, then reload." });
         return;
       }
-      setMode({ kind: "setup", factorId: en.data.id, qr: en.data.totp.qr_code, secret: en.data.totp.secret });
+      setMode({ kind: "setup", factorId: en.data.id, qr: qrSrc(en.data.totp.qr_code), secret: en.data.totp.secret });
     })();
   }, []);
 

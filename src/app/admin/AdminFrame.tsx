@@ -3,25 +3,43 @@
 // Only Kasra (role admin) gets here; middleware and the database both check.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { createClient } from "@/lib/supabase/client";
 import { ArrowLeft } from "lucide-react";
 import { MangoMark } from "@/components/brand/MangoMark";
 import { cn } from "@/components/ui";
 
+// Seven places, flat. Site holds the home page editor and the widget library.
 const PLACES = [
   { href: "/admin/today", label: "Today" },
+  { href: "/admin/people", label: "People" },
+  { href: "/admin/works", label: "Works" },
   { href: "/admin/reports", label: "Reports" },
   { href: "/admin/places", label: "Places" },
-  { href: "/admin", label: "Everything else" },
-  { href: "/admin/home", label: "Home page" },
-  { href: "/admin/widgets", label: "Widgets" },
-  { href: "/dashboard/calls", label: "Open calls" },
+  { href: "/admin/calls", label: "Open calls" },
+  { href: "/admin/home", label: "Site", also: ["/admin/widgets"] },
 ];
+
+const SITE = [
+  { href: "/admin/home", label: "Home page" },
+  { href: "/admin/widgets", label: "Widget library" },
+];
+
+// New reports, for the count on the top bar. Read once per page.
+function useNewReports() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    createClient().from("content_reports").select("id", { count: "exact", head: true }).eq("status", "new")
+      .then(r => setN(r.error ? 0 : r.count || 0), () => setN(0));
+  }, []);
+  return n;
+}
 
 export default function AdminFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
+  const reports = useNewReports();
   return (
-    <div className="min-h-screen bg-page font-ui text-fg">
+    <div className="min-h-screen bg-page font-ui text-fg [&_button]:font-ui">
       <header className="sticky top-0 z-30 border-b-hair border-line bg-surface">
         <div className="mx-auto flex h-14 max-w-[1320px] items-center gap-6 px-4 sm:px-6">
           <Link href="/admin/today" className="flex shrink-0 items-center gap-2">
@@ -30,12 +48,15 @@ export default function AdminFrame({ children }: { children: ReactNode }) {
           </Link>
           <nav aria-label="Admin" className="-mb-px flex h-full min-w-0 flex-1 gap-1 overflow-x-auto">
             {PLACES.map(p => {
-              const on = p.href === "/admin" ? path === "/admin" : path.startsWith(p.href);
+              const on = [p.href, ...(p.also || [])].some(h => path.startsWith(h));
               return (
                 <Link key={p.href} href={p.href} aria-current={on ? "page" : undefined}
                   className={cn("flex h-full items-center whitespace-nowrap border-b-2 px-3 text-label font-semibold transition-colors",
                     on ? "border-ink text-fg" : "border-transparent text-fg-3 hover:text-fg")}>
                   {p.label}
+                  {p.href === "/admin/reports" && reports > 0 && (
+                    <span className="ml-1.5 rounded-pill border-hair border-ink bg-mango px-1.5 text-caption font-bold leading-[18px] tabular-nums" aria-label={`${reports} new`}>{reports}</span>
+                  )}
                 </Link>
               );
             })}
@@ -45,6 +66,17 @@ export default function AdminFrame({ children }: { children: ReactNode }) {
           </Link>
         </div>
       </header>
+      {SITE.some(x => path.startsWith(x.href)) && (
+        <nav aria-label="Site" className="mx-auto flex max-w-[1320px] gap-2 px-4 pt-4 sm:px-6">
+          {SITE.map(x => (
+            <Link key={x.href} href={x.href} aria-current={path.startsWith(x.href) ? "page" : undefined}
+              className={cn("flex h-9 items-center rounded-pill border-outline px-4 text-label font-bold",
+                path.startsWith(x.href) ? "border-ink bg-ink text-on-inverse" : "border-line bg-surface text-fg-2 hover:text-fg")}>
+              {x.label}
+            </Link>
+          ))}
+        </nav>
+      )}
       {children}
     </div>
   );

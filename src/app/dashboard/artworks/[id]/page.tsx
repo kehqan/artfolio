@@ -278,6 +278,14 @@ export default function ArtworkDetailPage() {
             </Link>
           )}
 
+          {/* Hidden by the Artomango team (a report or take-down): say so plainly. */}
+          {artwork.hidden_by_admin && (
+            <div role="status" className="flex flex-col gap-1 rounded-control border-outline border-ink bg-mango-soft px-4 py-3">
+              <b className="font-ui text-body-sm font-semibold text-fg">{t("aw.hidden_by_us")}</b>
+              <span className="font-ui text-caption text-fg-2">{artwork.hidden_note || t("aw.hidden_by_us_sub")}</span>
+            </div>
+          )}
+
           {/* One line that says where this work stands. */}
           {/* Hidden works say so in the Only me row below, not "Places can see it". */}
           {!(isOnlyMe(artwork) && !onShow && !isSold(artwork)) && <WorkStatusLine onShow={onShow} sold={isSold(artwork)} missing={isSold(artwork) ? [] : missingForWall(artwork)} finishHref={`/dashboard/artworks/new?finish=${id}`} />}

@@ -2118,6 +2118,8 @@ export const en = {
   "aw.only_me": "Only me",
   "aw.only_me_sub": "Turn on to hide it from your page, Explore and cafés",
   "aw.only_me_sub_on": "Hidden. Only you see it, here in Works",
+  "aw.hidden_by_us": "Hidden by Artomango",
+  "aw.hidden_by_us_sub": "Only Artomango can show it again. Write to us if you think this is a mistake.",
   "aw.only_me_on": "Only you can see it now. Your page catches up within a minute.",
   "aw.only_me_off": "Back on your page",
   "add.split_q_one": "{n} photo. What is it?",

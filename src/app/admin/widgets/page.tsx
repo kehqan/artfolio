@@ -23,6 +23,7 @@ import { HintCard } from "@/components/journey/Hint";
 import { SceneCard } from "@/app/dashboard/scene/SceneCard";
 import { ProjectCard } from "@/app/dashboard/projects/ProjectCard";
 import { WallArt } from "@/components/places/WallArt";
+import { KeptPlaces, OpenCard } from "@/components/wish/OpenFor";
 import { LocaleOverride, useT, type Locale } from "@/lib/i18n";
 import { shortDay } from "@/lib/format";
 import { localDay } from "@/lib/dates";
@@ -284,6 +285,10 @@ function useSpecs(): Spec[] {
     // Cards in lists
     add({ section: "cards", name: "Post in Places", roles: ["artist", "venue", "curator"], when: "An open call, show or wall space in the Places feed.", where: "Places",
       render: () => <div className="mx-auto w-full max-w-[360px]"><SceneCard item={OPEN_CALL} mine={false} onOpen={() => {}} /></div> });
+    add({ section: "cards", name: "Open wall (Open for you)", roles: ["artist"], when: "A place on Artomango looking for art now, or a place you asked or kept that opened its wall.", where: "Places › Open for you",
+      render: () => <div className="mx-auto w-full max-w-[340px]"><OpenCard href="#" name="Kavárna Mlýnek" facts="Praha 7 · until 31. 1." sole pic={<WallArt seed="mlynek" />} /></div> });
+    add({ section: "cards", name: "Kept places", roles: ["artist"], when: "Places an artist kept for later in Places to ask (no fitting work yet).", where: "Places › Open for you",
+      render: () => <div className="mx-auto w-full max-w-[360px]"><KeptPlaces places={[{ id: "k1", name: "Místo", photos: [] }, { id: "k2", name: "EMA espresso bar", photos: [] }, { id: "k3", name: "Vnitroblock", photos: [] }]} /></div> });
     add({ section: "cards", name: "Project with offers", roles: ["curator"], when: "A curator's project that artists offered works to.", where: "Projects",
       render: () => <ProjectCard p={PROJECTS.offers} /> });
     add({ section: "cards", name: "Project, nobody yet", roles: ["curator"], when: "A new project with no artists in it.", where: "Projects",

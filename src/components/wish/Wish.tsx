@@ -2,7 +2,7 @@
 // Places to ask: the small pieces every screen shares (canvas "Places to ask",
 // Kasra 2026-12-13). Art first, numbers, almost no sentences.
 import Link from "next/link";
-import { ArrowRight, Check, Heart, X } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { dealLink } from "@/lib/deals";
 import { cn } from "@/components/ui";
 import { WallArt } from "@/components/places/WallArt";
@@ -76,26 +76,6 @@ export function Track({ status, short = false, className }: { status: WishStatus
         </li>
       ))}
     </ol>
-  );
-}
-
-/** ✕ Not for me · ♥ Ask for a wall. */
-export function AskButtons({ onSkip, onAsk, asked, big = false, busy = false }: { onSkip?: () => void; onAsk: () => void; asked?: boolean; big?: boolean; busy?: boolean }) {
-  const { t } = useT();
-  const size = big ? "h-[68px] w-[68px]" : "h-16 w-16";
-  return (
-    <div className="flex items-start justify-center gap-12">
-      {onSkip && (
-        <button type="button" onClick={onSkip} disabled={busy} className="am-press flex flex-col items-center gap-1.5">
-          <span className={cn(size, "grid place-items-center rounded-full border-outline border-ink bg-surface")}><X size={28} strokeWidth={2.6} aria-hidden /></span>
-          <span className="font-ui text-caption font-semibold text-fg-2">{t("wish.not_for_me")}</span>
-        </button>
-      )}
-      <button type="button" onClick={onAsk} disabled={busy} aria-pressed={asked} className="am-press flex flex-col items-center gap-1.5">
-        <span className={cn(size, "grid place-items-center rounded-full border-outline border-ink bg-mango shadow-hard-1")}><Heart size={28} fill="currentColor" aria-hidden /></span>
-        <span className="font-ui text-caption font-semibold text-fg-2">{asked ? t("wish.asked") : t("wish.ask")}</span>
-      </button>
-    </div>
   );
 }
 

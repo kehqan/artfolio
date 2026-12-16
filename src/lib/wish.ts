@@ -13,6 +13,8 @@ export type WishPlace = {
   cafe_note: string | null; cafe_note_at: string | null; status: WishStatus; sort: number;
   found_by: string | null; finder_name: string | null; finder_username: string | null; venue_id: string | null;
   asks: number; faces: string[]; asked: boolean; my_works: string[]; skipped: boolean; created_at: string;
+  /** Kept for later (Kasra 2026-12-16): likes it, no fitting work yet. */
+  kept: boolean; keeps: number;
   /** An open deal I already have with this café (Dec 2026 testers: "did my offer even count?"). */
   offer?: MyOffer | null;
 };
@@ -25,7 +27,8 @@ export type WallWork = { artwork_id: string; title: string; image: string; artis
 export async function loadWish(sb: SupabaseClient): Promise<WishPlace[] | null> {
   const { data, error } = await sb.rpc("wish_feed");
   if (error) return null;
-  const list = ((data || []) as WishPlace[]).map(p => ({ ...p, photos: p.photos || [], tags: p.tags || [], faces: (p.faces || []).filter(Boolean), my_works: p.my_works || [] }));
+  const list = ((data || []) as WishPlace[]).map(p => ({ ...p, photos: p.photos || [], tags: p.tags || [], faces: (p.faces || []).filter(Boolean), my_works: p.my_works || [],
+    kept: !!p.kept, keeps: p.keeps || 0 }));
   const offers = await myOffers(sb, list).catch(() => null);
   return offers ? list.map(p => ({ ...p, offer: offers.get(p.id) || null })) : list;
 }
@@ -55,12 +58,13 @@ async function myOffers(sb: SupabaseClient, list: WishPlace[]): Promise<Map<stri
   return out;
 }
 
-/** The deck: places I haven't asked or skipped yet. */
-export const deckOf = (list: WishPlace[], district?: string | null) => {
-  const all = list.filter(p => !p.asked && !p.skipped && p.status !== "open");
-  // Places I'm already in a deal with go last: they still show, marked.
+/** Places to ask, in the order the page shows them: every place that isn't
+ *  open yet (asked and kept ones stay, marked), places I'm already in a deal
+ *  with last, my own district first. No "Not for me" any more (Kasra
+ *  2026-12-16: artists may change their mind). */
+export const orderOf = (list: WishPlace[], district?: string | null) => {
+  const all = list.filter(p => p.status !== "open");
   const deck = [...all.filter(p => !p.offer), ...all.filter(p => p.offer)];
-  // My own district first (Dec 2026 tester fixes: "nothing in Praha 3?").
   const mine = (p: WishPlace) => districtOf(p.district) === district;
   return district ? [...deck.filter(mine), ...deck.filter(p => !mine(p))] : deck;
 };
@@ -72,7 +76,6 @@ export async function lastAskWorks(sb: SupabaseClient, userId: string): Promise<
 }
 
 export async function saveAsk(sb: SupabaseClient, placeId: string, userId: string, artworkIds: string[]) {
-  await sb.from("wish_skips").delete().eq("place_id", placeId).eq("artist_id", userId);
   return sb.from("wish_asks").upsert({ place_id: placeId, artist_id: userId, artwork_ids: artworkIds }, { onConflict: "place_id,artist_id" });
 }
 
@@ -80,12 +83,17 @@ export async function takeBack(sb: SupabaseClient, placeId: string, userId: stri
   return sb.from("wish_asks").delete().eq("place_id", placeId).eq("artist_id", userId);
 }
 
-export async function skipPlace(sb: SupabaseClient, placeId: string) {
-  return sb.from("wish_skips").upsert({ place_id: placeId }, { onConflict: "place_id,artist_id", ignoreDuplicates: true });
+export async function keepPlace(sb: SupabaseClient, placeId: string) {
+  return sb.from("wish_keeps").upsert({ place_id: placeId }, { onConflict: "place_id,artist_id", ignoreDuplicates: true });
 }
 
-export async function unskip(sb: SupabaseClient, placeId: string, userId: string) {
-  return sb.from("wish_skips").delete().eq("place_id", placeId).eq("artist_id", userId);
+export async function unkeep(sb: SupabaseClient, placeId: string, userId: string) {
+  return sb.from("wish_keeps").delete().eq("place_id", placeId).eq("artist_id", userId);
+}
+
+/** Tell admins an artist saw these places (once per artist, for the ask rate). */
+export async function markSeen(sb: SupabaseClient, placeIds: string[]) {
+  if (placeIds.length) await sb.rpc("wish_seen_mark", { p_places: placeIds.slice(0, 20) });
 }
 
 export async function loadWall(sb: SupabaseClient, placeId: string): Promise<WallWork[]> {

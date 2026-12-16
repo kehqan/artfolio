@@ -5,7 +5,7 @@ import { useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useKept, useRefresh } from "@/lib/kept";
 import { useMe } from "@/lib/me";
-import { loadWish, skipPlace, takeBack, unskip, type WishPlace } from "@/lib/wish";
+import { keepPlace, loadWish, takeBack, unkeep, type WishPlace } from "@/lib/wish";
 
 export function useWish() {
   const me = useMe();
@@ -21,15 +21,14 @@ export function useWish() {
     asks: p.asked ? p.asks : p.asks + 1, faces: p.asked ? p.faces : [...pics.slice(0, 1), ...p.faces].slice(0, 3),
   })), [patch]);
 
-  const skip = useCallback(async (id: string) => {
-    patch(id, p => ({ ...p, skipped: true }));
-    await skipPlace(createClient(), id);
-  }, [patch]);
-
-  const undoSkip = useCallback(async (id: string) => {
-    if (!me) return;
-    patch(id, p => ({ ...p, skipped: false }));
-    await unskip(createClient(), id, me.id);
+  /** Keep for later, or let go. Returns false if it didn't save. */
+  const keep = useCallback(async (id: string, on: boolean) => {
+    if (!me) return false;
+    patch(id, p => ({ ...p, kept: on, keeps: Math.max(0, p.keeps + (on === p.kept ? 0 : on ? 1 : -1)) }));
+    const sb = createClient();
+    const { error } = on ? await keepPlace(sb, id) : await unkeep(sb, id, me.id);
+    if (error) { patch(id, p => ({ ...p, kept: !on, keeps: Math.max(0, p.keeps + (on ? -1 : 1)) })); return false; }
+    return true;
   }, [patch, me]);
 
   const unask = useCallback(async (id: string) => {
@@ -38,5 +37,5 @@ export function useWish() {
     await takeBack(createClient(), id, me.id);
   }, [patch, me]);
 
-  return { me, list, setList, refresh, asked, skip, undoSkip, unask };
+  return { me, list, setList, refresh, asked, keep, unask };
 }

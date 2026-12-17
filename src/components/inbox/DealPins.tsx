@@ -87,9 +87,9 @@ function DealCard({ d, me }: { d: DealView; me: string }) {
   return (
     <Link href={href} className="am-press flex flex-col gap-4 rounded-card border-outline border-ink bg-mango-soft p-4 shadow-hard-2">
       <span className="flex items-start gap-4">
-        <span className="h-16 w-14 shrink-0 overflow-hidden rounded-control border-hair border-line bg-surface">
+        <span className="h-16 w-14 shrink-0 overflow-hidden border-hair border-line bg-sunken">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {img && <img src={img} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+          {img && <img src={img} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="w-fit rounded-pill bg-mango px-2.5 py-0.5 font-ui text-caption font-bold text-on-mango">{t("next.your_turn")}</span>

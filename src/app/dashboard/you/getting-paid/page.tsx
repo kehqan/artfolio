@@ -3,7 +3,7 @@
 // order they see them. Each one is a row with a switch; tapping it opens a
 // sheet for its details. The money always goes straight to you.
 import { useEffect, useState } from "react";
-import { ArrowDown, ArrowUp, Banknote, CreditCard, Landmark, Coffee, Link2, Wallet } from "lucide-react";
+import { ArrowDown, ArrowUp, Banknote, CreditCard, Coffee, Link2, QrCode as QrIcon, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ListSection, NeverEmpty, RowIcon, Sheet, Skeleton, Switch, cn } from "@/components/ui";
 import { useJourney } from "@/components/journey/JourneyProvider";
@@ -12,7 +12,7 @@ import { useT } from "@/lib/i18n";
 import { type PayKind, PAY_KINDS, CZ_BANKS, cleanIban, czAccountOk, czIban, revtagOk, safeUrl, spd } from "@/lib/pay";
 
 type Method = { kind: PayKind; enabled: boolean; position: number; config: Record<string, string> };
-const ICON: Record<PayKind, typeof Landmark> = { bank_qr: Landmark, revolut: Wallet, paypal: CreditCard, stripe: Link2, bar: Coffee, cash: Banknote };
+const ICON: Record<PayKind, typeof QrIcon> = { bank_qr: QrIcon, revolut: Wallet, paypal: CreditCard, stripe: Link2, bar: Coffee, cash: Banknote };
 const field = "h-14 w-full rounded-control border-hair border-line bg-surface px-4 font-ui text-body text-fg outline-none focus:border-ink";
 
 export default function GettingPaidPage() {

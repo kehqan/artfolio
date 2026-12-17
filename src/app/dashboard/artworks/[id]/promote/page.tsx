@@ -105,7 +105,7 @@ export default function PromotePage() {
         <Link href={`/dashboard/artworks/${id}`} className="am-press shrink-0" aria-label={work.title}>
           {cover
             // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={cover} alt="" className="h-[76px] w-[76px] rounded-card border-outline border-ink object-cover" />
+            ? <img src={cover} alt="" className="h-[76px] w-[76px] border-outline border-ink object-contain" />
             : <span className="block h-[76px] w-[76px] rounded-card border-outline border-ink bg-sunken" />}
         </Link>
         <div className="min-w-0">
@@ -139,7 +139,7 @@ export default function PromotePage() {
                 <Link href={`/dashboard/places?work=${id}`} className="am-press inline-flex h-11 items-center gap-2 rounded-control border-outline border-ink bg-surface px-4 font-ui text-label font-bold text-fg">
                   <MapPin size={16} aria-hidden /> {t("pr.find_wall")}
                 </Link>
-                <button type="button" onClick={() => setAdding(true)} className="am-press inline-flex h-11 items-center gap-2 rounded-control border-outline border-ink bg-mango px-4 font-ui text-label font-bold text-on-mango shadow-hard-1">
+                <button type="button" onClick={() => setAdding(true)} className="am-press inline-flex h-11 items-center gap-2 rounded-control border-outline border-ink bg-surface px-4 font-ui text-label font-bold text-fg">
                   <Plus size={16} aria-hidden /> {t("pr.add_first")}
                 </button>
               </div>
@@ -284,19 +284,22 @@ function Numbers({ d, seen, asks, buy, day }: { d: JourneyData; seen: number; as
           </div>
         ))}
       </div>
+      {/* No bars when there is nothing to draw: an empty chart says nothing. */}
+      {weeks.some(x => x.n) ? (
       <div className="flex flex-col gap-2.5">
-        <p className="font-ui text-body-sm font-bold text-fg">{t("pr.n_weeks")}</p>
-        <div className="grid h-24 grid-cols-6 items-end gap-3.5" aria-hidden>
-          {weeks.map(x => (
-            <div key={x.w} className={cn("rounded-[4px]", x.n && x === top ? "border-outline border-ink bg-mango" : "bg-ink")}
-              style={{ height: `${Math.max(4, Math.round((x.n / max) * 96))}px`, opacity: x.n ? 1 : 0.15 }} />
-          ))}
+          <p className="font-ui text-body-sm font-bold text-fg">{t("pr.n_weeks")}</p>
+          <div className="grid h-24 grid-cols-6 items-end gap-3.5" aria-hidden>
+            {weeks.map(x => (
+              <div key={x.w} className={cn("rounded-[4px]", x.n && x === top ? "border-outline border-ink bg-mango" : "bg-ink")}
+                style={{ height: `${Math.max(4, Math.round((x.n / max) * 96))}px`, opacity: x.n ? 1 : 0.15 }} />
+            ))}
+          </div>
+          <div className="grid grid-cols-6 gap-3.5">
+            {weeks.map(x => <span key={x.w} className="font-ui text-[11px] text-fg-3">{day(x.w)}</span>)}
+          </div>
+          <p className="sr-only">{weeks.map(x => `${day(x.w)}: ${x.n}`).join(", ")}</p>
         </div>
-        <div className="grid grid-cols-6 gap-3.5">
-          {weeks.map(x => <span key={x.w} className="font-ui text-[11px] text-fg-3">{day(x.w)}</span>)}
-        </div>
-        <p className="sr-only">{weeks.map(x => `${day(x.w)}: ${x.n}`).join(", ")}</p>
-      </div>
+      ) : <p className="font-ui text-body-sm text-fg-2">{t("pr.n_weeks_none")}</p>}
       {rows.length > 0 && (
         <div className="flex flex-col">
           <p className="mb-1 font-ui text-body-sm font-bold text-fg">{t("pr.n_from")}</p>

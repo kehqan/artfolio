@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
-  ArrowRightLeft, BadgeDollarSign, Gift, Landmark, PenTool, Printer, Repeat, Scale, ShieldCheck, Wrench,
+  ArrowRightLeft, Banknote, Gift, Landmark, PenTool, Printer, Repeat, Scale, ShieldCheck, Wrench,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Avatar, Badge, Button, ButtonLink, EmptyState, Eyebrow, Heading, Skeleton } from "@/components/ui";
@@ -37,7 +37,7 @@ type Exhibition = { id: string; title: string; venue?: string; gallery_name?: st
 // Same vocabulary and icons as the dashboard passport
 const EVENTS: Record<string, { label: MessageKey; icon: LucideIcon }> = {
   created: { label: "pp.ev_created", icon: PenTool },
-  sold: { label: "pp.ev_sold", icon: BadgeDollarSign },
+  sold: { label: "pp.ev_sold", icon: Banknote },
   transferred: { label: "pp.ev_transferred", icon: ArrowRightLeft },
   exhibited: { label: "pp.ev_exhibited", icon: Landmark },
   restored: { label: "pp.ev_restored", icon: Wrench },

@@ -10,7 +10,7 @@
 //   />
 
 import { useState } from "react";
-import { MessageSquare, X, Send, Sparkles, Check } from "lucide-react";
+import { MessageSquare, MessageSquareText, X, Send, Check } from "lucide-react";
 
 const COLLAB_TEMPLATES = [
   { label: "Interested in collab", body: "Hi! I saw your collab request and I'm very interested. Can we connect?" },
@@ -207,7 +207,7 @@ export default function ContactArtistModal({
                 {/* Quick reply templates */}
                 <div style={{ marginBottom: 12 }}>
                   <div style={{ fontSize: 10, fontWeight: 800, color: "#9B8F7A", textTransform: "uppercase", letterSpacing: ".15em", display: "flex", alignItems: "center", gap: 4, marginBottom: 8 }}>
-                    <Sparkles size={10} /> Quick replies
+                    <MessageSquareText size={10} /> Quick replies
                   </div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                     {templates.map(t => (

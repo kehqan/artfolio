@@ -181,8 +181,8 @@ export function ArtTypeSwitch({ value, onChange }: { value: ArtType; onChange: (
 export function ImageThumb({ src, main, pending, onRemove }: { src: string; main?: boolean; pending?: boolean; onRemove: () => void }) {
   const { t } = useT();
   return (
-    <div className="group relative aspect-square overflow-hidden rounded-control border-hair border-line bg-sunken">
-      <img src={src} alt="" className="h-full w-full object-cover" />
+    <div className="group relative aspect-square overflow-hidden border-hair border-line bg-sunken">
+      <img src={src} alt="" className="h-full w-full object-contain" />
       <button type="button" onClick={onRemove} aria-label={t("add.remove_image")}
         className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-chip border-hair border-line bg-surface text-fg-2 shadow-hard-1 transition-colors hover:border-ink hover:text-fg">
         <X size={14} aria-hidden />
@@ -256,8 +256,8 @@ function MoodboardPicker({ moodboards, linked, onToggle }: { moodboards: Moodboa
                   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
                   on ? "border-ink bg-sunken" : "border-line bg-surface hover:border-line-strong",
                 )}>
-                <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-chip bg-sunken text-fg-3">
-                  {thumb ? <img loading="lazy" decoding="async" src={thumb} alt="" className="h-full w-full object-cover" /> : <Layers size={16} aria-hidden />}
+                <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden bg-sunken text-fg-3">
+                  {thumb ? <img loading="lazy" decoding="async" src={thumb} alt="" className="h-full w-full object-contain" /> : <Layers size={16} aria-hidden />}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-ui text-body-sm font-semibold text-fg">{mb.title}</span>

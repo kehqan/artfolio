@@ -5,6 +5,7 @@
 // your asks, open calls, shows). A mango number on the switch counts what's
 // open for you, so an artist on the survey still sees an offer arrive.
 // Venues and curators keep their side (Looking).
+import { useJourney } from "@/components/journey/JourneyProvider";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Bell, Plus } from "lucide-react";
@@ -76,8 +77,11 @@ function ArtistPlaces({ wish }: { wish: ReturnType<typeof useWish> }) {
   const openCount = walls.length + opened.length;
 
   const [asking, setAsking] = useState<WishPlace | null>(null);
-  const [note, setNote] = useState<{ text: string; undo?: () => void } | null>(null);
-  useEffect(() => { if (!note) return; const id = setTimeout(() => setNote(null), 4500); return () => clearTimeout(id); }, [note]);
+  // The app's one toast (JourneyProvider), not a look of its own.
+  const { toast } = useJourney();
+  const setNote = (n: { text: string; undo?: () => void } | null) => {
+    if (n) toast({ title: n.text, tone: "ok", action: n.undo ? { label: t("common.undo"), onClick: n.undo } : undefined });
+  };
 
   async function onKeep(p: WishPlace, on: boolean) {
     const ok = await keep(p.id, on);
@@ -139,7 +143,7 @@ function ArtistPlaces({ wish }: { wish: ReturnType<typeof useWish> }) {
                     facts={[w.where, w.deadline ? formatDay(w.deadline, locale) : null].filter(Boolean).join(" · ")}
                     pic={w.images[0]
                       // eslint-disable-next-line @next/next/no-img-element
-                      ? <img src={w.images[0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                      ? <img src={w.images[0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
                       : <WallArt seed={w.key} />} sole={openCount === 1} />
                 ))}
               </div>
@@ -183,12 +187,6 @@ function ArtistPlaces({ wish }: { wish: ReturnType<typeof useWish> }) {
         </div>
       )}
 
-      {note && (
-        <div role="status" className="fixed inset-x-4 bottom-[calc(max(var(--tabbar-space,0px),var(--kb,0px))+84px)] z-toast mx-auto flex max-w-[488px] animate-toast-in items-center justify-between gap-3 rounded-card bg-ink px-4 py-3 font-ui text-body-sm font-bold text-on-inverse">
-          <span>{note.text}</span>
-          {note.undo && <button type="button" onClick={note.undo} className="shrink-0 text-mango">{t("common.undo")}</button>}
-        </div>
-      )}
 
       <AskSheet place={asking} userId={userId} open={!!asking} onClose={() => setAsking(null)}
         onAsked={(id, works, pics) => {

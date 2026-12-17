@@ -138,9 +138,9 @@ export function MessageBody({ body, mine, me }: { body: string; mine: boolean; m
           const img = w?.images?.[0];
           return (
             <Link key={i} href={href} className={cn("am-press flex min-w-0 items-center gap-3 rounded-control border-hair p-2 pr-3 no-underline", chip)}>
-              <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-chip bg-sunken text-fg-3">
+              <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden bg-sunken text-fg-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {img ? <img src={img} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <ImageIcon size={18} aria-hidden />}
+                {img ? <img src={img} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" /> : <ImageIcon size={18} aria-hidden />}
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate font-ui text-label font-bold">{title}</span>

@@ -52,7 +52,7 @@ function GuestView({ p }: { p: Page }) {
 
       <main className="mx-auto grid max-w-[1080px] gap-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-12 md:px-6 md:pt-6">
         <div className="md:sticky md:top-6 md:self-start">
-          <Gallery images={w.images || []} alt={w.title} className="aspect-[4/5] md:aspect-square md:rounded-card" />
+          <Gallery images={w.images || []} alt={w.title} className="aspect-[4/5] md:aspect-square" />
         </div>
 
         <div className="flex min-w-0 flex-col gap-6 px-4 md:px-0">

@@ -13,23 +13,26 @@ import { useT } from "@/lib/i18n";
 
 /** Each group's card look (Works and the widget library). */
 export const SHELL: Record<"needs" | "available" | "wall" | "reserved" | "sold" | "studio" | "archived", string> = {
-  needs: "bg-mango-soft border-outline border-ink shadow-hard-1",
-  reserved: "bg-surface border-outline border-ink",
+  // One calm card for every group (round 2 testers: "a bento dashboard, not a
+  // catalogue"). Only Needs is tinted, because it asks for something.
+  needs: "bg-mango-soft border-hair border-line",
+  reserved: "bg-surface border-hair border-line",
   available: "bg-surface border-hair border-line",
   wall: "bg-surface border-hair border-line",
-  sold: "bg-ink text-on-inverse",
-  studio: "bg-page border-2 border-dashed border-line-strong",
-  archived: "bg-sunken",
+  sold: "bg-surface border-hair border-line",
+  studio: "bg-surface border-hair border-line",
+  archived: "bg-surface border-hair border-line",
 };
 
 const kicker = "font-ui text-caption font-bold uppercase tracking-wide";
 
-export function Pic({ src, className }: { src?: string | null; className?: string }) {
+/** A work's picture, whole: never cropped, square corners, on a quiet mat. */
+export function Pic({ src, className, style }: { src?: string | null; className?: string; style?: React.CSSProperties }) {
   return (
-    <span data-thumb="" className={cn("block shrink-0 overflow-hidden border-hair border-line bg-sunken", className)}>
+    <span data-thumb="" style={style} className={cn("block shrink-0 overflow-hidden bg-sunken", className)}>
       {src
         // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={src} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+        ? <img src={src} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
         : <span className="grid h-full w-full place-items-center text-fg-3"><ImageIcon size={16} aria-hidden /></span>}
     </span>
   );
@@ -56,7 +59,7 @@ export function NeedsFace({ n, miss, pics }: { n: number; miss: Partial<Record<C
       <span className={cn(kicker, "text-fg-2")}>{t("works.g.needs")} · {n}</span>
       <span className="flex items-center gap-3">
         <span aria-hidden className="relative flex shrink-0">
-          {pics.slice(0, 3).map((p, i) => <Pic key={i} src={p} className={cn("h-[54px] w-11 rounded-chip ring-2 ring-surface", i > 0 && "-ml-[18px]")} />)}
+          {pics.slice(0, 3).map((p, i) => <Pic key={i} src={p} className={cn("h-[54px] w-11 ring-2 ring-mango-soft", i > 0 && "-ml-[18px]")} />)}
           {n > 3 && <span className="absolute -bottom-1.5 -right-1.5 rounded-pill bg-ink px-1.5 font-ui text-caption font-bold text-on-inverse">+{n - 3}</span>}
         </span>
         <span className="font-display text-h2 leading-none text-fg">{tn("works.w.needs_head", n)}</span>
@@ -97,7 +100,7 @@ export function ChecklistCard({ id, title, img, checks }: { id: string; title: s
   return (
     <div className="flex flex-col gap-2.5 rounded-card border-outline border-ink bg-mango-soft p-3.5">
       <Link href={`/dashboard/artworks/${id}`} className="flex items-center gap-3">
-        <Pic src={img} className="h-[60px] w-12 rounded-control" />
+        <Pic src={img} className="h-[60px] w-12" />
         <span className="flex min-w-0 flex-col">
           <span className="truncate font-ui text-body font-bold text-fg">{title}</span>
           <span className="font-ui text-body-sm text-fg-2">{blocking.length ? tn("works.c.blocks", blocking.length) : t("works.c.ready")}</span>
@@ -127,7 +130,7 @@ export function DotRow({ title, img, checks, open, onToggle }: { title: string; 
   return (
     <button type="button" onClick={onToggle} aria-expanded={open}
       className="am-press flex w-full items-center gap-2.5 rounded-control bg-surface p-2 text-left">
-      <Pic src={img} className="h-[46px] w-[38px] rounded-chip" />
+      <Pic src={img} className="h-[46px] w-[38px]" />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="truncate font-ui text-label font-bold text-fg">{title}</span>
         <span className="flex items-center gap-1">
@@ -172,61 +175,59 @@ export function HoldRing({ hours, size = 58, className }: { hours: number | null
 
 export type Hold = { id: string; title: string; img: string | null; price: string | null; hours: number | null; claimed: boolean };
 
+/** A row of the group's works, whole and in proportion, so the art is
+ *  visible even when the group is folded. */
+export function Strip({ pics, max = 6 }: { pics: (string | null | ShelfPic)[]; max?: number }) {
+  const list = pics.slice(0, max).map(p => (typeof p === "string" || p == null ? { src: p } as ShelfPic : p));
+  if (!list.length) return null;
+  return (
+    <span aria-hidden data-strip="" className="flex h-16 items-end gap-2 overflow-hidden">
+      {list.map((p, i) => {
+        const r = p.w && p.h ? Math.max(0.5, Math.min(2, p.w / p.h)) : 0.8;
+        return <Pic key={i} src={p.src} className="h-16" style={{ width: Math.round(64 * r) }} />;
+      })}
+    </span>
+  );
+}
+
+function Head({ k, n, tone }: { k: string; n: number; tone?: string }) {
+  return <span className={cn(kicker, "pr-6", tone || "text-fg-3")}>{k} · {n}</span>;
+}
+
 export function ReservedFace({ holds }: { holds: Hold[] }) {
   const { t } = useT();
   const h = holds[0];
   if (!h) return null;
+  const left = h.claimed || h.hours == null ? null : Math.max(0, Math.round(h.hours));
   return (
-    <span className="relative flex flex-col">
-      <span className="flex items-center gap-3 pb-3.5">
-        <Pic src={h.img} className="h-[68px] w-14 rounded-control" />
+    <span className="flex flex-col gap-2.5">
+      <Head k={t("works.g.reserved")} n={holds.length} />
+      <span className="flex items-center gap-3">
+        <Pic src={h.img} className="h-[68px] w-14" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className={cn(kicker, "text-fg-3")}>{t("works.g.reserved")} · {holds.length}</span>
           <span className="truncate font-ui text-body font-bold text-fg">{h.title}</span>
-          <span className="truncate font-ui text-body-sm text-fg-2">{[h.price, t("works.g.reserved_sub").toLowerCase()].filter(Boolean).join(" · ")}</span>
+          <span className="truncate font-ui text-body-sm text-fg-2">{[h.price, h.claimed ? t("works.w.says_paid") : left != null ? t("works.w.held_h", { h: left }) : t("works.w.waiting_pay")].filter(Boolean).join(" · ")}</span>
+          <span className="font-ui text-body-sm font-bold text-fg underline decoration-mango decoration-2 underline-offset-4">{t("works.w.in_sales")}</span>
         </span>
-        <HoldRing hours={h.claimed ? null : h.hours} className="mr-5" />
-      </span>
-      <span aria-hidden className="border-t-2 border-dashed border-line-strong" />
-      <span className="flex items-center justify-between gap-2 pt-2.5 font-ui text-body-sm">
-        <span className="text-fg-2">{h.claimed ? t("works.w.says_paid") : t("works.w.waiting_pay")}</span>
-        <span className="font-bold text-fg underline decoration-mango decoration-2 underline-offset-4">{t("works.w.in_sales")}</span>
       </span>
     </span>
   );
 }
 
-/** Ticket notches on the card's edges (the card itself draws the border). */
-export function Notches() {
-  return (
-    <>
-      <span aria-hidden className="pointer-events-none absolute -left-[9px] top-[94px] h-4 w-4 rounded-pill border-outline border-ink bg-page [clip-path:inset(0_0_0_50%)]" />
-      <span aria-hidden className="pointer-events-none absolute -right-[9px] top-[94px] h-4 w-4 rounded-pill border-outline border-ink bg-page [clip-path:inset(0_50%_0_0)]" />
-    </>
-  );
-}
+/** Kept for the widget library; no ticket notches any more. */
+export function Notches() { return null; }
 
-// ── Available: a shelf ──────────────────────────────────────────────
+// ── Available ───────────────────────────────────────────────────────
 
 export type ShelfPic = { src: string | null; w?: number | null; h?: number | null };
 
-export function ShelfFace({ n, total, min, max, pics }: { n: number; total: string | null; min: string | null; max: string | null; pics: ShelfPic[] }) {
+export function ShelfFace({ n, min, max, pics }: { n: number; total?: string | null; min: string | null; max: string | null; pics: ShelfPic[] }) {
   const { t } = useT();
   return (
     <span className="flex flex-col gap-2.5">
-      <span className="flex items-baseline justify-between gap-2 pr-6">
-        <span className={cn(kicker, "text-fg-3")}>{t("works.g.available_sub")} · {n}</span>
-        <span className="font-ui text-caption font-bold text-ok">● {t("works.w.all_set")}</span>
-      </span>
-      {total && <span className="flex items-baseline gap-2"><span className="font-display text-[36px] font-extrabold leading-none text-fg">{total}</span><span className="font-ui text-body-sm text-fg-2">{t("works.w.on_offer")}</span></span>}
-      <span aria-hidden className="flex h-24 items-end gap-2.5 overflow-hidden border-b-[3px] border-ink px-2 pt-1.5">
-        {pics.slice(0, 5).map((p, i) => {
-          const r = p.w && p.h ? p.w / p.h : 0.8;
-          const hh = Math.round(Math.max(52, Math.min(84, 66 / Math.sqrt(r))));
-          return <span key={i} style={{ height: hh, width: Math.round(hh * Math.max(0.6, Math.min(1.5, r))) }} className="block shrink-0"><Pic src={p.src} className="h-full w-full rounded-chip shadow-[2px_2px_0_rgba(17,17,16,.15)]" /></span>;
-        })}
-      </span>
-      {min && max && min !== max && <span className="flex justify-between px-1.5 font-ui text-caption text-fg-3"><span>{t("works.w.from", { p: min })}</span><span>{t("works.w.up_to", { p: max })}</span></span>}
+      <Head k={t("works.g.available_sub")} n={n} />
+      {min && <span className="font-ui text-body text-fg">{max && max !== min ? t("works.w.range", { a: min, b: max }) : min}</span>}
+      <Strip pics={pics} />
     </span>
   );
 }
@@ -235,66 +236,43 @@ export function ShelfFace({ n, total, min, max, pics }: { n: number; total: stri
 
 export function WallFace({ n, place, places, scans, pics }: { n: number; place: string; places: number; scans: number | null; pics: (string | null)[] }) {
   const { t, tn } = useT();
-  const lift = ["-mt-2", "-mt-3.5", "-mt-1.5"];
   return (
-    <span className="flex flex-col gap-2">
-      <span className={cn(kicker, "text-fg-3")}>{t("works.g.wall")} · {n}</span>
-      <span aria-hidden className="relative flex h-[74px] items-center justify-center gap-2.5 rounded-control bg-[#F4EEDF]">
-        {pics.slice(0, 3).map((p, i) => <Pic key={i} src={p} className={cn("h-[34px] w-7 rounded-[3px] border-2 border-ink", lift[i])} />)}
-        <span className="absolute inset-x-2 bottom-2.5 h-0.5 bg-line-strong" />
+    <span className="flex flex-col gap-2.5">
+      <Head k={t("works.g.wall")} n={n} />
+      <span className="flex flex-col">
+        <span className="truncate font-ui text-body font-bold text-fg">{place}{places > 1 ? ` +${places - 1}` : ""}</span>
+        {scans != null && <span className="font-ui text-body-sm text-fg-2">{tn("works.w.scans_week", scans)}</span>}
       </span>
-      <span className="truncate font-ui text-body font-bold text-fg">{place}{places > 1 ? ` +${places - 1}` : ""}</span>
-      {scans != null && <span className="font-ui text-body-sm text-fg-2"><b className="font-display text-[22px] font-extrabold text-fg">{scans}</b> {tn("works.w.scans_week", scans).replace(/^\d+\s*/, "")}</span>}
+      <Strip pics={pics} />
     </span>
   );
 }
 
-// ── Sold: the year in Kč, a bar per month ───────────────────────────
+// ── Sold: the year in words ─────────────────────────────────────────
 
-export function SoldFace({ n, sum, months, last }: { n: number; sum: string | null; months: number[]; last: string | null }) {
-  const { t, locale } = useT();
-  const max = Math.max(1, ...months);
-  const now = new Date().getMonth();
+export function SoldFace({ n, sum, last, pics }: { n: number; sum: string | null; months?: number[]; last: string | null; pics?: (string | null)[] }) {
+  const { t } = useT();
   return (
-    <span className="flex flex-col gap-2">
-      <span className={cn(kicker, "text-line-strong")}>{t("works.g.sold")} · {n}</span>
-      {sum ? <span className="font-display text-[30px] font-extrabold leading-none text-mango">{sum}</span> : <span className="font-display text-h3 leading-none text-on-inverse">{t("works.w.none_year")}</span>}
-      {sum && <span className="font-ui text-body-sm text-line">{t("works.w.this_year")}</span>}
-      <span role="img" aria-label={t("works.w.months_aria")} className="flex h-10 items-end gap-1">
-        {months.map((m, i) => <i key={i} className={cn("block flex-1 rounded-[2px]", m ? "bg-mango" : "bg-fg-2", i > now && "opacity-40")}
-          style={{ height: m ? Math.max(8, Math.round((m / max) * 40)) : 4 }} title={new Date(2026, i, 1).toLocaleDateString(locale === "cs" ? "cs-CZ" : "en-GB", { month: "short" })} />)}
+    <span className="flex flex-col gap-2.5">
+      <Head k={t("works.g.sold")} n={n} />
+      <span className="flex flex-col">
+        <span className="font-ui text-body text-fg">{sum ? t("works.w.sold_year", { sum }) : t("works.w.none_year")}</span>
+        {last && <span className="truncate font-ui text-body-sm text-fg-2">{last}</span>}
       </span>
-      {last && <span className="truncate font-ui text-caption text-line-strong">{last}</span>}
+      {pics && <Strip pics={pics} />}
     </span>
   );
 }
 
-// ── In the studio: Idea → Working → Ready ───────────────────────────
+// ── In the studio ───────────────────────────────────────────────────
 
 export function StudioFace({ ideas, working, pics }: { ideas: number; working: number; pics: (string | null)[] }) {
   const { t } = useT();
-  const dash = <span aria-hidden className="mb-6 h-0.5 flex-1 bg-[repeating-linear-gradient(90deg,var(--color-fg-3)_0_6px,transparent_6px_11px)]" />;
   return (
-    <span className="flex flex-col gap-3">
-      <span className={cn(kicker, "text-fg-3")}>{t("works.g.studio")} · {ideas + working}</span>
-      <span className="flex items-center">
-        <span className="flex w-[84px] flex-col items-center gap-1.5">
-          <span aria-hidden className="grid h-[52px] w-11 place-items-center rounded-chip border-2 border-dashed border-fg-3 font-display text-[22px] font-extrabold text-fg-3">?</span>
-          <span className="font-ui text-caption font-bold text-fg">{t("works.w.idea")} · {ideas}</span>
-        </span>
-        {dash}
-        <span className="flex w-24 flex-col items-center gap-1.5">
-          <span aria-hidden className="flex gap-1">
-            {(pics.length ? pics.slice(0, 2) : [null]).map((p, i) => <Pic key={i} src={p} className="h-[52px] w-[38px] rounded-chip border-2 border-dashed !border-fg-3 opacity-75" />)}
-          </span>
-          <span className="font-ui text-caption font-bold text-fg">{t("works.w.working")} · {working}</span>
-        </span>
-        {dash}
-        <span className="flex w-[70px] flex-col items-center gap-1.5">
-          <span aria-hidden className="grid h-[52px] w-11 place-items-center rounded-chip border-2 border-ok bg-ok-well text-ok"><Check size={20} strokeWidth={3} /></span>
-          <span className="font-ui text-caption font-bold text-fg">{t("works.w.ready")}</span>
-        </span>
-      </span>
+    <span className="flex flex-col gap-2.5">
+      <Head k={t("works.g.studio")} n={ideas + working} />
+      <span className="font-ui text-body text-fg">{[ideas ? `${t("works.w.idea")} · ${ideas}` : null, working ? `${t("works.w.working")} · ${working}` : null].filter(Boolean).join("   ")}</span>
+      <Strip pics={pics} />
     </span>
   );
 }
@@ -307,8 +285,8 @@ export function ArchivedFace({ n, pics }: { n: number; pics: (string | null)[] }
     <span className="flex items-center gap-3">
       <Archive size={20} aria-hidden className="shrink-0 text-fg-3" />
       <span className="min-w-0 flex-1 font-ui text-body"><b className="text-fg">{t("works.g.archived")}</b> <span className="text-fg-3">{n} · {t("works.g.archived_sub").toLowerCase()}</span></span>
-      <span aria-hidden className="flex">
-        {pics.slice(0, 2).map((p, i) => <Pic key={i} src={p} className={cn("h-[26px] w-[22px] rounded-[4px] opacity-60 grayscale", i > 0 && "-ml-2")} />)}
+      <span aria-hidden className="flex gap-1">
+        {pics.slice(0, 2).map((p, i) => <Pic key={i} src={p} className="h-[30px] w-6" />)}
       </span>
     </span>
   );
@@ -316,15 +294,16 @@ export function ArchivedFace({ n, pics }: { n: number; pics: (string | null)[] }
 
 // ── Tile extras (what each mini widget adds to a work's picture) ────
 
+/** Under a work, never on it (no stickers on the art). */
 export function PriceTag({ price }: { price: string }) {
-  return <span className="absolute -right-1.5 top-2.5 rotate-3 rounded-chip border-2 border-ink bg-mango px-1.5 py-0.5 font-ui text-caption font-bold text-on-mango">{price}</span>;
+  return <span className="font-ui text-caption font-bold text-fg">{price}</span>;
 }
 export function ScanBadge({ n }: { n: number }) {
-  return <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-pill bg-surface px-2 py-0.5 font-ui text-caption font-bold text-fg"><QrCode size={12} aria-hidden />{n}</span>;
+  return <span className="inline-flex items-center gap-1 font-ui text-caption text-fg-2"><QrCode size={12} aria-hidden />{n}</span>;
 }
 export function SoldStamp() {
   const { t } = useT();
-  return <span className="absolute left-1.5 top-2 -rotate-6 rounded-[4px] bg-mango px-2 font-display text-[16px] font-extrabold uppercase tracking-wider text-on-mango">{t("works.w.stamp")}</span>;
+  return <span className="font-ui text-caption font-bold uppercase tracking-wide text-fg-2">{t("works.g.sold")}</span>;
 }
 export function CertChip({ number }: { number: string }) {
   return <span className="inline-flex w-fit items-center gap-1 rounded-pill border-[1.5px] border-ink px-2 py-px font-ui text-[11px] font-bold text-fg"><Check size={11} strokeWidth={3} aria-hidden />{number}</span>;

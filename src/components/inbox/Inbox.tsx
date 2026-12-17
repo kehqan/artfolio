@@ -12,7 +12,7 @@ import { formatAgo, formatTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { fetchJson, forget, timeoutSignal } from "@/lib/fetch-json";
 import { keep, peek, useKept } from "@/lib/kept";
-import { ArrowLeft, Archive, ArchiveRestore, Ban, Check, CheckCheck, ChevronRight, Flag, MessageSquare, Send, Sparkles } from "lucide-react";
+import { ArrowLeft, Archive, ArchiveRestore, Ban, Check, CheckCheck, ChevronRight, Flag, MessageSquare, MessageSquareText, Send } from "lucide-react";
 import { BlockDialog, reportPersonHref } from "@/components/BlockDialog";
 import Link from "next/link";
 import { Avatar, Badge, Button, ButtonLink, Chip, EmptyState, Menu, NeverEmpty, SearchField, Skeleton, Tabs, cn } from "@/components/ui";
@@ -404,7 +404,7 @@ function ChatsView({ top, fab }: { top?: React.ReactNode; fab?: React.ReactNode 
                       <li key={m.id} className="flex flex-col">
                         {newDay && <span className="my-3 self-center font-ui text-caption font-semibold text-fg-3">{dayLabel(m.created_at)}</span>}
                         <div className={cn("flex min-w-0 max-w-[85%] flex-col md:max-w-[78%]", mine ? "items-end self-end" : "items-start self-start")}>
-                          {m.template_key && m.template_key !== "deal" && <span className="mb-0.5 inline-flex items-center gap-1 font-ui text-caption text-fg-3"><Sparkles size={11} aria-hidden /> {t("inbox.quick_reply")}</span>}
+                          {m.template_key && m.template_key !== "deal" && <span className="mb-0.5 inline-flex items-center gap-1 font-ui text-caption text-fg-3"><MessageSquareText size={11} aria-hidden /> {t("inbox.quick_reply")}</span>}
                           <div className={cn("min-w-0 max-w-full rounded-card border-outline px-3.5 py-2 font-ui text-body [overflow-wrap:anywhere]",
                             mine ? "border-ink bg-mango text-on-mango" : "border-line bg-surface text-fg")}>
                             <MessageBody body={m.body} mine={mine} me={myId} />
@@ -441,7 +441,7 @@ function ChatsView({ top, fab }: { top?: React.ReactNode; fab?: React.ReactNode 
               <button type="button" aria-label={t("inbox.quick_replies")} aria-pressed={showQuick} onClick={() => setShowQuick(v => !v)}
                 className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-pill transition-colors duration-fast",
                   showQuick ? "bg-inverse text-on-inverse" : "text-fg-2 hover:bg-sunken hover:text-fg")}>
-                <Sparkles size={18} aria-hidden />
+                <MessageSquareText size={18} aria-hidden />
               </button>
               <textarea ref={inputRef} value={input} rows={1} aria-label={t("inbox.message")}
                 onChange={e => { setInput(e.target.value); e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 140) + "px"; }}

@@ -43,9 +43,9 @@ function Card({ eyebrow, title, line, primary, secondary, image, icon, progress,
       className={cn(motion, "flex h-full w-full flex-col gap-5 rounded-card border-outline border-ink bg-surface p-5 shadow-hard-2 sm:p-6")}>
       <div className="flex items-start gap-4">
         {image !== undefined ? (
-          <span className="h-[88px] w-[72px] shrink-0 overflow-hidden rounded-control border-hair border-line bg-sunken">
+          <span className="h-[88px] w-[72px] shrink-0 overflow-hidden border-hair border-line bg-sunken">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {image && <img loading="lazy" decoding="async" src={image} alt="" className="h-full w-full object-cover" />}
+            {image && <img loading="lazy" decoding="async" src={image} alt="" className="h-full w-full object-contain" />}
           </span>
         ) : icon ? (
           <span aria-hidden className="grid h-14 w-14 shrink-0 place-items-center rounded-control bg-mango-soft text-fg">{icon}</span>

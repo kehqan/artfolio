@@ -696,9 +696,9 @@ function Camera({ photos, onShot, onPick, onFail, onNext, busy, onClose }: {
       <div className="grid grid-cols-3 items-center px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-6">
         <span className="flex items-center gap-2">
           {last && (
-            <span className="relative h-14 w-14 overflow-hidden rounded-control border-2 border-white">
+            <span className="relative h-14 w-14 overflow-hidden border-2 border-white">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={last.preview} alt="" className="h-full w-full object-cover" />
+              <img src={last.preview} alt="" className="h-full w-full object-contain" />
               <span className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-pill bg-mango px-1 font-ui text-caption font-bold text-on-mango">{photos.length}</span>
             </span>
           )}

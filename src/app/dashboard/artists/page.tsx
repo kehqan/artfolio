@@ -152,10 +152,10 @@ export default function ArtistsTab() {
                 <li key={x.id} className="w-[264px] shrink-0 snap-start">
                   <button type="button" onClick={() => { setHanding(false); setAskOpen(x); }}
                     className="am-press flex h-full w-full flex-col gap-3 rounded-card border-hair border-line bg-surface p-3 text-left hover:border-ink">
-                    <span className="grid h-24 grid-cols-3 gap-1 overflow-hidden rounded-control bg-sunken">
+                    <span className="grid h-24 grid-cols-3 gap-1 overflow-hidden bg-sunken">
                       {pics.map((src, i) => (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img key={i} src={src} alt="" loading="lazy" decoding="async" className={cn("h-full w-full object-cover", pics.length === 1 && "col-span-3", pics.length === 2 && i === 0 && "col-span-2")} />
+                        <img key={i} src={src} alt="" loading="lazy" decoding="async" className={cn("h-full w-full object-contain", pics.length === 1 && "col-span-3", pics.length === 2 && i === 0 && "col-span-2")} />
                       ))}
                     </span>
                     <span className="flex min-w-0 flex-col gap-0.5">
@@ -185,9 +185,9 @@ export default function ArtistsTab() {
           {shown.map(w => (
             <li key={w.id}>
               <button type="button" onClick={() => { setHanding(false); setOpen(w); }} className="am-press flex w-full flex-col gap-1.5 text-left">
-                <span className="relative block aspect-[4/5] overflow-hidden rounded-control bg-sunken">
+                <span className="relative block aspect-[4/5] overflow-hidden bg-sunken">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={w.images![0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                  <img src={w.images![0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
                   {w.near && <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-pill bg-surface/90 px-2 py-0.5 font-ui text-caption font-semibold text-fg"><MapPin size={11} aria-hidden />{t("art.near")}</span>}
                 </span>
                 <span className="truncate font-ui text-label font-semibold text-fg">{w.title}</span>
@@ -257,9 +257,9 @@ export default function ArtistsTab() {
               <ul className="grid grid-cols-3 gap-2">
                 {postWorks(askItem).map(w => (
                   <li key={w.id} className="flex flex-col gap-1">
-                    <span className="block aspect-[4/5] overflow-hidden rounded-control bg-sunken">
+                    <span className="block aspect-[4/5] overflow-hidden bg-sunken">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={w.images?.[0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                      <img src={w.images?.[0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
                     </span>
                     <span className="truncate font-ui text-caption font-semibold text-fg">{w.title}</span>
                   </li>

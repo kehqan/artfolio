@@ -158,10 +158,10 @@ export default function ProjectPage() {
           {picked.map(w => (
             <li key={`${w.deal.id}-${w.id}`}>
               <button type="button" onClick={() => setOpenWork(w)} className="am-press flex w-full flex-col items-center gap-1.5">
-                <span className="relative block aspect-square w-full overflow-hidden rounded-control bg-sunken">
+                <span className="relative block aspect-square w-full overflow-hidden bg-sunken">
                   {w.images?.[0]
                     // eslint-disable-next-line @next/next/no-img-element
-                    ? <img src={w.images[0]} alt={w.title} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                    ? <img src={w.images[0]} alt={w.title} loading="lazy" decoding="async" className="h-full w-full object-contain" />
                     : <ImageOff size={20} aria-hidden className="absolute inset-0 m-auto text-fg-3" />}
                   {w.step === "signed" && <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-pill bg-ink text-on-inverse"><Check size={12} aria-hidden /></span>}
                 </span>
@@ -221,10 +221,10 @@ export default function ProjectPage() {
             {offers.map(d => (
               <li key={d.id}>
                 <Link href={dealLink(d.id)} className="am-press flex items-center gap-3 py-3">
-                  <span className="relative block h-14 w-14 shrink-0 overflow-hidden rounded-control bg-sunken">
+                  <span className="relative block h-14 w-14 shrink-0 overflow-hidden bg-sunken">
                     {d.works[0]?.images?.[0]
                       // eslint-disable-next-line @next/next/no-img-element
-                      ? <img src={d.works[0].images[0]} alt="" className="h-full w-full object-cover" />
+                      ? <img src={d.works[0].images[0]} alt="" className="h-full w-full object-contain" />
                       : <ImageOff size={18} aria-hidden className="absolute inset-0 m-auto text-fg-3" />}
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">

@@ -62,7 +62,7 @@ function View({ data, work: w, journey = [] }: { data: SiteData; work: SiteWork;
 
       <main className="mx-auto grid max-w-[1080px] gap-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-12 md:px-6 md:pt-6">
         <div className="am-push-in md:sticky md:top-6 md:self-start">
-          <Gallery images={w.images || []} alt={w.title} className="aspect-[4/5] md:aspect-square md:rounded-card" />
+          <Gallery images={w.images || []} alt={w.title} className="aspect-[4/5] md:aspect-square" />
         </div>
 
         <div className="flex min-w-0 flex-col gap-6 px-4 md:px-0">
@@ -111,7 +111,7 @@ function View({ data, work: w, journey = [] }: { data: SiteData; work: SiteWork;
                 {more.map(m => (
                   <li key={m.id}>
                     <Link href={`${site}/${m.id}`} className="am-press flex flex-col gap-1">
-                      <Mat src={m.images?.[0]} alt={m.title} className="aspect-square w-full rounded-control" pad="p-1" />
+                      <Mat src={m.images?.[0]} alt={m.title} className="aspect-square w-full" pad="p-1" />
                       <span className="truncate font-ui text-caption font-semibold text-fg">{m.title}</span>
                       {!isSoldWork(m) && m.price != null && m.sale_method !== "not_for_sale" && m.sale_method !== "price_on_request" && (
                         <span className="-mt-1 font-ui text-caption tabular-nums text-fg-3">{formatMoney(m.price, m.currency)}</span>

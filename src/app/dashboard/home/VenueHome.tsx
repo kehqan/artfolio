@@ -104,9 +104,9 @@ export function VenueHome() {
             {hanging.slice(0, 4).map(w => (
               <li key={w.id}>
                 <Link href={`/artwork/${w.id}/passport`} className="am-press flex flex-col gap-1.5">
-                  <span className="block aspect-[4/5] overflow-hidden rounded-control border-hair border-line bg-sunken">
+                  <span className="block aspect-[4/5] overflow-hidden border-hair border-line bg-sunken">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {w.image ? <img src={w.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                    {w.image ? <img src={w.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
                       : <span className="grid h-full place-items-center text-fg-3"><ImageIcon size={20} aria-hidden /></span>}
                   </span>
                   <span className="truncate font-ui text-label font-semibold text-fg">{w.title}</span>

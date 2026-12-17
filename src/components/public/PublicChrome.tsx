@@ -101,7 +101,8 @@ export function PublicFooter() {
 /** Artwork on a mat: never cropped, never covered. Give it a size or aspect via className. */
 export function Mat({ src, alt, className, pad = "p-3" }: { src?: string | null; alt: string; className?: string; pad?: string }) {
   return (
-    <div className={cn("relative overflow-hidden bg-sunken", className)}>
+    // Square corners always: a work is a rectangle (callers' rounded-* dropped).
+    <div className={cn("relative overflow-hidden bg-sunken", className?.split(/\s+/).filter(c => !/^(\w+:)?rounded/.test(c)).join(" "))}>
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt={alt} loading="lazy" className={cn("absolute inset-0 h-full w-full object-contain", pad)} />

@@ -109,9 +109,9 @@ export default function PlacePage() {
                   <li key={`${w.artwork_id}-${i}`} title={[w.title, w.artist_name].filter(Boolean).join(" · ")}
                     className={cn("bg-[#3A332A] p-[3px] shadow-[0_2px_4px_rgba(0,0,0,.18)]", w.mine && "outline outline-[3px] outline-offset-2 outline-mango")}>
                     {w.artist_username
-                      ? <Link href={`/${w.artist_username}`}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={w.image} alt={w.title} loading="lazy" decoding="async" className={cn("block object-cover", i % 3 === 0 ? "h-24 w-[76px]" : i % 3 === 1 ? "h-[70px] w-[88px]" : "h-20 w-16")} /></Link>
+                      ? <Link href={`/${w.artist_username}`}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={w.image} alt={w.title} loading="lazy" decoding="async" className={cn("block object-contain", i % 3 === 0 ? "h-24 w-[76px]" : i % 3 === 1 ? "h-[70px] w-[88px]" : "h-20 w-16")} /></Link>
                       // eslint-disable-next-line @next/next/no-img-element
-                      : <img src={w.image} alt={w.title} loading="lazy" decoding="async" className={cn("block object-cover", i % 3 === 0 ? "h-24 w-[76px]" : i % 3 === 1 ? "h-[70px] w-[88px]" : "h-20 w-16")} />}
+                      : <img src={w.image} alt={w.title} loading="lazy" decoding="async" className={cn("block object-contain", i % 3 === 0 ? "h-24 w-[76px]" : i % 3 === 1 ? "h-[70px] w-[88px]" : "h-20 w-16")} />}
                   </li>
                 ))}
               </ul>
@@ -178,7 +178,7 @@ export default function PlacePage() {
             {wall && wall.length > 0 && (
               <span className="flex gap-1.5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {wall.slice(0, 5).map((w, i) => <img key={i} src={w.image} alt="" className="h-16 w-[52px] rounded-[4px] object-cover" />)}
+                {wall.slice(0, 5).map((w, i) => <img key={i} src={w.image} alt="" className="h-16 w-[52px] object-contain" />)}
               </span>
             )}
           </div>

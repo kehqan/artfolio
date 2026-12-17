@@ -95,9 +95,9 @@ export function TurnStack({ items }: { items: Todo[] }) {
             {items.map(it => (
               <Row key={it.key} title={it.row.title} sub={it.row.sub}
                 lead={it.row.image !== undefined
-                  ? <span className="block h-12 w-10 overflow-hidden rounded-control border-hair border-line bg-sunken">
+                  ? <span className="block h-12 w-10 overflow-hidden border-hair border-line bg-sunken">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {it.row.image && <img src={it.row.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+                      {it.row.image && <img src={it.row.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />}
                     </span>
                   : <span aria-hidden className="grid h-10 w-10 place-items-center rounded-control bg-mango-soft text-fg">{it.row.icon}</span>}
                 {...(it.row.href ? { href: it.row.href } : { onClick: () => { setAll(false); it.row.onClick?.(); } })} />

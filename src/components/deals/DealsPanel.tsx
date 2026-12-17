@@ -11,13 +11,15 @@ import { createClient } from "@/lib/supabase/client";
 import { Alert, Avatar, Badge, Button, ButtonLink, Chip, EmptyState, Skeleton, cn } from "@/components/ui";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { Hint } from "@/components/journey/Hint";
+import { TakeBackSheet } from "@/components/deals/TakeBackSheet";
 import { AgreementSheet } from "./AgreementSheet";
 import { type DealView, STEPS, headline, isClosed, loadDeals, needsMe, nextLine, setStatus, stepIndex } from "@/lib/deals";
 import { workLine } from "@/lib/places";
 import { useKept, useRefresh } from "@/lib/kept";
 
 type Filter = "needs" | "waiting" | "done";
-const STEP_KEYS = ["dl.step_offered", "dl.step_interested", "dl.step_agreement", "dl.step_done"] as const;
+// The same four step names as the deal page and the Inbox pins.
+const STEP_KEYS = ["deal.step.offered", "deal.step.interested", "deal.step.agreement", "deal.step.signed"] as const;
 
 const ago = (iso: string) => {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -41,6 +43,7 @@ export function DealsPanel({ onOpenChat, onCount }: { onOpenChat: (conversationI
   const [focus, setFocus] = useState<string | null>(null);
   const [setupMissing, setSetupMissing] = useState(false);
   const [agreeing, setAgreeing] = useState<DealView | null>(null);
+  const [takingBack, setTakingBack] = useState<DealView | null>(null);
   const [filled, setFilled] = useState<Record<string, boolean>>({});
   const focused = useRef<HTMLLIElement | null>(null);
   const { toast, later } = useJourney();
@@ -187,7 +190,7 @@ export function DealsPanel({ onOpenChat, onCount }: { onOpenChat: (conversationI
           description={venue
             ? t("dp.none_venue")
             : t("dp.none_artist")}
-          action={<ButtonLink variant="secondary" href="/dashboard/looking">{venue ? t("dp.find_artists") : t("dp.see_looking")}</ButtonLink>}
+          action={<ButtonLink variant="secondary" href={venue ? "/dashboard/looking" : "/dashboard/places?tab=open"}>{venue ? t("dp.find_artists") : t("dp.see_looking")}</ButtonLink>}
         />
       </div>
     );
@@ -222,7 +225,7 @@ export function DealsPanel({ onOpenChat, onCount }: { onOpenChat: (conversationI
               <DealCard key={d.id} d={d} me={me!} busy={busy === d.id} yourTurn={mineToDo(d)} focused={focus === d.id} liRef={focus === d.id ? focused : undefined}
                 signed={d.contract_id ? !!signedByMe[d.contract_id] : false}
                 agreementCancelled={!!(d.contract_id && cancelled[d.contract_id])}
-                onMove={s => (s === "interested" ? interested(d) : close(d, s))}
+                onMove={s => (s === "interested" ? interested(d) : s === "withdrawn" ? setTakingBack(d) : close(d, s))}
                 onAgree={() => setAgreeing(d)} filled={!!(d.pool_request_id && filled[d.pool_request_id])} onFill={() => fillPost(d)}
                 onChat={() => d.conversation_id && onOpenChat(d.conversation_id)} />
             ))}
@@ -245,6 +248,8 @@ export function DealsPanel({ onOpenChat, onCount }: { onOpenChat: (conversationI
         )}
       </div>
 
+      <TakeBackSheet open={!!takingBack} who={takingBack?.other?.full_name || t("dp.venue")} title={takingBack?.works?.[0]?.title || t("works.untitled")}
+        onClose={() => setTakingBack(null)} onConfirm={() => { if (takingBack) close(takingBack, "withdrawn"); }} />
       {me && <AgreementSheet deal={agreeing} me={me} onClose={() => setAgreeing(null)} onSent={() => { reload(me); setFilter("waiting"); }} />}
     </div>
   );

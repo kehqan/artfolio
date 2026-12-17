@@ -109,7 +109,7 @@ function Calls({ data, site, preview }: { data: SiteData; site: SiteConfig; prev
                 {facts.map(f => <li key={f as string} className="rounded-pill bg-[var(--site-tint)] px-3 py-1 font-ui text-body-sm text-fg">{f}</li>)}
               </ul>
             )}
-            <Link href={preview ? "#" : "/dashboard/looking"} className="mt-auto inline-flex h-11 items-center gap-2 self-start rounded-pill bg-[var(--site-accent)] px-5 font-ui text-label font-semibold text-[var(--site-on)] transition hover:opacity-90">
+            <Link href={preview ? "#" : "/dashboard/places?tab=open"} className="mt-auto inline-flex h-11 items-center gap-2 self-start rounded-pill bg-[var(--site-accent)] px-5 font-ui text-label font-semibold text-[var(--site-on)] transition hover:opacity-90">
               {t("vsec.offer")} <ArrowRight size={16} aria-hidden />
             </Link>
           </article>

@@ -10,21 +10,27 @@ import type { WishPlace } from "@/lib/wish";
 import { PlacePic } from "./Wish";
 
 /** One open wall: their wall, Open now, one line of facts, Offer your works. */
-export function OpenCard({ href, name, facts, pic, sole }: { href: string; name: string; facts: string; pic: React.ReactNode; sole: boolean }) {
+export function OpenCard({ href, onOpen, name, facts, terms, pic, sole }: { href?: string; onOpen?: () => void; name: string; facts: string; terms?: string; pic: React.ReactNode; sole: boolean }) {
   const { t } = useT();
-  return (
-    <Link href={href} className={cn("am-press flex shrink-0 snap-start flex-col gap-2.5", sole ? "w-full" : "w-[82%] max-w-[340px]")}>
+  const cls = cn("am-press flex shrink-0 snap-start flex-col gap-2.5 text-left", sole ? "w-full" : "w-[82%] max-w-[340px]");
+  const inner = (
+    <>
       <span className="relative block aspect-[3/2] overflow-hidden rounded-card border-hair border-line">
         {pic}
         <span className="absolute left-2.5 top-2.5 rounded-pill border-outline border-ink bg-mango px-2.5 py-1 font-ui text-caption font-bold">{t("wish.open_now_chip")}</span>
       </span>
       <b className="truncate font-display text-[24px] font-extrabold leading-tight">{name}</b>
       {facts && <span className="-mt-1.5 truncate font-ui text-body-sm font-semibold text-fg-2">{facts}</span>}
+      {/* The deal in one line, before anyone taps Offer (round 2 testers: "terms hidden"). */}
+      {terms && <span className="-mt-1 font-ui text-body-sm text-fg">{terms}</span>}
       <span className="flex h-12 items-center justify-center gap-2 rounded-control border-outline border-ink bg-mango font-ui text-body font-bold shadow-hard-1">
         {t("wish.offer")} <ArrowRight size={17} aria-hidden />
       </span>
-    </Link>
+    </>
   );
+  return onOpen
+    ? <button type="button" onClick={onOpen} className={cls}>{inner}</button>
+    : <Link href={href || "#"} className={cls}>{inner}</Link>;
 }
 
 /** Places kept for later: their photos and the count. Tap one to see it again. */

@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/client";
 import { NeverEmpty, Skeleton, cn } from "@/components/ui";
 import { Gallery } from "@/components/public/Gallery";
 import { AgreementSheet } from "@/components/deals/AgreementSheet";
+import { TakeBackSheet } from "@/components/deals/TakeBackSheet";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { type DealView, isClosed, loadDeals, setStatus, stepIndex } from "@/lib/deals";
 import { sizeLine } from "@/lib/places";
@@ -30,6 +31,7 @@ export default function DealPage() {
   const [signed, setSigned] = useState(false);
   const [busy, setBusy] = useState(false);
   const [agreeing, setAgreeing] = useState(false);
+  const [takingBack, setTakingBack] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -100,7 +102,7 @@ export default function DealPage() {
     <button type="button" onClick={interested} disabled={busy} className={primary}>{busy ? t("common.one_moment") : t("deal.interested")}</button>
   </>;
   else if (d.status === "sent" || (d.status === "interested" && !iAmVenue)) actions = <>
-    <button type="button" onClick={() => close("withdrawn")} className={secondary}>{t("deal.withdraw")}</button>
+    <button type="button" onClick={() => setTakingBack(true)} className={secondary}>{t("deal.withdraw")}</button>
     {chat && <Link href={chat} className={primary}><MessageSquare size={18} aria-hidden /> {t("deal.message", { who: who.split(" ")[0] })}</Link>}
   </>;
   else if (d.status === "interested" && iAmVenue) actions = <button type="button" onClick={() => setAgreeing(true)} className={primary}>{t("ve.send_agreement_cta")}</button>;
@@ -146,6 +148,7 @@ export default function DealPage() {
         <div className="am-bar-up fixed inset-x-0 z-nav mx-auto flex max-w-[640px] gap-3 bg-page/95 px-4 pb-3 pt-3 backdrop-blur lg:left-[var(--shell-rail)]"
           style={{ bottom: "var(--tabbar-space, 0px)" }}>{actions}</div>
       )}
+      <TakeBackSheet open={takingBack} who={who} title={w?.title || t("works.untitled")} onClose={() => setTakingBack(false)} onConfirm={() => close("withdrawn")} />
       <AgreementSheet deal={agreeing ? d : null} me={me} onClose={() => setAgreeing(false)} onSent={() => { setAgreeing(false); load(); router.refresh(); }} />
     </div>
   );

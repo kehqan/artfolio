@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, Check, Heart, ImageIcon, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { Alert, Button, Field, Input, Sheet, cn } from "@/components/ui";
+import { Alert, Button, Field, Input, Sheet, Textarea, cn } from "@/components/ui";
 import { IMAGE_CACHE_SECONDS, isPicture, photoProblem, prepareImage, uploadable } from "@/lib/image";
 import { insertOnce, newId } from "@/lib/once";
 import { useT } from "@/lib/i18n";
@@ -27,6 +27,7 @@ export function AskSheet({ place, userId, open, onClose, onAsked }: {
   const [mode, setMode] = useState<"pick" | "new">("pick");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [note, setNote] = useState("");
 
   // New work
   const [photo, setPhoto] = useState<{ preview: string; url: Promise<string | null> } | null>(null);
@@ -39,7 +40,7 @@ export function AskSheet({ place, userId, open, onClose, onAsked }: {
 
   useEffect(() => {
     if (!open || !place || !userId) return;
-    setMode("pick"); setErr(""); setFresh(null);
+    setMode("pick"); setErr(""); setFresh(null); setNote("");
     const sb = createClient();
     (async () => {
       const [{ data }, last] = await Promise.all([
@@ -101,7 +102,7 @@ export function AskSheet({ place, userId, open, onClose, onAsked }: {
   async function ask() {
     if (!place || !userId || busy) return;
     setBusy(true); setErr("");
-    const { error } = await saveAsk(createClient(), place.id, userId, picked);
+    const { error } = await saveAsk(createClient(), place.id, userId, picked, note);
     setBusy(false);
     if (error) { setErr(error.message?.includes("rate") ? error.message : t("common.try_again")); return; }
     const pics = picked.map(id => works?.find(x => x.id === id)?.images?.[0]).filter(Boolean) as string[];
@@ -164,6 +165,10 @@ export function AskSheet({ place, userId, open, onClose, onAsked }: {
                 );
               })}
           </div>
+          {/* A line for the café (round 2 testers: "the ask goes out with no words"). */}
+          <Field label={t("wish.note_f")} hint={t("wish.note_hint")}>{f => (
+            <Textarea {...f} value={note} onChange={e => setNote(e.target.value.slice(0, 300))} rows={3} maxLength={300} placeholder={t("wish.note_ph")} />
+          )}</Field>
         </div>
       ) : (
         <div className="flex flex-col gap-4 pb-2">

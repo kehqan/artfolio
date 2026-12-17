@@ -75,8 +75,13 @@ export async function lastAskWorks(sb: SupabaseClient, userId: string): Promise<
   return ((data as { artwork_ids?: string[] } | null)?.artwork_ids) || [];
 }
 
-export async function saveAsk(sb: SupabaseClient, placeId: string, userId: string, artworkIds: string[]) {
-  return sb.from("wish_asks").upsert({ place_id: placeId, artist_id: userId, artwork_ids: artworkIds }, { onConflict: "place_id,artist_id" });
+export async function saveAsk(sb: SupabaseClient, placeId: string, userId: string, artworkIds: string[], note?: string | null) {
+  const row = { place_id: placeId, artist_id: userId, artwork_ids: artworkIds };
+  const words = (note || "").trim().slice(0, 300) || null;
+  const res = await sb.from("wish_asks").upsert({ ...row, note: words }, { onConflict: "place_id,artist_id" });
+  // Before 20261220_wish_note.sql has run there's no note column: ask without it.
+  if (res.error && /note/.test(res.error.message || "")) return sb.from("wish_asks").upsert(row, { onConflict: "place_id,artist_id" });
+  return res;
 }
 
 export async function takeBack(sb: SupabaseClient, placeId: string, userId: string) {

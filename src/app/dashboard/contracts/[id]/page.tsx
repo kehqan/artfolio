@@ -61,12 +61,21 @@ function Terms({ rows }: { rows: [string, React.ReactNode][] }) {
 }
 const Prose = ({ children }: { children: React.ReactNode }) => <p className="whitespace-pre-wrap font-ui text-body leading-relaxed text-fg-2">{children}</p>;
 
-function SignBlock({ name, role, signed, signedAt, signature, canSign, sigName, onSigChange, onSign, signing }: {
+/** Same name, ignoring case, accents and extra spaces. */
+const plainName = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+function SignBlock({ name, role, signed, signedAt, signature, canSign, sigName, onSigChange, onSign, signing, mustMatch, blocked }: {
   name: string; role: string; signed: boolean; signedAt?: string | null; signature?: string | null; canSign: boolean;
   sigName: string; onSigChange: (v: string) => void; onSign: () => void; signing: boolean;
+  /** The signer's account name: the typed name has to be this one. */
+  mustMatch?: string | null;
+  /** Theirs to sign, but the agreement is missing something. */
+  blocked?: boolean;
 }) {
   const [agreed, setAgreed] = useState(false);
   const { t, locale } = useT();
+  // Round 2 testers signed "Marek Dvořák" on Lena's account and Sign lit up.
+  const nameOk = !mustMatch || plainName(sigName) === plainName(mustMatch);
   return (
     <div className={cn("flex flex-col gap-3 rounded-control border-hair p-4", signed ? "border-ok bg-ok-well" : "border-line bg-surface")}>
       <div className="flex items-start justify-between gap-3">
@@ -87,7 +96,8 @@ function SignBlock({ name, role, signed, signedAt, signature, canSign, sigName, 
         <>
           <label className="flex flex-col gap-1.5">
             <span className="font-ui text-label font-semibold text-fg">{t("ctr.type_name")}</span>
-            <Input value={sigName} onChange={e => onSigChange(e.target.value)} placeholder={t("ctr.your_name")} className="font-serif italic" />
+            <Input value={sigName} onChange={e => onSigChange(e.target.value)} placeholder={mustMatch || t("ctr.your_name")} className="font-serif italic" />
+            {mustMatch && <span className={cn("font-ui text-caption", sigName.trim() && !nameOk ? "font-semibold text-bad" : "text-fg-3")}>{t("ctr.type_as", { name: mustMatch })}</span>}
           </label>
           <label className="flex cursor-pointer items-start gap-2.5">
             <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-ink" />
@@ -95,12 +105,12 @@ function SignBlock({ name, role, signed, signedAt, signature, canSign, sigName, 
               {t("ctr.agree")}
             </span>
           </label>
-          <Button variant="primary" onClick={onSign} disabled={!sigName.trim() || !agreed || signing}>
+          <Button variant="primary" onClick={onSign} disabled={!sigName.trim() || !nameOk || !agreed || signing}>
             <Check size={15} aria-hidden /> {signing ? t("ctr.signing") : t("ctr.sign")}
           </Button>
         </>
       ) : (
-        <p className="font-ui text-body-sm text-fg-3">{t("ctr.waiting_them")}</p>
+        <p className="font-ui text-body-sm text-fg-3">{blocked ? t("ctr.cant_sign") : t("ctr.waiting_them")}</p>
       )}
     </div>
   );
@@ -144,6 +154,7 @@ export default function ContractDetailPage() {
   const { toast, celebrate } = useJourney();
   const [signatures, setSignatures] = useState<any[]>([]);
   const [termsHash, setTermsHash] = useState("");
+  const [names, setNames] = useState<Record<string, string>>({});
   const { t, locale } = useT();
 
   useEffect(() => { load(); }, [id]);
@@ -164,6 +175,11 @@ export default function ContractDetailPage() {
       sb.rpc("contract_terms_hash", { p_contract_id: id }),
     ]);
     setSignatures(sigs || []);
+    // Names from the accounts, for parties the agreement left unnamed and for
+    // checking the typed signature.
+    const ids = [user.id, c?.initiator_id, c?.counterparty_id].filter(Boolean) as string[];
+    const { data: ppl } = await sb.from("profiles").select("id, full_name, username").in("id", ids);
+    setNames(Object.fromEntries((ppl || []).map((p: { id: string; full_name: string | null; username: string | null }) => [p.id, p.full_name || p.username || ""])));
     setTermsHash(typeof hash === "string" ? hash : "");
 
     if (c) {
@@ -271,7 +287,23 @@ export default function ContractDetailPage() {
   const isExternal = !c.counterparty_id;
   const isDraft = c.status === "draft";
   const isCancelled = c.status === "cancelled";
+  // What an agreement can't be signed without (round 2 testers were asked to
+  // sign one with no work, no dates and no terms).
+  const missing: string[] = [];
+  if ((c.contract_type === "exhibition" || c.contract_type === "consignment") && artworks.length === 0) missing.push(t("ctr.m_work"));
+  if (!c.start_date) missing.push(t("ctr.m_start"));
+  if (c.contract_type === "exhibition" && !c.end_date) missing.push(t("ctr.m_end"));
+  if (c.contract_type === "exhibition" && c.commission_pct == null) missing.push(t("ctr.m_share"));
+  if (c.contract_type === "commission" && c.commission_fee == null) missing.push(t("ctr.m_fee"));
+  if (c.contract_type === "general" && !c.agreed_terms && !c.description) missing.push(t("ctr.m_terms"));
+  const incomplete = missing.length > 0;
   const needsMe = !isDraft && !isCancelled && !executed && (isInitiator ? !iSigned : !theySigned);
+  const nameOf = (n: string | null | undefined, pid: string | null | undefined, role: string) => n || (pid && names[pid]) || (ROLE[role] ? t(ROLE[role]) : t("ctr.other_side"));
+  const initiatorName = nameOf(c.initiator_name, c.initiator_id, c.initiator_role);
+  // Opened by the other side through their link: that other side is me.
+  const counterName = nameOf(c.counterparty_name, c.counterparty_id || (!isInitiator ? myId : null), c.counterparty_role);
+  const myName = names[myId] || null;
+  const otherName = isInitiator ? counterName : initiatorName;
   const money = (v: any) => v != null && v !== "" ? formatMoney(Number(v), "CZK") : null;
 
   const dates = ([
@@ -301,6 +333,9 @@ export default function ContractDetailPage() {
 
       {executed && (
         <Alert tone="ok">{t("ctr.signed_both_on", { date: day(c.executed_at, locale) || "" })}</Alert>
+      )}
+      {!executed && !isCancelled && incomplete && (
+        <Alert tone="bad">{t("ctr.incomplete", { what: missing.join(", "), who: otherName })}</Alert>
       )}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -376,11 +411,11 @@ export default function ContractDetailPage() {
           <Section title={t("ctr.s_between")}>
             <ul className="flex flex-col gap-2">
               {[
-                { name: c.initiator_name, role: c.initiator_role, done: iSigned, you: isInitiator, ext: false },
-                { name: c.counterparty_name, role: c.counterparty_role, done: theySigned, you: !isInitiator, ext: isExternal },
+                { name: initiatorName, role: c.initiator_role, done: iSigned, you: isInitiator, ext: false },
+                { name: counterName, role: c.counterparty_role, done: theySigned, you: !isInitiator, ext: isExternal && isInitiator },
               ].map((p, i) => (
                 <li key={i} className="flex items-center gap-3 rounded-control border-hair border-line px-3 py-2.5">
-                  <Avatar name={p.name || "?"} size="sm" />
+                  <Avatar name={p.name} size="sm" />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-ui text-label font-semibold text-fg">{p.name}{p.you ? ` ${t("ctr.you")}` : ""}</span>
                     <span className="truncate font-ui text-caption text-fg-3">{ROLE[p.role] ? t(ROLE[p.role]) : p.role}{p.ext ? ` · ${t("ctr.not_on")}` : ""}</span>
@@ -411,11 +446,11 @@ export default function ContractDetailPage() {
           {!isCancelled && !isDraft && (
             <Section title={t("ctr.s_signatures")}>
               <div className="flex flex-col gap-3">
-                <SignBlock name={c.initiator_name} role={c.initiator_role} signed={iSigned} signedAt={c.initiator_signed_at}
-                  signature={c.initiator_signature} canSign={isInitiator && !iSigned}
+                <SignBlock name={initiatorName} role={c.initiator_role} signed={iSigned} signedAt={c.initiator_signed_at}
+                  signature={c.initiator_signature} canSign={isInitiator && !iSigned && !incomplete} mustMatch={isInitiator ? myName : null} blocked={isInitiator && !iSigned && incomplete}
                   sigName={mySig} onSigChange={setMySig} onSign={handleSign} signing={signing} />
-                <SignBlock name={c.counterparty_name} role={c.counterparty_role} signed={theySigned} signedAt={c.counterparty_signed_at}
-                  signature={c.counterparty_signature} canSign={!isInitiator && !theySigned && !!myId}
+                <SignBlock name={counterName} role={c.counterparty_role} signed={theySigned} signedAt={c.counterparty_signed_at}
+                  signature={c.counterparty_signature} canSign={!isInitiator && !theySigned && !!myId && !incomplete} mustMatch={!isInitiator ? myName : null} blocked={!isInitiator && !theySigned && incomplete}
                   sigName={mySig} onSigChange={setMySig} onSign={handleSign} signing={signing} />
                 {signError && <Alert tone="bad">{signError}</Alert>}
                 <SigningRecord signatures={signatures} termsHash={termsHash} />

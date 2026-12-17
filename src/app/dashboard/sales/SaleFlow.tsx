@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import { insertOnce, newId } from "@/lib/once";
 import { Alert, Avatar, Button, ButtonLink, Input, Modal, Select, cn } from "@/components/ui";
 import { formatPrice } from "@/components/public/PublicChrome";
-import { parseDecimal, typedDecimal } from "@/lib/format";
+import { formatDate, parseDecimal, typedDecimal } from "@/lib/format";
 /** A typed amount as a number; NaN when empty, like parseFloat was, so the checks below stay as they were. */
 const num = (v: string) => parseDecimal(v) ?? NaN;
 import { CHANNELS, type Channel, CURRENCIES } from "./money";
@@ -21,8 +21,11 @@ export type FlowWork = { id: string; title: string; images?: string[] | null; pr
 export type FlowClient = { id: string; name: string; email?: string | null };
 type SignedDeal = { id: string; venue: string; commission: number | null; works: string[] };
 
-type Step = "work" | "buyer" | "price" | "where" | "paid" | "done";
-const STEPS: Step[] = ["work", "buyer", "price", "where", "paid"];
+type Step = "work" | "buyer" | "price" | "where" | "paid" | "check" | "done";
+const STEPS: Step[] = ["work", "buyer", "price", "where", "paid", "check"];
+/** How the money came (or will come). Same keys as Getting paid, plus "other". */
+const HOW = ["bank_qr", "cash", "stripe", "bar", "revolut", "paypal", "other"] as const;
+type How = typeof HOW[number];
 
 type Props = {
   open: boolean; userId: string; defaultCurrency: string;
@@ -50,6 +53,7 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
   const [dealId, setDealId] = useState<string | null>(null);
   const [commission, setCommission] = useState("");
   const [paid, setPaid] = useState<boolean | null>(null);
+  const [how, setHow] = useState<How | null>(null);
   const [date, setDate] = useState(today());
   const [deals, setDeals] = useState<SignedDeal[]>([]);
   const [find, setFind] = useState("");
@@ -69,7 +73,7 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
     ids.current = { sale: newId(), client: newId() };
     setError(""); setSaving(false); setFind(""); setFindBuyer("");
     setWorkId(null); setClientId(startClient || null); setNewName(""); setNewEmail(""); setUnknownBuyer(false);
-    setPrice(""); setCurrency(defaultCurrency); setChannel(null); setDealId(null); setCommission(""); setPaid(null); setDate(today());
+    setPrice(""); setCurrency(defaultCurrency); setChannel(null); setDealId(null); setCommission(""); setPaid(null); setHow(null); setDate(today());
     setStep("work");
     if (startWork && works.some(w => w.id === startWork)) pickWork(startWork, true);
     const sb = createClient();
@@ -135,9 +139,10 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
     if (!quiet) go("buyer"); else setStep("buyer");
   }
 
-  async function save(isPaid: boolean) {
-    if (saving) return;
-    setPaid(isPaid); setSaving(true); setError("");
+  async function save() {
+    if (saving || paid == null) return;
+    const isPaid = paid;
+    setSaving(true); setError("");
     const sb = createClient();
     let cid = clientId;
     if (!cid && newName.trim()) {
@@ -149,7 +154,7 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
       user_id: userId, artwork_id: workId || null,
       buyer_name: buyerName, buyer_email: client?.email || newEmail.trim() || null,
       sale_price: num(price) || 0, currency, commission_percentage: num(commission) || 0,
-      sale_date: date || today(), status: isPaid ? "Completed" : "Pending",
+      sale_date: date || today(), status: isPaid ? "Completed" : "Pending", payment_method: how,
     };
     let res = await insertOnce(sb, "sales", { ...base, id: ids.current.sale, client_id: cid, channel, deal_id: dealId }, "id");
     // Before the new fields exist, save the sale without them.
@@ -312,36 +317,79 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
       break;
     }
 
-    case "paid":
+    case "paid": {
       title = t("sf.paid_q"); hint = t("sf.paid_hint");
+      const choice = (on: boolean, label: string, pick: () => void) => (
+        <button type="button" aria-pressed={on} onClick={pick}
+          className={cn("flex h-14 items-center justify-between rounded-card border-hair px-4 text-left font-ui text-body font-semibold text-fg transition",
+            on ? "border-ink bg-mango-soft shadow-hard-1" : "border-line bg-surface hover:border-ink")}>
+          {label}
+          <span aria-hidden className={cn("h-4 w-4 rounded-pill border-outline", on ? "border-ink bg-ink" : "border-line-strong")} />
+        </button>
+      );
       body = (
         <div className="flex flex-col gap-2">
-          <button type="button" disabled={saving} onClick={() => save(true)} className="flex h-14 items-center justify-between rounded-card border-hair border-line bg-surface px-4 text-left font-ui text-body font-semibold text-fg transition hover:border-ink hover:shadow-hard-2">
-            {t("sf.yes_paid")} <ArrowRight size={16} aria-hidden className="text-fg-3" />
-          </button>
-          <button type="button" disabled={saving} onClick={() => save(false)} className="flex h-14 items-center justify-between rounded-card border-hair border-line bg-surface px-4 text-left font-ui text-body font-semibold text-fg transition hover:border-ink hover:shadow-hard-2">
-            {t("sf.not_yet")} <ArrowRight size={16} aria-hidden className="text-fg-3" />
-          </button>
+          {choice(paid === true, t("sf.yes_paid"), () => setPaid(true))}
+          {choice(paid === false, t("sf.not_yet"), () => setPaid(false))}
+          {paid != null && (
+            <div className="mt-2 flex flex-col gap-2">
+              <span className="font-ui text-label font-semibold text-fg">{paid ? t("sf.how_paid") : t("sf.how_will")}</span>
+              <div className="flex flex-wrap gap-2">
+                {HOW.map(k => (
+                  <button key={k} type="button" aria-pressed={how === k} onClick={() => setHow(how === k ? null : k)}
+                    className={cn("rounded-pill border-hair px-3 py-1.5 font-ui text-body-sm transition",
+                      how === k ? "border-ink bg-ink font-semibold text-on-inverse" : "border-line bg-surface text-fg hover:border-ink")}>
+                    {t(`sf.how_${k}` as Parameters<typeof t>[0])}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <label className="mt-2 flex items-center gap-3 rounded-card bg-sunken p-3">
             <span className="flex-1 whitespace-nowrap font-ui text-body-sm text-fg">{t("sf.sold_on")}</span>
             <span className="w-44 shrink-0"><Input type="date" value={date} max={today()} onChange={e => setDate(e.target.value)} aria-label={t("sf.date_aria")} /></span>
           </label>
-          {dealId && (() => {
-            const d = deals.find(x => x.id === dealId);
-            const pct = num(commission) || 0;
-            const keep = num(price) > 0 ? formatPrice(Math.round(num(price) * (1 - pct / 100)), currency) : null;
-            return d ? (
-              <p className="font-ui text-body-sm text-fg-2">
-                {t("sf.sold_at", { venue: d.venue })}{pct ? t("sf.sold_at_pct", { pct }) : ""}.{keep && pct ? ` ${t("sf.you_keep", { amount: keep })}` : ""}{" "}
-                <button type="button" onClick={() => go("where")} className="font-semibold text-fg underline underline-offset-2">{t("sf.change")}</button>
-              </p>
-            ) : null;
-          })()}
+        </div>
+      );
+      footer = <>{backBtn}<Button variant="primary" disabled={paid == null || (paid && !how)} onClick={next}>{t("sf.continue")} <ArrowRight size={15} aria-hidden /></Button></>;
+      break;
+    }
+
+    case "check": {
+      title = t("sf.check_q"); hint = t("sf.check_hint");
+      const d = dealId ? deals.find(x => x.id === dealId) : null;
+      const pct = num(commission) || 0;
+      const keep = num(price) > 0 && pct > 0 ? formatPrice(Math.round(num(price) * (1 - pct / 100)), currency) : null;
+      const where = d ? t("sf.at", { venue: d.venue }) + (pct ? t("sf.sold_at_pct", { pct }) : "")
+        : channel ? t((CHANNELS.find(c => c.key === channel)?.label || "sf.skip") as Parameters<typeof t>[0]) + (channel === "venue" && pct ? t("sf.sold_at_pct", { pct }) : "")
+        : t("sf.not_said");
+      const rows: [string, string, Step][] = [
+        [t("sf.r_work"), work?.title || t("sf.not_in_label"), "work"],
+        [t("sf.r_buyer"), buyerName || (unknownBuyer && d ? t("sf.guest_at", { venue: d.venue }) : t("sf.not_said")), "buyer"],
+        [t("sf.r_price"), formatPrice(num(price) || 0, currency), "price"],
+        [t("sf.r_where"), where, d ? "paid" : "where"],
+        [t("sf.r_paid"), (paid ? t("sf.r_paid_yes") : t("sf.r_paid_no")) + (how ? ` · ${t(`sf.how_${how}` as Parameters<typeof t>[0])}` : ""), "paid"],
+        [t("sf.r_date"), formatDate(date || today(), locale), "paid"],
+      ];
+      body = (
+        <div className="flex flex-col gap-3">
+          <dl className="divide-y divide-line rounded-card border-hair border-line bg-surface">
+            {rows.map(([k, v, s]) => (
+              <div key={k} className="flex items-baseline gap-3 px-4 py-2.5">
+                <dt className="w-24 shrink-0 font-ui text-caption text-fg-3">{k}</dt>
+                <dd className="min-w-0 flex-1 font-ui text-body-sm font-semibold text-fg">{v}</dd>
+                <button type="button" onClick={() => go(s)} className="shrink-0 font-ui text-caption font-semibold text-fg-2 underline underline-offset-2">{t("sf.change")}</button>
+              </div>
+            ))}
+          </dl>
+          {keep && <p className="font-ui text-body-sm text-fg-2">{t("sf.you_keep", { amount: keep })}</p>}
+          {paid && work && <p className="font-ui text-caption text-fg-3">{t("sf.check_sold_note")}</p>}
           {saving && <p className="font-ui text-body-sm text-fg-3">{t("sf.saving")}</p>}
         </div>
       );
-      footer = <>{backBtn}</>;
+      footer = <>{backBtn}<Button variant="primary" disabled={saving} onClick={save}>{paid ? t("sf.save_sold") : t("sf.save_waiting")}</Button></>;
       break;
+    }
 
     case "done":
       title = paid ? (first ? t("sf.first") : t("sf.sold")) : t("sf.saved"); hint = "";
@@ -384,7 +432,7 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
           {hint && <p className="font-ui text-body-sm text-fg-2">{hint}</p>}
         </div>
         <div key={step} className="flex flex-col gap-3 animate-drop-in">{body}</div>
-        {step !== "done" && step !== "work" && (
+        {step !== "done" && step !== "work" && step !== "check" && (
           <p className="font-ui text-caption text-fg-3">
             {[work?.title || (workId === "" ? t("sf.not_in_label") : null), buyerName, price && formatPrice(num(price) || 0, currency)].filter(Boolean).join(" · ")}
           </p>

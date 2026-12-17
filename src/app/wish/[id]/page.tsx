@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import { I18nProvider, useT } from "@/lib/i18n";
 import { cn } from "@/components/ui";
 
-type Pitch = { name: string; district: string | null; photo: string | null; status: string; asks: number; works: number; images: string[]; districts: { name: string; n: number }[] };
+type Pitch = { name: string; district: string | null; photo: string | null; status: string; asks: number; works: number; images: string[]; districts: { name: string; n: number }[]; notes: string[] };
 
 export default function WishPitchPage() {
   return <I18nProvider visitor><PitchView /></I18nProvider>;
@@ -30,7 +30,7 @@ function PitchView() {
     setUrl(`${window.location.origin}/wish/${id}`);
     createClient().rpc("wish_pitch", { p_place: id }).then(({ data }) => {
       const row = (Array.isArray(data) ? data[0] : data) as Pitch | undefined;
-      setP(row ? { ...row, images: (row.images || []).filter(Boolean), districts: row.districts || [] } : null);
+      setP(row ? { ...row, images: (row.images || []).filter(Boolean), districts: row.districts || [], notes: (row.notes || []).filter(Boolean) } : null);
     });
   }, [id]);
   useEffect(() => { if (print && p) setTimeout(() => window.print(), 600); }, [print, p]);
@@ -73,6 +73,12 @@ function PitchView() {
             </li>
           ))}
         </ul>
+      )}
+      {p.notes.length > 0 && !print && (
+        <div className="flex flex-col gap-2">
+          <span className="font-ui text-label font-bold text-fg-2">{t("wish.notes_title")}</span>
+          {p.notes.map((q, i) => <blockquote key={i} className="border-l-2 border-ink pl-3 font-ui text-body-sm text-fg">{q}</blockquote>)}
+        </div>
       )}
       <div className="flex items-center gap-4">
         {url && <QrCode value={url} className="h-24 w-24 shrink-0" title={t("wish.scan")} />}

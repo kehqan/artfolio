@@ -11,6 +11,17 @@ import { cn } from "@/components/ui";
 
 export type WallTermsInput = { sells?: boolean | null; commission?: number | null; duration?: string | null; wall?: string | null } | null | undefined;
 
+/** The terms in one short line for a card: share, how long, who hangs. */
+export function termsLine(terms: WallTermsInput, t: ReturnType<typeof useT>["t"], locale: ReturnType<typeof useT>["locale"]): string {
+  if (!terms) return t("terms.s_unset");
+  const d = terms;
+  return [
+    d.sells === false ? t("terms.s_display") : d.commission != null && d.commission > 0 ? t("terms.s_share", { n: d.commission }) : t("terms.s_all"),
+    d.duration ? durationText(locale, d.duration) : null,
+    t("terms.s_hang"),
+  ].filter(Boolean).join(" · ").replace(/^./, c => c.toUpperCase());
+}
+
 export function WallTerms({ terms, open, className }: { terms: WallTermsInput; open?: boolean; className?: string }) {
   const { t, locale } = useT();
   const d = terms || {};

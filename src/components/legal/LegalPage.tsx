@@ -1,15 +1,31 @@
 "use client";
 // Frame for the privacy, terms and report pages: the public header and
 // footer, a title, and a readable column.
-import type { ReactNode } from "react";
-import { Eyebrow, Heading, cn } from "@/components/ui";
+import { type ReactNode, useEffect, useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { Button, Eyebrow, Heading, cn } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { PublicFooter, PublicHeader, publicWrap } from "@/components/public/PublicChrome";
 
 export function LegalPage({ eyebrow, title, intro, children }: { eyebrow: string; title: string; intro?: ReactNode; children: ReactNode }) {
+  // Signed in (opened from Settings or an agreement): keep a way back into
+  // the app instead of the sign-up header (round 2 testers got stuck here).
+  const { t } = useT();
+  const [signedIn, setSignedIn] = useState(false);
+  const [fromApp, setFromApp] = useState(false);
+  useEffect(() => {
+    createClient().auth.getSession().then(({ data }) => setSignedIn(!!data.session)).catch(() => {});
+    try { setFromApp(new URL(document.referrer).origin === location.origin && history.length > 1); } catch { /* no referrer */ }
+  }, []);
+  const back = (
+    <Button variant="secondary" onClick={() => { if (fromApp) history.back(); else location.href = "/dashboard"; }}>
+      <ArrowLeft size={16} aria-hidden /> {t("legal.back")}
+    </Button>
+  );
   return (
     <div className="min-h-screen bg-page">
-      <PublicHeader />
+      <PublicHeader signedIn={signedIn} action={signedIn ? back : undefined} />
       <main className={cn(publicWrap, "py-12 sm:py-16")}>
         <div className="mx-auto flex max-w-[720px] flex-col gap-10">
           <header className="flex flex-col gap-3">

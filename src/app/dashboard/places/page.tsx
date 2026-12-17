@@ -8,7 +8,7 @@
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Bell, Plus } from "lucide-react";
+import { Bell, ChevronRight, Plus } from "lucide-react";
 import { openedPlaces, openWalls } from "@/lib/open-for-you";
 import { createClient } from "@/lib/supabase/client";
 import { useKept, useRefresh } from "@/lib/kept";
@@ -26,6 +26,12 @@ import { KeptPlaces, OpenCard } from "@/components/wish/OpenFor";
 import { orderOf, type WishPlace } from "@/lib/wish";
 import { districtOf } from "@/lib/places";
 import LookingPage from "../looking/page";
+import { SceneDetail } from "../scene/SceneDetail";
+import { PostFlow } from "../scene/PostFlow";
+import { OfferWorkModal, type OfferTarget } from "@/components/OfferWorkModal";
+import { termsLine } from "@/components/places/WallTerms";
+import { Sheet } from "@/components/ui";
+import { wallDetails } from "../scene/feed";
 
 type Tab = "ask" | "open";
 
@@ -77,6 +83,21 @@ function ArtistPlaces({ wish }: { wish: ReturnType<typeof useWish> }) {
   const openCount = walls.length + opened.length;
 
   const [asking, setAsking] = useState<WishPlace | null>(null);
+  // One Places screen (round 2 testers found two): walls, shows and posting
+  // open here as sheets instead of jumping to the older Looking page.
+  const [seeing, setSeeing] = useState<FeedItem | null>(null);
+  const [offer, setOffer] = useState<OfferTarget | null>(null);
+  const [morph, setMorph] = useState(false);
+  const [posting, setPosting] = useState(false);
+  const [showsOpen, setShowsOpen] = useState(false);
+  function offerTo(i: FeedItem) {
+    if (!i.poster) return;
+    setOffer({
+      recipientId: i.userId, name: i.poster.full_name || t("wish.this_place"), avatar: i.poster.avatar_url,
+      contextId: i.id, contextTitle: i.title, contextLabel: i.typeLabel,
+      poolRequestId: i.source === "pool" ? i.id : null, terms: i.source === "pool" ? i.raw?.details || null : null,
+    });
+  }
   // The app's one toast (JourneyProvider), not a look of its own.
   const { toast } = useJourney();
   const setNote = (n: { text: string; undo?: () => void } | null) => {
@@ -104,10 +125,10 @@ function ArtistPlaces({ wish }: { wish: ReturnType<typeof useWish> }) {
             </button>
           ))}
         </div>
-        <Link href="/dashboard/looking?post=1" aria-label={t("places.post")} title={t("places.post")}
+        <button type="button" onClick={() => setPosting(true)} aria-label={t("places.post")} title={t("places.post")}
           className="am-press grid h-12 w-12 shrink-0 place-items-center rounded-full border-outline border-ink bg-surface shadow-hard-1">
           <Plus size={20} aria-hidden />
-        </Link>
+        </button>
       </header>
 
       {list === null && <Alert tone="info">{t("wish.not_ready")}</Alert>}
@@ -136,11 +157,13 @@ function ArtistPlaces({ wish }: { wish: ReturnType<typeof useWish> }) {
               <div className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:scroll-px-0 sm:px-0">
                 {opened.map(p => (
                   <OpenCard key={p.id} href={`/dashboard/places/${p.id}`} name={p.name} facts={[p.district, p.wall_m ? t("wish.wall_m", { m: Number(p.wall_m) }) : null].filter(Boolean).join(" · ")}
+                    terms={termsLine(null, t, locale)}
                     pic={<PlacePic place={p} className="h-full w-full" />} sole={openCount === 1} />
                 ))}
                 {walls.map(w => (
-                  <OpenCard key={w.key} href={`/dashboard/looking?kind=walls&item=${encodeURIComponent(w.key)}`} name={w.poster?.full_name || w.title}
+                  <OpenCard key={w.key} onOpen={() => setSeeing(w)} name={w.poster?.full_name || w.title}
                     facts={[w.where, w.deadline ? formatDay(w.deadline, locale) : null].filter(Boolean).join(" · ")}
+                    terms={termsLine(wallDetails(w), t, locale)}
                     pic={w.images[0]
                       // eslint-disable-next-line @next/next/no-img-element
                       ? <img src={w.images[0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
@@ -173,11 +196,11 @@ function ArtistPlaces({ wish }: { wish: ReturnType<typeof useWish> }) {
             </Link>
           </div>
           <div className="flex gap-3">
-            <Link href="/dashboard/looking?kind=shows" className={tile}>
+            <button type="button" onClick={() => setShowsOpen(true)} className={cn(tile, "text-left")}>
               <span className={kicker}>{t("places.shows")}</span>
               <b className={big}>{shows.length}</b>
               <span className="truncate font-ui text-label font-semibold">{shows[0]?.title || t("wish.none")}</span>
-            </Link>
+            </button>
             <Link href="/dashboard/places/add" className={cn(tile, "items-start border-2 border-dashed border-line-strong bg-page")}>
               <span className="grid h-10 w-10 place-items-center rounded-full border-outline border-ink bg-mango"><Plus size={20} strokeWidth={2.4} aria-hidden /></span>
               <b className="font-display text-[22px] font-extrabold leading-tight">{t("wish.know_place")}</b>
@@ -187,6 +210,39 @@ function ArtistPlaces({ wish }: { wish: ReturnType<typeof useWish> }) {
         </div>
       )}
 
+      <Sheet open={showsOpen} onClose={() => setShowsOpen(false)} title={t("places.shows")}>
+        {shows.length ? (
+          <ul className="flex flex-col divide-y divide-line">
+            {shows.map(i => (
+              <li key={i.key}>
+                <button type="button" onClick={() => { setShowsOpen(false); setSeeing(i); }} className="am-press flex w-full items-center gap-3 py-3 text-left">
+                  <span className="h-14 w-14 shrink-0 overflow-hidden bg-sunken">
+                    {i.images[0]
+                      // eslint-disable-next-line @next/next/no-img-element
+                      ? <img src={i.images[0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
+                      : <WallArt seed={i.key} />}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <b className="truncate font-ui text-body font-semibold">{i.title}</b>
+                    <span className="truncate font-ui text-caption text-fg-2">{[i.where, i.start ? formatDay(i.start, locale) : null].filter(Boolean).join(" · ")}</span>
+                  </span>
+                  <ChevronRight size={18} aria-hidden className="shrink-0 text-fg-3" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="py-4 font-ui text-body-sm text-fg-2">{t("wish.no_shows")}</p>}
+      </Sheet>
+
+      <SceneDetail item={seeing} mine={!!seeing && seeing.userId === userId} onClose={() => setSeeing(null)}
+        onMessage={i => { setMorph(true); offerTo(i); }}
+        actionLabel={seeing?.kind === "show" ? undefined : t("looking.offer_work")}
+        onEdit={() => {}} onDelete={async () => {}} />
+
+      <OfferWorkModal open={!!offer} target={offer} morph={morph} onClose={() => { setMorph(false); setOffer(null); }} preselect={[]} />
+
+      <PostFlow open={posting} start="place" onClose={() => setPosting(false)}
+        onPosted={() => userId && loadFeed(createClient(), userId).then(setFeed).catch(() => {})} />
 
       <AskSheet place={asking} userId={userId} open={!!asking} onClose={() => setAsking(null)}
         onAsked={(id, works, pics) => {

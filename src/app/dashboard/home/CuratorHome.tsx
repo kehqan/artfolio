@@ -8,6 +8,7 @@ import { ListSection, Row, RowIcon, Skeleton } from "@/components/ui";
 import { NextStepCard } from "@/components/home/NextStepCard";
 import { type ProjectView, loadProjects, opensIn, projectHref } from "@/lib/projects";
 import { dealLink } from "@/lib/deals";
+import { greetLine } from "@/lib/czech";
 import { pragueHour, shortDay } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { useGlow } from "@/components/home/useGlow";
@@ -40,14 +41,13 @@ export function CuratorHome() {
   const toSign = live.reduce((n, p) => n + p.toSign, 0);
   const glow = useGlow("c_offers", projects ? offers : null);
   const hour = pragueHour();
-  const hello = hour < 12 ? "home.morning" : hour < 18 ? "home.afternoon" : "home.evening";
   const sub = [live.length ? tn("cu.projects", live.length) : null, offers ? tn("cu.offers", offers) : null].filter(Boolean).join(" · ") || t("cu.sub_none");
   const next = live.filter(p => p.starts_on && opensIn(p) != null).sort((a, b) => (a.starts_on || "").localeCompare(b.starts_on || ""))[0];
 
   return (
     <div className="mx-auto flex w-full max-w-[640px] flex-col gap-6">
       <header className="flex flex-col gap-1 pt-2">
-        {projects ? <h1 className="font-display text-display leading-none text-fg">{t(hello, { name: name || "👋" })}</h1> : <Skeleton className="h-12 w-3/4" />}
+        {projects ? <h1 className="font-display text-display leading-none text-fg">{greetLine(t, locale, hour, name)}</h1> : <Skeleton className="h-12 w-3/4" />}
         <p className="font-ui text-body text-fg-2">{projects ? (glow && offers ? <span className="am-glow">{sub}</span> : sub) : " "}</p>
       </header>
 

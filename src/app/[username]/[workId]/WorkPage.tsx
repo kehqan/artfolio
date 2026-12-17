@@ -2,6 +2,7 @@
 // A work page on an artist's public site (Main frame P2): photos edge to
 // edge, title and facts, the story, more by the artist, and the bar with
 // price, ♡, Ask and Buy pinned to the bottom. Czech or English.
+import { mediumText } from "@/lib/medium";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChevronLeft } from "lucide-react";
@@ -20,7 +21,7 @@ export type PublicStop = { place: string; city?: string | null; kind: string; fr
 export default function WorkPage(props: { data: SiteData; work: SiteWork; journey?: PublicStop[] }) {
   // The artist's site language first (Your site › Language), then the visitor's pick.
   const lang = siteOf(props.data.settings.site, props.data.profile.role).lang;
-  return <I18nProvider prefer={lang ?? "cs"}><View {...props} /></I18nProvider>;
+  return <I18nProvider prefer={lang ?? undefined} visitor><View {...props} /></I18nProvider>;
 }
 
 function View({ data, work: w, journey = [] }: { data: SiteData; work: SiteWork; journey?: PublicStop[] }) {
@@ -31,7 +32,7 @@ function View({ data, work: w, journey = [] }: { data: SiteData; work: SiteWork;
   const site = `/${p.username}`;
   const num = (x: number) => x.toLocaleString(locale === "cs" ? "cs-CZ" : "en-GB");
   const size = [w.width_cm, w.height_cm, w.depth_cm].filter(x => x != null && Number(x) > 0).map(x => num(Number(x))).join(" × ");
-  const meta = [w.medium, size && `${size} cm`, w.year].filter(Boolean).join(" · ");
+  const meta = [mediumText(w.medium, locale), size && `${size} cm`, w.year].filter(Boolean).join(" · ");
   const status = (w.status || "").toLowerCase();
   const sold = isSoldWork(w);
   const reserved = status === "reserved";

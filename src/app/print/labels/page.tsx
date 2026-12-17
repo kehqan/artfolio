@@ -6,6 +6,7 @@
 //
 // The browser's print dialog makes the PDF ("Save as PDF"), so the labels
 // stay sharp vector text at exact size. Each size uses its own named @page.
+import { useT } from "@/lib/i18n";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { safePath } from "@/lib/next-path";
@@ -22,6 +23,7 @@ export default function PrintLabelsPage() {
 }
 
 function PrintLabels() {
+  const { t, tn } = useT();
   const q = useSearchParams();
   const ids = useMemo(() => (q.get("ids") || "").split(",").filter(x => /^[0-9a-f-]{36}$/i.test(x)), [q]);
   const layout: Layout = q.get("layout") === "exact" ? "exact" : "sheet";
@@ -31,7 +33,7 @@ function PrintLabels() {
 
   useEffect(() => {
     loadLabels(createClient(), { ids }).then(l => {
-      if (!l) setError("These labels didn't load. Please go back and try again.");
+      if (!l) setError(t("lb.pr_err"));
       else setLabels(l.filter(x => x.work));
     });
   }, [ids]);
@@ -56,23 +58,21 @@ function PrintLabels() {
       <style>{PAGE_CSS}</style>
       <header className="sticky top-0 z-10 border-b-hair border-line bg-surface print:hidden">
         <div className="mx-auto flex max-w-[980px] flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
-          <ButtonLink href={safeBack} variant="ghost" size="sm"><ArrowLeft size={15} aria-hidden /> Back</ButtonLink>
+          <ButtonLink href={safeBack} variant="ghost" size="sm"><ArrowLeft size={15} aria-hidden /> {t("lb.back")}</ButtonLink>
           <p className="mr-auto font-ui text-body-sm text-fg-2">
-            {labels ? `${labels.length} ${labels.length === 1 ? "label" : "labels"} on ${pages.length} ${pages.length === 1 ? "page" : "pages"}` : "Getting your labels ready…"}
+            {labels ? t("lb.pr_count", { labels: tn("lb.pr_labels", labels.length), pages: tn("lb.pr_pages", pages.length) }) : t("lb.pr_getting")}
           </p>
-          <Button variant="primary" onClick={() => window.print()} disabled={!labels?.length}><Printer size={15} aria-hidden /> Print or save as PDF</Button>
+          <Button variant="primary" onClick={() => window.print()} disabled={!labels?.length}><Printer size={15} aria-hidden /> {t("lb.pr_print")}</Button>
         </div>
         <p className="mx-auto max-w-[980px] px-4 pb-3 font-ui text-caption text-fg-3 sm:px-6">
-          In the print window, set the scale to 100% (or “Actual size”) and turn on background graphics.
-          {layout === "sheet" ? " Print on A4, then cut along the light lines." : " Each page is one label at its real size, ready for a print shop."}
-          {" "}Card stock of 250–300 g looks best.
+          {t("lb.pr_tip")} {layout === "sheet" ? t("lb.pr_tip_sheet") : t("lb.pr_tip_exact")} {t("lb.pr_tip_card")}
         </p>
       </header>
 
       <main className="flex flex-col items-center gap-8 px-4 py-8 print:block print:p-0">
         {error && <Alert tone="bad">{error}</Alert>}
         {!labels && !error && <Skeleton className="h-[297mm] w-[210mm] max-w-full" />}
-        {labels && !labels.length && !error && <Alert tone="info">There are no labels to print here.</Alert>}
+        {labels && !labels.length && !error && <Alert tone="info">{t("lb.pr_none")}</Alert>}
         {pages.map((pg, i) => (
           <section key={i} className={`label-page label-${pg.name} shadow-sm print:shadow-none`} style={{ width: `${pg.w}mm`, height: `${pg.h}mm` }}>
             <div style={{ display: "grid", gridTemplateColumns: `repeat(${pg.cols}, ${pg.cellW}mm)`, gridAutoRows: `${pg.cellH}mm`, justifyContent: "center", alignContent: pg.cols === 1 || pg.name.startsWith("stand") ? "center" : "start", paddingTop: pg.name === "card-sheet" ? "11mm" : 0, height: "100%", boxSizing: "border-box" }}>

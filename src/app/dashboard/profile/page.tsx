@@ -465,8 +465,8 @@ export default function ProfilePage() {
           <Card padding="md" className="flex flex-col gap-2">
             <span className="font-ui text-label font-semibold text-fg">{t("pf.on_show")}</span>
             <p className="font-ui text-body-sm text-fg-2">{t("pf.on_show_line")}</p>
-            <Link href="/dashboard/mystore" className="mt-1 self-start font-ui text-label font-semibold text-fg underline decoration-line-strong underline-offset-4 hover:decoration-ink">
-              Edit your public page
+            <Link href="/dashboard/site" className="mt-1 self-start font-ui text-label font-semibold text-fg underline decoration-line-strong underline-offset-4 hover:decoration-ink">
+              {t("pf.edit_site")}
             </Link>
           </Card>
           <Card padding="md" className="flex flex-col gap-2">

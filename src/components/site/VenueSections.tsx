@@ -80,7 +80,7 @@ function OnWalls({ entries, site, preview }: { entries: WallEntry[]; site: SiteC
           </div>
           <div className="flex flex-col gap-4">
             <span className="inline-flex items-center gap-2 self-start rounded-pill bg-[var(--site-accent)] px-3 py-1 font-ui text-caption font-semibold text-[var(--site-on)]">
-              <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-pill bg-current" /> On our walls now
+              <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-pill bg-current" /> {t("vsec.now")}
             </span>
             <H site={site} as="h3" className="text-[36px] leading-tight sm:text-[48px]"><Artist e={e} preview={preview} /></H>
             <span className="font-ui text-body text-fg-2">{e.works.map(w => w.title).join(", ")}</span>
@@ -110,7 +110,7 @@ function Calls({ data, site, preview }: { data: SiteData; site: SiteConfig; prev
               </ul>
             )}
             <Link href={preview ? "#" : "/dashboard/looking"} className="mt-auto inline-flex h-11 items-center gap-2 self-start rounded-pill bg-[var(--site-accent)] px-5 font-ui text-label font-semibold text-[var(--site-on)] transition hover:opacity-90">
-              Offer a work <ArrowRight size={16} aria-hidden />
+              {t("vsec.offer")} <ArrowRight size={16} aria-hidden />
             </Link>
           </article>
         );

@@ -4,7 +4,7 @@ import { SHOWN, shownOnly, readyForPublic } from "@/lib/visibility";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadBuyHosts } from "./buy";
 import { asDate, localDay } from "@/lib/dates";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatSize } from "@/lib/format";
 
 // ── Presets ─────────────────────────────────────────────────────────
 export type AccentKey = "mango" | "ink" | "clay" | "moss" | "ocean" | "plum" | "rose" | "sand";
@@ -79,7 +79,7 @@ export type SiteConfig = {
   hours?: string;
   space_note?: string;
   space_images?: string[];
-  /** The language visitors see first (they can switch). Unset: Czech, Prague first. */
+  /** The language visitors see first (they can switch). Unset: each visitor's own language. */
   lang?: "cs" | "en";
 };
 
@@ -208,10 +208,7 @@ export type PreviewMessage = { type: "site-preview"; site: SiteConfig; settings:
 
 // ── Small helpers ───────────────────────────────────────────────────
 export const isSoldWork = (w: SiteWork) => (w.status || "").toLowerCase() === "sold";
-export const dimsOf = (w: SiteWork) => {
-  const d = [w.width_cm, w.height_cm, w.depth_cm].filter(Boolean);
-  return d.length ? `${d.join(" × ")} cm` : "";
-};
+export const dimsOf = (w: SiteWork, locale: "cs" | "en" = "en") => formatSize(w.width_cm, w.height_cm, w.depth_cm, locale);
 export const webHref = (url: string) => (url.startsWith("http") ? url : `https://${url}`);
 export const today = () => localDay();
 export const isCurrent = (e: { start_date: string | null; end_date: string | null }) =>

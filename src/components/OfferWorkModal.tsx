@@ -138,7 +138,7 @@ export function OfferWorkModal({ open, onClose, target, preselect = [], morph = 
       setPicked(chosen.length ? chosen : auto);
       setAutoPicked(auto.length > 0);
       const firstPick = list.find(a => a.id === (chosen[0] || auto[0]));
-      if (chosenProject) setNote(inviteNote(chosenProject, target.name, firstPick?.title));
+      if (chosenProject) setNote(inviteNote(chosenProject, target.name, firstPick?.title, locale));
       setLoading(false);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -147,7 +147,7 @@ export function OfferWorkModal({ open, onClose, target, preselect = [], morph = 
   function pickProject(id: string) {
     setProjectId(id);
     const p = projects.find(x => x.id === id);
-    if (p && !noteTouched && target) setNote(inviteNote(p, target.name, works.find(w => w.id === picked[0])?.title));
+    if (p && !noteTouched && target) setNote(inviteNote(p, target.name, works.find(w => w.id === picked[0])?.title, locale));
   }
 
   function toggle(id: string) {

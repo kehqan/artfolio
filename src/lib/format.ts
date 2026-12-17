@@ -89,3 +89,11 @@ export function pragueHour(): number {
 /** "20 Dec" / "20. 12." */
 export const shortDay = (d: string, locale: string) =>
   new Intl.DateTimeFormat(locale === "cs" ? "cs-CZ" : "en-GB", locale === "cs" ? { day: "numeric", month: "numeric", timeZone: "Europe/Prague" } : { day: "numeric", month: "short", timeZone: "Europe/Prague" }).format(new Date(d + (d.length === 10 ? "T12:00:00" : "")));
+
+/** "80 × 60 × 4 cm" (width × height × depth), Czech with a decimal comma: "29,7 × 42 cm". Empty when no size. */
+export function formatSize(w: unknown, h: unknown, d?: unknown, locale: Locale = "cs"): string {
+  const nums = [w, h, d].map(x => (x == null || x === "" ? NaN : Number(x))).filter(x => Number.isFinite(x) && x > 0);
+  if (!nums.length) return "";
+  const show = (x: number) => (locale === "cs" ? String(x).replace(".", ",") : String(x));
+  return `${nums.map(show).join(" × ")} cm`;
+}

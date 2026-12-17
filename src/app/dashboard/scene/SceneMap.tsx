@@ -2,6 +2,7 @@
 // The Scene feed on a map. Only posts with a real address get a pin;
 // nothing is placed at made-up positions.
 import { safeHref } from "@/lib/safe-url";
+import { useT } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, MapPin, X } from "lucide-react";
 import { getApiKey, loadScript, MAP_STYLE } from "@/components/PlacesAutocomplete";
@@ -22,6 +23,7 @@ function square() {
 }
 
 export function SceneMap({ items, venues, onOpen }: { items: FeedItem[]; venues: Venue[]; onOpen: (i: FeedItem) => void }) {
+  const { t } = useT();
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const markers = useRef<any[]>([]);
@@ -89,7 +91,7 @@ export function SceneMap({ items, venues, onOpen }: { items: FeedItem[]; venues:
                 </a>
               )}
             </div>
-            <button type="button" aria-label="Close" onClick={() => setVenue(null)} className="grid h-7 w-7 place-items-center rounded-chip text-fg-3 hover:bg-sunken hover:text-fg">
+            <button type="button" aria-label={t("common.close")} onClick={() => setVenue(null)} className="grid h-7 w-7 place-items-center rounded-chip text-fg-3 hover:bg-sunken hover:text-fg">
               <X size={15} aria-hidden />
             </button>
           </Card>

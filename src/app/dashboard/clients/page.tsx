@@ -13,6 +13,7 @@ import { Mat, formatPrice } from "@/components/public/PublicChrome";
 import { type Sale, fmtDay, isCompleted, mainCurrency } from "../sales/money";
 import { SalesHeader } from "../sales/SalesHeader";
 import { useT } from "@/lib/i18n";
+import type { MessageKey } from "@/i18n/en";
 
 type Status = "active" | "vip" | "inactive";
 type Client = {
@@ -21,7 +22,7 @@ type Client = {
 };
 type Sort = "spent" | "recent" | "name";
 
-const STATUS_LABEL: Record<Status, string> = { vip: "VIP", active: "Active", inactive: "Inactive" };
+const STATUS_LABEL: Record<Status, MessageKey> = { vip: "cl.st_vip", active: "cl.st_active", inactive: "cl.st_inactive" };
 
 const matches = (c: { id?: string; name: string; email?: string | null }, s: Sale) =>
   (!!c.id && s.client_id === c.id) ||
@@ -30,7 +31,7 @@ const matches = (c: { id?: string; name: string; email?: string | null }, s: Sal
     (!!s.buyer_name && s.buyer_name.trim().toLowerCase() === c.name.trim().toLowerCase())));
 
 export default function CollectorsPage() {
-  const { t, tn } = useT();
+  const { t, tn, locale } = useT();
   const [userId, setUserId] = useState<string | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
@@ -49,7 +50,7 @@ export default function CollectorsPage() {
       sb.from("clients").select("*").eq("user_id", me).order("created_at", { ascending: false }),
       sb.from("sales").select("*, artworks(id,title,images)").eq("user_id", me).order("sale_date", { ascending: false, nullsFirst: false }),
     ]);
-    if (c.error) setError("Your collectors didn't load. Please refresh the page.");
+    if (c.error) setError(t("common.load_failed"));
     setClients((c.data || []) as Client[]); setSales((s.data || []) as Sale[]);
     setLoading(false);
   }, []);
@@ -96,7 +97,7 @@ export default function CollectorsPage() {
     });
     const { error: err } = await createClient().from("clients").insert(rows);
     setImporting(false);
-    if (err) { setError("Couldn't add them. Please try again."); return; }
+    if (err) { setError(t("cl.add_failed")); return; }
     load(userId);
   }
 
@@ -112,7 +113,7 @@ export default function CollectorsPage() {
   const emails = enriched.map(c => c.email).filter(Boolean) as string[];
   const lineOf = (c: (typeof enriched)[number]) => {
     const firstWork = c.bought[0]?.artworks?.title;
-    return [firstWork, c.count > 1 ? tn("works.count", c.count) : null, c.count ? (c.last ? t("col.last", { date: fmtDay(c.last) }) : null) : t("col.not_yet"), c.email ? t("col.email") : null]
+    return [firstWork, c.count > 1 ? tn("works.count", c.count) : null, c.count ? (c.last ? t("col.last", { date: fmtDay(c.last, locale) }) : null) : t("col.not_yet"), c.email ? t("col.email") : null]
       .filter(Boolean).join(" · ");
   };
 
@@ -185,8 +186,8 @@ export default function CollectorsPage() {
           footer={
             <>
               <Button variant="ghost" className="mr-auto" onClick={() => { setForm({ client: openRow }); setOpen(null); }}><Pencil size={15} aria-hidden /> Edit</Button>
-              {openRow.email && <ButtonLink href={`mailto:${openRow.email}`} variant="secondary"><Mail size={15} aria-hidden /> Email</ButtonLink>}
-              <ButtonLink href={`/dashboard/sales?client=${openRow.id}`} variant="primary"><Plus size={15} aria-hidden /> Record a sale</ButtonLink>
+              {openRow.email && <ButtonLink href={`mailto:${openRow.email}`} variant="secondary"><Mail size={15} aria-hidden /> {t("common.email")}</ButtonLink>}
+              <ButtonLink href={`/dashboard/sales?client=${openRow.id}`} variant="primary"><Plus size={15} aria-hidden /> {t("cl.record")}</ButtonLink>
             </>
           }>
           <div className="flex flex-col gap-6">
@@ -198,7 +199,7 @@ export default function CollectorsPage() {
                   {openRow.status === "vip" && <Badge tone="mango">VIP</Badge>}
                 </h2>
                 <span className="font-ui text-body-sm text-fg-2">
-                  {openRow.count ? <>Owns {openRow.count} {openRow.count === 1 ? "work" : "works"}{openRow.spent > 0 && <>, <span className="tabular-nums">{formatPrice(openRow.spent, currency)}</span> in all</>}</> : "Hasn't bought yet"}
+                  {openRow.count ? <>{tn("cl.owns", openRow.count)}{openRow.spent > 0 && <>, <span className="tabular-nums">{t("cl.in_all", { amount: formatPrice(openRow.spent, currency) || "" })}</span></>}</> : t("cl.not_bought")}
                 </span>
               </div>
             </div>
@@ -212,22 +213,22 @@ export default function CollectorsPage() {
 
             {openRow.notes && (
               <div className="flex flex-col gap-1.5">
-                <span className="font-ui text-caption font-semibold uppercase tracking-[0.12em] text-fg-3">What they like</span>
+                <span className="font-ui text-caption font-semibold uppercase tracking-[0.12em] text-fg-3">{t("cl.likes")}</span>
                 <p className="whitespace-pre-line font-ui text-body text-fg">{openRow.notes}</p>
               </div>
             )}
 
             <div className="flex flex-col gap-2">
-              <span className="font-ui text-caption font-semibold uppercase tracking-[0.12em] text-fg-3">Their collection</span>
+              <span className="font-ui text-caption font-semibold uppercase tracking-[0.12em] text-fg-3">{t("cl.collection")}</span>
               {openRow.bought.length === 0 ? (
-                <p className="rounded-control bg-sunken p-3 font-ui text-body-sm text-fg-3">Nothing yet. When you record a sale to them, the work shows up here.</p>
+                <p className="rounded-control bg-sunken p-3 font-ui text-body-sm text-fg-3">{t("cl.collection_none")}</p>
               ) : (
                 <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {openRow.bought.map(s => (
                     <li key={s.id} className="flex flex-col gap-1.5">
-                      <Mat src={s.artworks?.images?.[0]} alt={s.artworks?.title || "Work"} className="aspect-square w-full rounded-control" pad="p-2" />
-                      <span className="truncate font-ui text-body-sm font-semibold text-fg">{s.artworks?.title || "A work not in Artomango"}</span>
-                      <span className="font-ui text-caption tabular-nums text-fg-3">{[fmtDay(s.sale_date), formatPrice(Number(s.sale_price) || 0, s.currency || currency)].filter(Boolean).join(" · ")}</span>
+                      <Mat src={s.artworks?.images?.[0]} alt={s.artworks?.title || t("cl.work")} className="aspect-square w-full rounded-control" pad="p-2" />
+                      <span className="truncate font-ui text-body-sm font-semibold text-fg">{s.artworks?.title || t("cl.outside")}</span>
+                      <span className="font-ui text-caption tabular-nums text-fg-3">{[fmtDay(s.sale_date, locale), formatPrice(Number(s.sale_price) || 0, s.currency || currency)].filter(Boolean).join(" · ")}</span>
                     </li>
                   ))}
                 </ul>
@@ -248,9 +249,10 @@ export default function CollectorsPage() {
 }
 
 // Add someone in three small questions. Only the name is needed.
-const LIKES = ["Paintings", "Drawings", "Prints", "Photography", "Sculpture", "Small works", "Large works", "Abstract", "Figurative", "Landscapes"];
+const LIKES = ["paintings", "drawings", "prints", "photo", "sculpture", "small", "large", "abstract", "figurative", "landscapes"] as const;
 
 function AddCollector({ open, userId, onClose, onSaved }: { open: boolean; userId: string; onClose: () => void; onSaved: () => void }) {
+  const { t } = useT();
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -268,32 +270,32 @@ function AddCollector({ open, userId, onClose, onSaved }: { open: boolean; userI
 
   async function save() {
     setSaving(true); setError("");
-    const notes = [likes.length ? `Likes: ${likes.join(", ")}` : "", note.trim()].filter(Boolean).join("\n") || null;
+    const notes = [likes.length ? t("cl.likes_prefix", { list: likes.join(", ") }) : "", note.trim()].filter(Boolean).join("\n") || null;
     const { error: e } = await createClient().from("clients").insert({ user_id: userId, name: name.trim(), email: email.trim() || null, phone: phone.trim() || null, notes, status: "active" });
     setSaving(false);
-    if (e) { setError("That didn't save. Please try again."); return; }
+    if (e) { setError(t("common.save_failed")); return; }
     setSaved(true); onSaved();
   }
 
-  const titles = ["What's their name?", "How can you reach them?", "What do they like?"];
-  const hints = ["", "Optional. Handy when a new work is ready.", "Optional. Pick any, or write a line."];
-  const back = <Button variant="ghost" className="mr-auto" onClick={() => setStep(s => s - 1)} disabled={step === 0}><ArrowLeft size={15} aria-hidden /> Back</Button>;
+  const titles = [t("cl.q_name"), t("cl.q_reach"), t("cl.q_like")];
+  const hints = ["", t("cl.h_reach"), t("cl.h_like")];
+  const back = <Button variant="ghost" className="mr-auto" onClick={() => setStep(s => s - 1)} disabled={step === 0}><ArrowLeft size={15} aria-hidden /> {t("common.back")}</Button>;
 
-  const footer = saved ? <Button variant="primary" onClick={onClose}>Done</Button>
-    : step === 0 ? <>{back}<Button variant="primary" disabled={!name.trim()} onClick={() => setStep(1)}>Continue <ArrowRight size={15} aria-hidden /></Button></>
-    : step === 1 ? <>{back}<Button variant="ghost" onClick={() => { setEmail(""); setPhone(""); setStep(2); }}>Skip</Button><Button variant="primary" onClick={() => setStep(2)}>Continue <ArrowRight size={15} aria-hidden /></Button></>
-    : <>{back}<Button variant="ghost" disabled={saving} onClick={() => { setLikes([]); setNote(""); save(); }}>Skip</Button><Button variant="primary" disabled={saving} onClick={save}>{saving ? "Saving…" : "Add collector"}</Button></>;
+  const footer = saved ? <Button variant="primary" onClick={onClose}>{t("common.done")}</Button>
+    : step === 0 ? <>{back}<Button variant="primary" disabled={!name.trim()} onClick={() => setStep(1)}>{t("add.continue")} <ArrowRight size={15} aria-hidden /></Button></>
+    : step === 1 ? <>{back}<Button variant="ghost" onClick={() => { setEmail(""); setPhone(""); setStep(2); }}>{t("add.skip")}</Button><Button variant="primary" onClick={() => setStep(2)}>{t("add.continue")} <ArrowRight size={15} aria-hidden /></Button></>
+    : <>{back}<Button variant="ghost" disabled={saving} onClick={() => { setLikes([]); setNote(""); save(); }}>{t("add.skip")}</Button><Button variant="primary" disabled={saving} onClick={save}>{saving ? t("common.saving") : t("cl.add_collector")}</Button></>;
 
   return (
-    <Modal open={open} onClose={onClose} size="sm" title={saved ? "" : "Add a collector"} footer={footer}>
+    <Modal open={open} onClose={onClose} size="sm" title={saved ? "" : t("cl.add_title")} footer={footer}>
       <div className="flex flex-col gap-5">
         {!saved && <div className="flex gap-1" aria-hidden>{[0, 1, 2].map(i => <span key={i} className={cn("h-1 flex-1 rounded-pill", i < step ? "bg-ink" : i === step ? "bg-mango" : "bg-line")} />)}</div>}
         {error && <Alert tone="bad">{error}</Alert>}
         {saved ? (
           <div className="flex flex-col items-center gap-4 py-2 text-center">
             <span className="grid h-16 w-16 place-items-center rounded-pill border-outline border-ink bg-mango text-on-mango shadow-hard-2"><Check size={28} strokeWidth={3} aria-hidden /></span>
-            <h2 className="font-display text-h2 text-fg">{name.trim()} is saved</h2>
-            <p className="max-w-[36ch] font-ui text-body text-fg-2">When they buy a work, pick them in Record a sale and it joins their collection.</p>
+            <h2 className="font-display text-h2 text-fg">{t("cl.saved", { name: name.trim() })}</h2>
+            <p className="max-w-[36ch] font-ui text-body text-fg-2">{t("cl.saved_body")}</p>
           </div>
         ) : (
           <>
@@ -302,16 +304,16 @@ function AddCollector({ open, userId, onClose, onSaved }: { open: boolean; userI
               {hints[step] && <p className="font-ui text-body-sm text-fg-2">{hints[step]}</p>}
             </div>
             <div key={step} className="flex flex-col gap-3 animate-drop-in">
-              {step === 0 && <Input value={name} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && name.trim()) setStep(1); }} placeholder="Their full name" aria-label="Name" className="!h-14 !text-h3" />}
+              {step === 0 && <Input value={name} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && name.trim()) setStep(1); }} placeholder={t("cl.full_name")} aria-label={t("common.name")} className="!h-14 !text-h3" />}
               {step === 1 && <>
-                <Input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Email" aria-label="Email" />
-                <Input type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="Phone" aria-label="Phone" />
+                <Input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={t("common.email")} aria-label={t("common.email")} />
+                <Input type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder={t("common.phone")} aria-label={t("common.phone")} />
               </>}
               {step === 2 && <>
-                <div className="flex flex-wrap gap-2" role="group" aria-label="What they like">
-                  {LIKES.map(l => <Chip key={l} selected={likes.includes(l)} onClick={() => setLikes(x => x.includes(l) ? x.filter(y => y !== l) : [...x, l])}>{l}</Chip>)}
+                <div className="flex flex-wrap gap-2" role="group" aria-label={t("cl.likes")}>
+                  {LIKES.map(k => { const l = t(`cl.l_${k}` as MessageKey); return <Chip key={k} selected={likes.includes(l)} onClick={() => setLikes(x => x.includes(l) ? x.filter(y => y !== l) : [...x, l])}>{l}</Chip>; })}
                 </div>
-                <Textarea rows={2} value={note} onChange={e => setNote(e.target.value)} placeholder="How you met, sizes they collect, anything to remember" aria-label="Note" />
+                <Textarea rows={2} value={note} onChange={e => setNote(e.target.value)} placeholder={t("cl.note_ph")} aria-label={t("cl.note")} />
               </>}
             </div>
           </>
@@ -322,6 +324,7 @@ function AddCollector({ open, userId, onClose, onSaved }: { open: boolean; userI
 }
 
 function CollectorForm({ state, userId, onClose, onSaved }: { state: { client: Client | null } | null; userId: string; onClose: () => void; onSaved: () => void }) {
+  const { t } = useT();
   const c = state?.client || null;
   const [f, setF] = useState({ name: "", email: "", phone: "", status: "active" as Status, notes: "" });
   const [saving, setSaving] = useState(false);
@@ -337,13 +340,13 @@ function CollectorForm({ state, userId, onClose, onSaved }: { state: { client: C
   if (!state) return null;
 
   async function save() {
-    if (!f.name.trim()) { setError("Add their name."); return; }
+    if (!f.name.trim()) { setError(t("cl.need_name")); return; }
     setSaving(true); setError("");
     const row = { name: f.name.trim(), email: f.email.trim() || null, phone: f.phone.trim() || null, status: f.status, notes: f.notes.trim() || null, updated_at: new Date().toISOString() };
     const sb = createClient();
     const res = c ? await sb.from("clients").update(row).eq("id", c.id).eq("user_id", userId) : await sb.from("clients").insert({ ...row, user_id: userId });
     setSaving(false);
-    if (res.error) { setError("That didn't save. Please try again."); return; }
+    if (res.error) { setError(t("common.save_failed")); return; }
     onSaved(); onClose();
   }
 
@@ -352,39 +355,39 @@ function CollectorForm({ state, userId, onClose, onSaved }: { state: { client: C
     setSaving(true);
     const { error: err } = await createClient().from("clients").delete().eq("id", c.id).eq("user_id", userId);
     setSaving(false);
-    if (err) { setError("That didn't delete. Please try again."); return; }
+    if (err) { setError(t("cl.delete_failed")); return; }
     onSaved(); onClose();
   }
 
   return (
-    <Modal open onClose={onClose} size="sm" title={c ? "Edit collector" : "Add a collector"}
+    <Modal open onClose={onClose} size="sm" title={c ? t("cl.edit_title") : t("cl.add_title")}
       footer={confirming ? (
         <>
-          <span className="mr-auto font-ui text-body-sm text-fg-2">Delete {c?.name}? Their sales stay.</span>
-          <Button variant="ghost" onClick={() => setConfirming(false)}>Keep</Button>
-          <Button variant="danger" onClick={remove} disabled={saving}>Delete</Button>
+          <span className="mr-auto font-ui text-body-sm text-fg-2">{t("cl.delete_q", { name: c?.name || "" })}</span>
+          <Button variant="ghost" onClick={() => setConfirming(false)}>{t("common.keep")}</Button>
+          <Button variant="danger" onClick={remove} disabled={saving}>{t("common.delete")}</Button>
         </>
       ) : (
         <>
           {c && <Button variant="ghost" className="mr-auto" onClick={() => setConfirming(true)}><Trash2 size={15} aria-hidden /> Delete</Button>}
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" onClick={save} disabled={saving}>{saving ? "Saving…" : c ? "Save" : "Add"}</Button>
+          <Button variant="secondary" onClick={onClose}>{t("common.cancel")}</Button>
+          <Button variant="primary" onClick={save} disabled={saving}>{saving ? t("common.saving") : c ? t("common.save") : t("common.add")}</Button>
         </>
       )}>
       <div className="flex flex-col gap-4">
         {error && <Alert tone="bad">{error}</Alert>}
-        <Field label="Name">{p => <Input {...p} value={f.name} onChange={e => setF(x => ({ ...x, name: e.target.value }))} />}</Field>
+        <Field label={t("common.name")}>{p => <Input {...p} value={f.name} onChange={e => setF(x => ({ ...x, name: e.target.value }))} />}</Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Email" hint="Optional">{p => <Input {...p} type="email" value={f.email} onChange={e => setF(x => ({ ...x, email: e.target.value }))} />}</Field>
-          <Field label="Phone" hint="Optional">{p => <Input {...p} type="tel" value={f.phone} onChange={e => setF(x => ({ ...x, phone: e.target.value }))} />}</Field>
+          <Field label={t("common.email")} hint={t("common.optional")}>{p => <Input {...p} type="email" value={f.email} onChange={e => setF(x => ({ ...x, email: e.target.value }))} />}</Field>
+          <Field label={t("common.phone")} hint={t("common.optional")}>{p => <Input {...p} type="tel" value={f.phone} onChange={e => setF(x => ({ ...x, phone: e.target.value }))} />}</Field>
         </div>
         <div className="flex flex-col gap-1.5">
-          <span className="font-ui text-label font-semibold text-fg">Status</span>
-          <div className="flex gap-2" role="group" aria-label="Status">
-            {(["active", "vip", "inactive"] as Status[]).map(s => <Chip key={s} selected={f.status === s} onClick={() => setF(x => ({ ...x, status: s }))}>{STATUS_LABEL[s]}</Chip>)}
+          <span className="font-ui text-label font-semibold text-fg">{t("cl.status")}</span>
+          <div className="flex gap-2" role="group" aria-label={t("cl.status")}>
+            {(["active", "vip", "inactive"] as Status[]).map(s => <Chip key={s} selected={f.status === s} onClick={() => setF(x => ({ ...x, status: s }))}>{t(STATUS_LABEL[s])}</Chip>)}
           </div>
         </div>
-        <Field label="Notes" hint="What they like, how you met, sizes they collect">
+        <Field label={t("cl.notes")} hint={t("cl.notes_hint")}>
           {p => <Textarea {...p} rows={3} value={f.notes} onChange={e => setF(x => ({ ...x, notes: e.target.value }))} />}
         </Field>
       </div>

@@ -12,6 +12,8 @@
 // The answers go where the rest of the app already reads them: the
 // profile (venue name, type, location) and the "The space" part of the
 // venue's site settings (photos, hours).
+import { useT } from "@/lib/i18n";
+import type { MessageKey } from "@/i18n/en";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ImagePlus, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -33,6 +35,7 @@ export function VenueSetup({ open, data, start = "name", onClose, onSaved, onPos
   onPostWalls: () => void;
   onBrowse: () => void;
 }) {
+  const { t, tn } = useT();
   const [at, setAt] = useState(0);
   const [name, setName] = useState("");
   const [type, setType] = useState("");
@@ -76,7 +79,7 @@ export function VenueSetup({ open, data, start = "name", onClose, onSaved, onPos
       const changed = JSON.stringify(site.space_images) !== JSON.stringify(data.site.space_images || []) || (site.hours || "") !== (data.site.hours || "");
       if (changed) res = await saveSite(sb, data.me, site, data.hasSettings);
     }
-    if (res?.error) { setError("That didn't save. Please try again."); return false; }
+    if (res?.error) { setError(t("common.save_failed")); return false; }
     if (res) onSaved();
     return true;
   }
@@ -99,7 +102,7 @@ export function VenueSetup({ open, data, start = "name", onClose, onSaved, onPos
       const u = await uploadImage(sb, data.me, f, "space");
       if (u) urls.push(u);
     }
-    if (urls.length < Math.min(files.length, room)) setError("Some photos didn't upload. Use JPG, PNG or WebP under 10 MB.");
+    if (urls.length < Math.min(files.length, room)) setError(t("vs.upload_failed"));
     setPhotos(p => [...p, ...urls]);
     setUploading(false);
     if (fileRef.current) fileRef.current.value = "";
@@ -108,35 +111,35 @@ export function VenueSetup({ open, data, start = "name", onClose, onSaved, onPos
   let q = ""; let hint = ""; let body: React.ReactNode = null;
   switch (step) {
     case "name":
-      q = "What kind of place is it?"; hint = "Artists pick where to offer their work by the feel of a place.";
+      q = t("vs.q_name"); hint = t("vs.h_name");
       body = (
         <>
           <label className="flex flex-col gap-1.5">
-            <span className="font-ui text-label font-semibold text-fg">Name of the place</span>
-            <Input value={name} maxLength={120} onChange={e => setName(e.target.value)} placeholder="Mango Corner Café" className="h-12 text-body" />
+            <span className="font-ui text-label font-semibold text-fg">{t("vs.name")}</span>
+            <Input value={name} maxLength={120} onChange={e => setName(e.target.value)} placeholder={t("vs.name_ph")} className="h-12 text-body" />
           </label>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Kind of place">
-            {VENUE_TYPES.map(t => <Chip key={t} selected={type === t} onClick={() => setType(type === t ? "" : t)}>{t}</Chip>)}
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t("vs.kind")}>
+            {VENUE_TYPES.map(v => <Chip key={v} selected={type === v} onClick={() => setType(type === v ? "" : v)}>{t(`vt.${v}` as MessageKey)}</Chip>)}
           </div>
         </>
       );
       break;
     case "where":
-      q = "Where is it?"; hint = "Artists nearby see your place first.";
+      q = t("vs.q_where"); hint = t("vs.h_where");
       body = (
-        <PlacesAutocomplete value={where} placeholder="Search the address"
+        <PlacesAutocomplete value={where} placeholder={t("vs.search")}
           onChange={(r, raw) => { setWhere(r?.name || raw); setCoords(r ? { lat: r.lat, lng: r.lng } : null); }} />
       );
       break;
     case "photos":
-      q = "Show artists your walls"; hint = "A phone photo is perfect. It's the first thing artists ask for.";
+      q = t("vs.q_photos"); hint = t("vs.h_photos");
       body = (
         <div className="grid grid-cols-3 gap-2">
           {photos.map(src => (
             <div key={src} className="relative aspect-square overflow-hidden rounded-control border-hair border-line bg-sunken">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={src} alt="" className="h-full w-full object-cover" />
-              <button type="button" aria-label="Remove photo" onClick={() => setPhotos(p => p.filter(x => x !== src))}
+              <button type="button" aria-label={t("vs.remove_photo")} onClick={() => setPhotos(p => p.filter(x => x !== src))}
                 className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-pill border-outline border-ink bg-surface hover:bg-sunken">
                 <X size={13} aria-hidden />
               </button>
@@ -145,7 +148,7 @@ export function VenueSetup({ open, data, start = "name", onClose, onSaved, onPos
           {photos.length < MAX_PHOTOS && (
             <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading}
               className={cn("flex aspect-square flex-col items-center justify-center gap-1.5 rounded-control border-hair border-dashed border-line-strong font-ui text-body-sm font-semibold text-fg-3 transition-colors hover:border-ink hover:text-fg", uploading && "opacity-60")}>
-              <ImagePlus size={22} aria-hidden /> {uploading ? "Uploading…" : photos.length ? "Add more" : "Add photos"}
+              <ImagePlus size={22} aria-hidden /> {uploading ? t("vs.uploading") : photos.length ? t("vs.add_more") : t("vs.add_photos")}
             </button>
           )}
           <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={e => addPhotos(e.target.files)} />
@@ -153,24 +156,24 @@ export function VenueSetup({ open, data, start = "name", onClose, onSaved, onPos
       );
       break;
     case "hours":
-      q = "When are you open?"; hint = "So artists know when they can come and look, and when to hang.";
-      body = <Textarea rows={3} maxLength={200} value={hours} onChange={e => setHours(e.target.value)} placeholder={"Mon–Fri 8:00–20:00\nSat–Sun 10:00–18:00"} aria-label="Opening hours" />;
+      q = t("vs.q_hours"); hint = t("vs.h_hours");
+      body = <Textarea rows={3} maxLength={200} value={hours} onChange={e => setHours(e.target.value)} placeholder={t("vs.hours_ph")} aria-label={t("vs.hours")} />;
       break;
     case "done":
-      q = "Your place is ready"; hint = "One last thing: tell artists what you're looking for. It takes about a minute.";
+      q = t("vs.q_done"); hint = t("vs.h_done");
       body = (
         <ul className="flex flex-col gap-2">
           {[
-            [!!(name.trim() && type), name.trim() ? `${name.trim()}${type ? `, ${type.toLowerCase()}` : ""}` : "Name and kind of place"],
-            [!!where.trim(), where.trim() || "Where it is"],
-            [photos.length > 0, photos.length ? `${photos.length} ${photos.length === 1 ? "photo" : "photos"} of the space` : "Photos of the space"],
-            [!!hours.trim(), "Opening hours"],
+            [!!(name.trim() && type), name.trim() ? `${name.trim()}${type ? ` · ${t(`vt.${type}` as MessageKey)}` : ""}` : t("vs.c_name")],
+            [!!where.trim(), where.trim() || t("vs.c_where")],
+            [photos.length > 0, photos.length ? tn("vs.c_photos", photos.length) : t("vs.c_photos_none")],
+            [!!hours.trim(), t("vs.hours")],
           ].map(([ok, label], i) => (
             <li key={i} className="flex items-center gap-3 font-ui text-body-sm">
               <span aria-hidden className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-pill border-outline", ok ? "border-ink bg-mango text-on-mango" : "border-line-strong text-transparent")}>
                 <Check size={13} strokeWidth={3} />
               </span>
-              <span className={cn("truncate", ok ? "text-fg" : "text-fg-3")}>{label as string}{!ok && <span className="text-fg-3"> · add it any time</span>}</span>
+              <span className={cn("truncate", ok ? "text-fg" : "text-fg-3")}>{label as string}{!ok && <span className="text-fg-3"> · {t("vs.later")}</span>}</span>
             </li>
           ))}
         </ul>
@@ -181,22 +184,22 @@ export function VenueSetup({ open, data, start = "name", onClose, onSaved, onPos
   const last = step === "done";
   const footer = last ? (
     <>
-      <Button variant="ghost" className="mr-auto" onClick={onBrowse}>See works first</Button>
-      <Button variant="primary" onClick={onPostWalls}>Post your walls <ArrowRight size={15} aria-hidden /></Button>
+      <Button variant="ghost" className="mr-auto" onClick={onBrowse}>{t("vs.see_works")}</Button>
+      <Button variant="primary" onClick={onPostWalls}>{t("vs.post")} <ArrowRight size={15} aria-hidden /></Button>
     </>
   ) : (
     <>
-      <Button variant="ghost" className="mr-auto" onClick={back} disabled={at === 0}><ArrowLeft size={15} aria-hidden /> Back</Button>
-      <Button variant="ghost" onClick={skip}>{step === "photos" ? "I'll add them later" : "Skip"}</Button>
-      <Button variant="primary" onClick={next} disabled={saving || uploading}>{saving ? "Saving…" : <>Continue <ArrowRight size={15} aria-hidden /></>}</Button>
+      <Button variant="ghost" className="mr-auto" onClick={back} disabled={at === 0}><ArrowLeft size={15} aria-hidden /> {t("common.back")}</Button>
+      <Button variant="ghost" onClick={skip}>{step === "photos" ? t("vs.later_photos") : t("add.skip")}</Button>
+      <Button variant="primary" onClick={next} disabled={saving || uploading}>{saving ? t("common.saving") : <>{t("add.continue")} <ArrowRight size={15} aria-hidden /></>}</Button>
     </>
   );
 
   return (
-    <Modal open={open} onClose={onClose} size="md" title="Tell local artists about your walls" footer={footer}>
+    <Modal open={open} onClose={onClose} size="md" title={t("vs.title")} footer={footer}>
       <form className="flex flex-col gap-5" onSubmit={e => { e.preventDefault(); if (!last) next(); }}>
         <div className="flex flex-col gap-2">
-          <span className="font-ui text-caption font-semibold text-fg-3">{last ? "All done" : `Step ${at + 1} of ${STEPS.length - 1}`}</span>
+          <span className="font-ui text-caption font-semibold text-fg-3">{last ? t("vs.all_done") : t("vs.step", { n: at + 1, of: STEPS.length - 1 })}</span>
           <div className="flex gap-1" aria-hidden>
             {STEPS.slice(0, -1).map((_, i) => <span key={i} className={cn("h-1 flex-1 rounded-pill", i < at ? "bg-ink" : i === at ? "bg-mango" : "bg-line")} />)}
           </div>

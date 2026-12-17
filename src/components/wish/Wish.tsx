@@ -1,6 +1,7 @@
 "use client";
 // Places to ask: the small pieces every screen shares (canvas "Places to ask",
 // Kasra 2026-12-13). Art first, numbers, almost no sentences.
+import { tagText } from "@/lib/tags";
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import { dealLink } from "@/lib/deals";
@@ -90,5 +91,5 @@ export function Tags({ items }: { items: (string | null | undefined)[] }) {
   );
 }
 
-export const placeTags = (p: WishPlace, wallLabel: (m: number) => string) =>
-  [p.district, p.wall_m ? wallLabel(Number(p.wall_m)) : null, p.hours, ...p.tags];
+export const placeTags = (p: WishPlace, wallLabel: (m: number) => string, locale: "cs" | "en" = "en") =>
+  [p.district, p.wall_m ? wallLabel(Number(p.wall_m)) : null, p.hours, ...p.tags.map(x => tagText(x, locale))];

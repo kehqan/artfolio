@@ -15,7 +15,7 @@ import type { Reservation } from "@/lib/pay";
 type BeforeInstall = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
 export default function MyArtPage() {
-  return <I18nProvider><MyArt /></I18nProvider>;
+  return <I18nProvider visitor><MyArt /></I18nProvider>;
 }
 
 function MyArt() {

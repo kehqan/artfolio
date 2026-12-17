@@ -6,6 +6,7 @@
 // artist sees one stream with one set of filters. The tables stay as they
 // are; merging them into one table is a later, separate step.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { translate, type Locale } from "@/lib/i18n";
 import { localDay } from "@/lib/dates";
 
 export type Source = "scene" | "show" | "pool";
@@ -246,10 +247,10 @@ export function wantsPlace(i: FeedItem): boolean {
 }
 
 /** "Wall 3 × 2 m · 2 months · Sells work · 20% commission" */
-export function wallTermsLine(d: WallDetails): string {
+export function wallTermsLine(d: WallDetails, locale: Locale = "en"): string {
   return [
     d.wall, d.duration,
-    d.sells === true ? "Sells work" : d.sells === false ? "Not selling" : null,
-    d.sells && d.commission != null ? `${d.commission}% commission` : null,
+    d.sells === true ? translate(locale, "wt.sells") : d.sells === false ? translate(locale, "wt.not_selling") : null,
+    d.sells && d.commission != null ? translate(locale, "wt.commission", { n: d.commission }) : null,
   ].filter(Boolean).join(" · ");
 }

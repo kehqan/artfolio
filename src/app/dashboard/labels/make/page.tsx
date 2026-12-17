@@ -20,6 +20,8 @@ import {
   type LabelDesign, type LabelLanguage, type LabelPlace, type LabelSales, type LabelShow, type LabelSize, type LabelWork, type WallLabel,
   isSold, loadLabels, loadWorks, placeFromDeal, salesFor,
 } from "@/lib/labels";
+import { useT } from "@/lib/i18n";
+import type { MessageKey } from "@/i18n/en";
 
 const RANK: Record<LabelSales, number> = { off: 0, ask: 1, price: 2 };
 
@@ -42,7 +44,10 @@ function Maker() {
   // The choices, shared by every label in the set.
   const [design, setDesign] = useState<LabelDesign>("quiet");
   const [size, setSize] = useState<LabelSize>("card");
-  const [language, setLanguage] = useState<LabelLanguage>("en");
+  const { t, locale } = useT();
+  const [language, setLanguage] = useState<LabelLanguage>(locale);
+  // New labels start in the app's language (it settles just after the first render); saved ones keep theirs.
+  useEffect(() => { setLanguage(l => (l === "en" || l === "cs") ? locale : l); }, [locale]);
   const [sales, setSales] = useState<LabelSales>("price");
   const [ceiling, setCeiling] = useState<LabelSales>("price"); // the most a non-artist may choose
   const [show, setShow] = useState<LabelShow>(DEFAULT_SHOW);
@@ -65,7 +70,7 @@ function Maker() {
     if (ids.length || deal) {
       // A deal that already has labels opens them, so codes on the wall keep working.
       const existing = await loadLabels(sb, ids.length ? { ids } : { deal: deal! });
-      if (existing === null) { setError("Your labels didn't load. Please refresh the page."); return; }
+      if (existing === null) { setError(t("lb.err_load")); return; }
       if (existing.length) {
         list = existing.filter(l => l.work).map(l => ({ work: l.work!, label: l, deal_id: l.deal_id, project_id: l.project_id, place_profile: l.place_profile, note: l.note || "" }));
         const f = existing[0];
@@ -79,7 +84,7 @@ function Maker() {
     }
     if (!list.length && deal) {
       const d = await placeFromDeal(sb, deal);
-      if (!d) { setError("We couldn't find that deal."); return; }
+      if (!d) { setError(t("lb.err_deal")); return; }
       base = d.place;
       list = (await loadWorks(sb, d.artworkIds)).map(w => ({ work: w, deal_id: d.place.deal_id, project_id: d.place.project_id, place_profile: d.place.place_profile, note: "" }));
     }
@@ -149,8 +154,8 @@ function Maker() {
       if (res.error || !res.data) {
         setSaving(false);
         setError(res.error?.message?.includes("Only the artist")
-          ? "Only the artist can turn selling back on. Choose “Not for sale here” or ask them."
-          : "The labels didn't save. Please try again.");
+          ? t("lb.err_artist")
+          : t("lb.err_save"));
         return;
       }
       ids.push((res.data as { id: string }).id);
@@ -162,21 +167,21 @@ function Maker() {
 
   if (items && !items.length) {
     return (
-      <EmptyState title="No works to label yet"
-        description="Labels are made for works in a signed deal, a project, or any of your own works."
-        action={<ButtonLink href="/dashboard/labels" variant="secondary">Back to labels</ButtonLink>} />
+      <EmptyState title={t("lb.none")}
+        description={t("lb.none_body")}
+        action={<ButtonLink href="/dashboard/labels" variant="secondary">{t("lb.back_labels")}</ButtonLink>} />
     );
   }
 
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
-        <ButtonLink href={back.startsWith("/") ? back : "/dashboard/labels"} variant="ghost" size="sm" className="self-start"><ArrowLeft size={15} aria-hidden /> Back</ButtonLink>
+        <ButtonLink href={back.startsWith("/") ? back : "/dashboard/labels"} variant="ghost" size="sm" className="self-start"><ArrowLeft size={15} aria-hidden /> {t("lb.back")}</ButtonLink>
         <PageHeader
-          title={editing ? "Change wall labels" : "Make wall labels"}
+          title={editing ? t("lb.change") : t("lb.make")}
           description={editing
-            ? "Changes show on the piece page straight away. The QR codes stay the same, so labels already on the wall keep working."
-            : "Pick a look and what it says. The QR code opens a page for the piece, with its story, its passport and a way to reach you."}
+            ? t("lb.change_sub")
+            : t("lb.make_sub")}
         />
       </div>
       {error && <Alert tone="bad">{error}</Alert>}
@@ -192,12 +197,12 @@ function Maker() {
             ) : <Skeleton className="h-[55mm] w-[85mm]" />}
           </Wall>
           <p className="font-ui text-caption text-fg-3">
-            {current?.label ? "This is the real QR code for this label." : "The real QR code appears once you save."} Shown larger here; it prints at {SIZES.find(s => s.key === size)?.dim}.
+            {current?.label ? t("lb.real_qr") : t("lb.real_qr_later")} {t("lb.larger", { dim: size === "stand" ? t("lb.s_stand_dim") : SIZES.find(s => s.key === size)?.dim || "" })}
           </p>
 
           {items && items.length > 1 && (
             <div className="flex flex-col gap-2">
-              <span className="font-ui text-label font-semibold text-fg">{items.length} works in this set</span>
+              <span className="font-ui text-label font-semibold text-fg">{t("lb.in_set", { n: items.length })}</span>
               <ul className="flex gap-2 overflow-x-auto pb-1">
                 {items.map((it, i) => (
                   <li key={it.work.id}>
@@ -218,23 +223,23 @@ function Maker() {
 
         {/* ── Choices ── */}
         <div className="flex flex-col gap-6">
-          <Choice title="Design">
+          <Choice title={t("lb.design")}>
             <div className="grid grid-cols-2 gap-2">
               {DESIGNS.map(d => (
-                <Tile key={d.key} on={design === d.key} onClick={() => setDesign(d.key)} title={d.name} line={d.line}
+                <Tile key={d.key} on={design === d.key} onClick={() => setDesign(d.key)} title={t(`lb.d_${d.key}` as MessageKey)} line={t(`lb.d_${d.key}_l` as MessageKey)}
                   swatch={<span className={cn("block h-5 w-8 rounded-[3px] border-hair", d.key === "mango" ? "border-ink bg-mango" : d.key === "ink" ? "border-ink bg-ink" : "border-line-strong bg-surface")} />} />
               ))}
             </div>
           </Choice>
 
-          <Choice title="Size">
+          <Choice title={t("lb.size")}>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              {SIZES.map(s => <Tile key={s.key} on={size === s.key} onClick={() => setSize(s.key)} title={s.name} line={s.dim} />)}
+              {SIZES.map(s => <Tile key={s.key} on={size === s.key} onClick={() => setSize(s.key)} title={t(`lb.s_${s.key}` as MessageKey)} line={s.key === "stand" ? t("lb.s_stand_dim") : s.dim} />)}
             </div>
-            <p className="font-ui text-caption text-fg-3">{SIZES.find(s => s.key === size)?.line}</p>
+            <p className="font-ui text-caption text-fg-3">{t(`lb.s_${size}_l` as MessageKey)}</p>
           </Choice>
 
-          <Choice title="Selling on this label" hint={isArtist ? "For a loan or an exhibition, turn selling off here. The work stays for sale everywhere else." : undefined}>
+          <Choice title={t("lb.selling")} hint={isArtist ? t("lb.selling_hint") : undefined}>
             <div className="flex flex-col gap-2">
               {SALES.map(s => {
                 const locked = !isArtist && RANK[s.key] > RANK[ceiling];
@@ -248,21 +253,21 @@ function Maker() {
                       {sales === s.key && <span className="h-1.5 w-1.5 rounded-pill bg-mango" />}
                     </span>
                     <span className="flex min-w-0 flex-col gap-0.5">
-                      <span className="flex items-center gap-1.5 font-ui text-body-sm font-semibold text-fg">{s.name}{locked && <Lock size={12} aria-hidden />}</span>
+                      <span className="flex items-center gap-1.5 font-ui text-body-sm font-semibold text-fg">{t(`lb.sa_${s.key}` as MessageKey)}{locked && <Lock size={12} aria-hidden />}</span>
                       <span className="font-ui text-caption text-fg-3">
-                        {locked ? "Only the artist can turn this on." : noPrice ? "This work has no price yet, so the label says “Price on request”." : s.line}
+                        {locked ? t("lb.locked") : noPrice ? t("lb.no_price") : t(`lb.sa_${s.key}_l` as MessageKey)}
                       </span>
                     </span>
                   </button>
                 );
               })}
-              {current && isSold(current.work) && <p className="font-ui text-caption text-fg-3">This work is sold, so nothing about selling shows.</p>}
+              {current && isSold(current.work) && <p className="font-ui text-caption text-fg-3">{t("lb.sold")}</p>}
             </div>
           </Choice>
 
-          <Choice title="What the label shows" hint="The title and the artist's name are always on it.">
+          <Choice title={t("lb.shows")} hint={t("lb.shows_hint")}>
             <div className="flex flex-col divide-y divide-line rounded-control border-hair border-line bg-surface">
-              {([["year", "Year"], ["medium", "Medium"], ["size", "Size"], ["place", "Name of the place"], ["note", "A one-line note"]] as const).map(([k, name]) => (
+              {([["year", t("lb.f_year")], ["medium", t("lb.f_medium")], ["size", t("lb.f_size")], ["place", t("lb.f_place")], ["note", t("lb.f_note")]] as const).map(([k, name]) => (
                 <label key={k} className="flex items-center justify-between gap-3 px-3 py-2.5 font-ui text-body-sm text-fg">
                   {name}
                   <Switch checked={!!show[k]} onChange={v => setShow(s => ({ ...s, [k]: v }))} label={name} />
@@ -270,44 +275,44 @@ function Maker() {
               ))}
             </div>
             {show.note && current && (
-              <Field label={items && items.length > 1 ? `Note for “${current.work.title}”` : "Note"} hint={`${current.note.length}/140 · A line from the artist, a story, a dedication.`}>
-                {p => <Input {...p} maxLength={140} value={current.note} placeholder="Painted from memory the morning after."
+              <Field label={items && items.length > 1 ? t("lb.note_for", { title: current.work.title }) : t("lb.note")} hint={t("lb.note_hint", { n: current.note.length })}>
+                {p => <Input {...p} maxLength={140} value={current.note} placeholder={t("lb.note_ph")}
                   onChange={e => setItems(list => list && list.map((it, i) => (i === active ? { ...it, note: e.target.value } : it)))} />}
               </Field>
             )}
           </Choice>
 
-          <Choice title="Where it hangs" hint="Shown on the piece page, so visitors know they're in the right place. You can leave it empty.">
+          <Choice title={t("lb.where")} hint={t("lb.where_hint")}>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Place">{p => <Input {...p} value={place.name} maxLength={120} placeholder="Café Lounge" onChange={e => setPlace(s => ({ ...s, name: e.target.value }))} />}</Field>
-              <Field label="City">{p => <Input {...p} value={place.city} maxLength={120} placeholder="Prague" onChange={e => setPlace(s => ({ ...s, city: e.target.value }))} />}</Field>
-              <Field label="From">{p => <Input {...p} type="date" value={place.from} onChange={e => setPlace(s => ({ ...s, from: e.target.value }))} />}</Field>
-              <Field label="Until">{p => <Input {...p} type="date" value={place.to} min={place.from || undefined} onChange={e => setPlace(s => ({ ...s, to: e.target.value }))} />}</Field>
+              <Field label={t("lb.place")}>{p => <Input {...p} value={place.name} maxLength={120} placeholder={t("lb.place_ph")} onChange={e => setPlace(s => ({ ...s, name: e.target.value }))} />}</Field>
+              <Field label={t("lb.city")}>{p => <Input {...p} value={place.city} maxLength={120} placeholder={t("lb.city_ph")} onChange={e => setPlace(s => ({ ...s, city: e.target.value }))} />}</Field>
+              <Field label={t("lb.from")}>{p => <Input {...p} type="date" value={place.from} onChange={e => setPlace(s => ({ ...s, from: e.target.value }))} />}</Field>
+              <Field label={t("lb.until")}>{p => <Input {...p} type="date" value={place.to} min={place.from || undefined} onChange={e => setPlace(s => ({ ...s, to: e.target.value }))} />}</Field>
             </div>
           </Choice>
 
-          <Choice title="Language">
+          <Choice title={t("lb.language")}>
             <div className="grid grid-cols-3 gap-2">
-              {([["en", "English"], ["cs", "Czech"], ["both", "Both"]] as const).map(([k, name]) => (
+              {([["cs", t("lb.l_cs")], ["en", t("lb.l_en")], ["both", t("lb.l_both")]] as const).map(([k, name]) => (
                 <Tile key={k} on={language === k} onClick={() => setLanguage(k)} title={name} />
               ))}
             </div>
           </Choice>
 
           <Card padding="lg" className="flex flex-col gap-4">
-            <Field label="Print on" hint={layout === "sheet" ? "A4 paper for any home or office printer. Cut along the light lines." : "One label per page at its real size. Best for a print shop."}>
+            <Field label={t("lb.print_on")} hint={layout === "sheet" ? t("lb.sheet_hint") : t("lb.exact_hint")}>
               {p => (
                 <Select {...p} value={layout} onChange={e => setLayout(e.target.value as "sheet" | "exact")}>
-                  <option value="sheet">A4 sheet (home printer)</option>
-                  <option value="exact">Exact size (print shop)</option>
+                  <option value="sheet">{t("lb.sheet")}</option>
+                  <option value="exact">{t("lb.exact")}</option>
                 </Select>
               )}
             </Field>
             <div className="flex flex-wrap gap-2">
               <Button variant="primary" disabled={!items || saving} onClick={() => save(true)}>
-                <Printer size={15} aria-hidden /> {saving ? "Saving…" : items && items.length > 1 ? `Save and print ${items.length} labels` : "Save and print"}
+                <Printer size={15} aria-hidden /> {saving ? t("lb.saving") : items && items.length > 1 ? t("lb.save_print_n", { n: items.length }) : t("lb.save_print")}
               </Button>
-              <Button variant="secondary" disabled={!items || saving} onClick={() => save(false)}><Check size={15} aria-hidden /> Save</Button>
+              <Button variant="secondary" disabled={!items || saving} onClick={() => save(false)}><Check size={15} aria-hidden /> {t("lb.save")}</Button>
             </div>
           </Card>
         </div>

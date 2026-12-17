@@ -3,6 +3,7 @@
 // footer, a title, and a readable column.
 import type { ReactNode } from "react";
 import { Eyebrow, Heading, cn } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 import { PublicFooter, PublicHeader, publicWrap } from "@/components/public/PublicChrome";
 
 export function LegalPage({ eyebrow, title, intro, children }: { eyebrow: string; title: string; intro?: ReactNode; children: ReactNode }) {
@@ -34,4 +35,10 @@ export function Section({ id, title, children }: { id?: string; title: string; c
       </div>
     </section>
   );
+}
+
+/** Shows the Czech or the English version of a page in the reader's language. */
+export function ByLang({ cs, en }: { cs: ReactNode; en: ReactNode }) {
+  const { locale } = useT();
+  return <>{locale === "cs" ? cs : en}</>;
 }

@@ -3,6 +3,7 @@
 // they picked (accent, header, grid, type) and with the sections they
 // turned on, in their order. Used by the public page and by the live
 // preview in the editor, so what owners see is exactly what visitors get.
+import { mediumText } from "@/lib/medium";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, Behance, Globe, ImageIcon, Instagram, Linkedin, MapPin, MessageSquare } from "./icons";
@@ -86,14 +87,14 @@ function priceLine(w: SiteWork, t: (k: MessageKey) => string) {
 }
 
 function Caption({ w, center }: { w: SiteWork; center?: boolean }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const p = priceLine(w, t);
   const sold = isSoldWork(w);
   return (
     <span className={cn("flex flex-col gap-0.5 pt-3", center && "items-center text-center")}>
       <span className="font-ui text-body font-semibold text-fg">{w.title}</span>
       <span className="flex flex-wrap items-center gap-x-2 font-ui text-body-sm text-fg-3">
-        {[dimsOf(w), w.medium, w.year].filter(Boolean).join(" · ")}
+        {[dimsOf(w, locale), mediumText(w.medium, locale), w.year].filter(Boolean).join(" · ")}
         {p && (
           <span className={cn("inline-flex items-center gap-1.5 tabular-nums", sold ? "text-fg-3" : "font-semibold text-fg")}>
             {sold && <span aria-hidden className="h-2 w-2 rounded-pill bg-[var(--site-accent)]" />}{p}

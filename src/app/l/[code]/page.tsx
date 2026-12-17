@@ -1,6 +1,7 @@
 // The piece page behind a wall label's QR code: /l/<code>.
 // In the order a visitor asks: what is it, where am I, can I have it, who
 // made it, what's its story. No account needed to look.
+import { T } from "@/components/T";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cache } from "react";
@@ -51,9 +52,9 @@ export default async function PiecePage(props: { params: Promise<{ code: string 
       <div className="min-h-screen bg-page">
         <Top />
         <main className="mx-auto max-w-[640px] px-4 py-16">
-          <EmptyState title="This label isn't linked to a work"
-            description="It may have been removed by the artist. You can still find art and artists near you on Artomango."
-            action={<ButtonLink href="/explore" variant="secondary">Explore Artomango</ButtonLink>} />
+          <EmptyState title={<T k="lp.none" />}
+            description={<T k="lp.none_body" />}
+            action={<ButtonLink href="/explore" variant="secondary"><T k="lp.explore" /></ButtonLink>} />
         </main>
       </div>
     );
@@ -67,7 +68,7 @@ function Top() {
     <header className="border-b-hair border-line bg-surface">
       <div className="mx-auto flex h-14 max-w-[1080px] items-center justify-between px-4 sm:px-6">
         <Wordmark />
-        <Link href="/explore" className="font-ui text-label font-semibold text-fg-2 hover:text-fg">Explore art</Link>
+        <Link href="/explore" className="font-ui text-label font-semibold text-fg-2 hover:text-fg"><T k="nf.explore" /></Link>
       </div>
     </header>
   );

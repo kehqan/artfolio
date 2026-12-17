@@ -13,7 +13,8 @@ import { type SetupStep, type VenueData, loadVenue, openPosts, placeName, setupD
 import { VenueSetup } from "./VenueSetup";
 import { NextStepCard } from "@/components/home/NextStepCard";
 import { useT } from "@/lib/i18n";
-import { pragueHour, shortDay } from "@/lib/format";
+import { greetLine } from "@/lib/czech";
+import { formatSize, pragueHour, shortDay } from "@/lib/format";
 import { useGlow } from "@/components/home/useGlow";
 import { useKept, useRefresh } from "@/lib/kept";
 
@@ -65,7 +66,6 @@ export function VenueHome() {
   const person = v?.profile.venue_name && v.profile.full_name && v.profile.full_name !== v.profile.venue_name
     ? v.profile.full_name.split(" ")[0] : place;
   const hour = pragueHour();
-  const hello = hour < 12 ? "home.morning" : hour < 18 ? "home.afternoon" : "home.evening";
   const need = toDo.length ? tn("ve.need", toDo.length) : t("home.need_none");
   const lit = (on: boolean, text: string) => (on ? <span className="am-glow">{text}</span> : text);
 
@@ -75,7 +75,7 @@ export function VenueHome() {
   return (
     <div className="mx-auto flex w-full max-w-[640px] flex-col gap-6">
       <header className="flex flex-col gap-1 pt-2">
-        {v ? <h1 className="font-display text-display leading-none text-fg">{t(hello, { name: person || "👋" })}</h1> : <Skeleton className="h-12 w-3/4" />}
+        {v ? <h1 className="font-display text-display leading-none text-fg">{greetLine(t, locale, hour, person)}</h1> : <Skeleton className="h-12 w-3/4" />}
         <p className="font-ui text-body text-fg-2">{v ? <>{place && place !== person ? `${place} · ` : ""}{lit(glowNeed && toDo.length > 0, need)}</> : "\u00a0"}</p>
       </header>
 
@@ -119,7 +119,7 @@ export function VenueHome() {
           </ul>
         ) : (
           <NeverEmpty exampleLabel={t("common.example")}
-            example={<div className="flex items-center gap-3 pr-16"><span className="h-16 w-14 rounded-control bg-mango-soft" /><span className="flex flex-col"><span className="font-ui text-label font-semibold text-fg">Letná, Sunday</span><span className="font-ui text-caption text-fg-3">Lena N. · {t("ve.until", { date: "20. 12." })}</span></span></div>}
+            example={<div className="flex items-center gap-3 pr-16"><span className="h-16 w-14 rounded-control bg-mango-soft" /><span className="flex flex-col"><span className="font-ui text-label font-semibold text-fg">{t("add.title_ph")}</span><span className="font-ui text-caption text-fg-3">Lena N. · {t("ve.until", { date: shortDay(new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10), locale) })}</span></span></div>}
             title={t("ve.walls_free")} body={t("ve.walls_free_body")} />
         )}
       </section>
@@ -148,14 +148,14 @@ export function VenueHome() {
 
 // ── Next step ───────────────────────────────────────────────────────
 export function VenueNextDeal({ d, more }: { d: DealView; more: number }) {
-  const { t, tn } = useT();
+  const { t, tn, locale } = useT();
   const who = d.other?.full_name || t("ve.an_artist");
   const n = d.artwork_ids.length;
   const title = d.status === "sent" ? tn("ve.offered", n, { who })
     : d.status === "interested" ? t("ve.send_agreement", { who }) : t("ve.your_agreement", { who });
   const w = d.works[0];
   const line = d.status === "sent"
-    ? [d.post?.title && t("ve.for_post", { post: d.post.title }), w?.width_cm && w?.height_cm ? `${Number(w.width_cm)} × ${Number(w.height_cm)} cm` : null].filter(Boolean).join(" · ") || t("ve.offered_line")
+    ? [d.post?.title && t("ve.for_post", { post: d.post.title }), w?.width_cm && w?.height_cm ? formatSize(w.width_cm, w.height_cm, null, locale) : null].filter(Boolean).join(" · ") || t("ve.offered_line")
     : d.status === "interested" ? t("ve.interested_line", { who }) : t("ve.sign_line");
   const label = d.status === "sent" ? t("ve.see_offer") : d.status === "interested" ? t("ve.send_agreement_cta") : t("ve.open_agreement");
   return <NextStepCard tone="mango" eyebrow={more > 0 ? t("ve.turn_more", { n: more }) : t("ve.turn")}

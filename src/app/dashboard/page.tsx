@@ -15,6 +15,7 @@ import { VenueHome } from "./home/VenueHome";
 import { CuratorHome } from "./home/CuratorHome";
 import { isVenueRole } from "@/lib/site";
 import { localDay } from "@/lib/dates";
+import { greetLine } from "@/lib/czech";
 import { pragueHour } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 
@@ -29,7 +30,7 @@ export default function DashboardPage() {
 
 
 function ArtistHome() {
-  const { t, tn } = useT();
+  const { t, tn, locale } = useT();
   const { s, reload } = useArtistHome();
   const reach = useReach(s?.me ?? null);
   const [next, setNext] = useKept<NextEvent | undefined>("home:next", undefined);
@@ -44,7 +45,6 @@ function ArtistHome() {
   }, { ready: !!s?.me });
 
   const hour = pragueHour();
-  const hello = hour < 12 ? "home.morning" : hour < 18 ? "home.afternoon" : "home.evening";
   const need = s ? todoCount(s) : 0;
 
   const near = s?.near ?? [];
@@ -57,7 +57,7 @@ function ArtistHome() {
     <div className="mx-auto flex w-full max-w-[640px] flex-col gap-5">
       <header className="flex flex-col gap-1 pt-2">
         {s ? (
-          <h1 className="font-display text-display leading-none text-fg">{t(hello, { name: s.name || "👋" }).replace(", 👋.", ".")}</h1>
+          <h1 className="font-display text-display leading-none text-fg">{greetLine(t, locale, hour, s.name)}</h1>
         ) : <Skeleton className="h-12 w-3/4" />}
         <p className="font-ui text-body text-fg-2">{s ? (need ? lit(glowNeed, tn("home.need", need)) : t("home.need_none")) : "\u00a0"}</p>
       </header>

@@ -6,18 +6,22 @@
 //
 // Database: database/migrations/20261125_curator_projects.sql
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { translate, type Locale } from "@/lib/i18n";
+import type { MessageKey } from "@/i18n/en";
+import { formatDate, shortDay } from "@/lib/format";
+import { vocative } from "@/lib/czech";
 import { type DealView, isClosed, loadDeals, stepIndex } from "@/lib/deals";
 import type { PlaceArtwork } from "@/lib/places";
 
 export const isCuratorRole = (r?: string | null) => r === "curator";
 
 export type ProjectKind = "exhibition" | "event" | "collection";
-export const KIND_LABEL: Record<ProjectKind, string> = { exhibition: "Exhibition", event: "Event or show", collection: "Collection" };
-export const KIND_SHORT: Record<ProjectKind, string> = { exhibition: "Exhibition", event: "Event", collection: "Collection" };
+export const KIND_LABEL: Record<ProjectKind, MessageKey> = { exhibition: "pjk.l_exhibition", event: "pjk.l_event", collection: "pjk.l_collection" };
+export const KIND_SHORT: Record<ProjectKind, MessageKey> = { exhibition: "pjk.s_exhibition", event: "pjk.s_event", collection: "pjk.s_collection" };
 
 export type ProjectDeal = "loan" | "sale" | "buy" | "unsure";
-export const DEAL_LABEL: Record<ProjectDeal, string> = {
-  loan: "Loan for the show", sale: "For sale through us", buy: "We buy the work", unsure: "Not sure yet",
+export const DEAL_LABEL: Record<ProjectDeal, MessageKey> = {
+  loan: "pjk.d_loan", sale: "pjk.d_sale", buy: "pjk.d_buy", unsure: "pjk.d_unsure",
 };
 
 export type LookingFor = { mediums?: string[]; count?: number | null; deal?: ProjectDeal | null; commission?: number | null; format?: "cafe" | null };
@@ -37,7 +41,7 @@ export const PROJECT_COLS = "id, owner_id, kind, title, starts_on, ends_on, plac
 
 /** Where a gathered work stands, in the words the project page uses. */
 export type WorkStep = "offered" | "invited" | "interested" | "agreement" | "signed";
-export const WORK_STEP_LABEL: Record<WorkStep, string> = { offered: "Offered to you", invited: "Invited", interested: "Said yes", agreement: "To sign", signed: "Signed" };
+export const WORK_STEP_LABEL: Record<WorkStep, MessageKey> = { offered: "pws.offered", invited: "pws.invited", interested: "pws.interested", agreement: "pws.agreement", signed: "pws.signed" };
 export function workStep(d: DealView): WorkStep {
   const i = stepIndex(d.status);
   if (i <= 0) return d.started_by === d.artist_id ? "offered" : "invited";
@@ -87,19 +91,19 @@ export async function loadProject(sb: SupabaseClient, me: string, id: string): P
 }
 
 // ── Words ───────────────────────────────────────────────────────────
-const fmt = (d: string, year = false) => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) });
+const fmt = (d: string, year = false, locale: Locale = "en") => (year ? formatDate(d, locale) : shortDay(d, locale));
 
 /** "12 Mar – 30 Mar 2027", "From 12 Mar 2027", "Dates to come". */
-export function dateLine(p: Pick<Project, "starts_on" | "ends_on" | "kind">): string {
-  if (p.starts_on && p.ends_on) return p.starts_on === p.ends_on ? fmt(p.starts_on, true) : `${fmt(p.starts_on)} – ${fmt(p.ends_on, true)}`;
-  if (p.starts_on) return `From ${fmt(p.starts_on, true)}`;
-  if (p.ends_on) return `Until ${fmt(p.ends_on, true)}`;
-  return p.kind === "collection" ? "Ongoing" : "Dates to come";
+export function dateLine(p: Pick<Project, "starts_on" | "ends_on" | "kind">, locale: Locale = "en"): string {
+  if (p.starts_on && p.ends_on) return p.starts_on === p.ends_on ? fmt(p.starts_on, true, locale) : `${fmt(p.starts_on, false, locale)} – ${fmt(p.ends_on, true, locale)}`;
+  if (p.starts_on) return translate(locale, "pjl.from", { date: fmt(p.starts_on, true, locale) });
+  if (p.ends_on) return translate(locale, "pjl.until", { date: fmt(p.ends_on, true, locale) });
+  return translate(locale, p.kind === "collection" ? "pjl.ongoing" : "pjl.dates_tbc");
 }
 
-export function placeLine(p: Pick<Project, "place" | "online">): string {
-  if (p.online) return p.place ? `${p.place} and online` : "Online";
-  return p.place || "Place to come";
+export function placeLine(p: Pick<Project, "place" | "online">, locale: Locale = "en"): string {
+  if (p.online) return p.place ? translate(locale, "pjl.and_online", { place: p.place }) : translate(locale, "pjl.online");
+  return p.place || translate(locale, "pjl.place_tbc");
 }
 
 /** Days until it opens, when it's coming up. */
@@ -134,13 +138,14 @@ export function termsOf(p: Pick<Project, "looking_for" | "starts_on" | "ends_on"
 }
 
 /** The invitation note, written for them. */
-export function inviteNote(p: Pick<Project, "title" | "starts_on" | "ends_on" | "place" | "online" | "kind">, artist: string, workTitle?: string | null) {
-  const first = (artist || "").trim().split(/\s+/)[0] || "there";
-  const when = p.starts_on || p.ends_on ? ` (${dateLine(p)})` : "";
-  const where = p.place ? ` at ${p.place}` : p.online ? " online" : "";
-  const what = p.kind === "collection" ? `building a collection, ${p.title}` : `putting together ${p.title}${where}${when}`;
-  const ask = workTitle ? `I'd love to include ${workTitle}.` : "I'd love to include some of your work.";
-  return `Hi ${first}, I'm ${what}. ${ask} Would you like to join?`;
+export function inviteNote(p: Pick<Project, "title" | "starts_on" | "ends_on" | "place" | "online" | "kind">, artist: string, workTitle?: string | null, locale: Locale = "en") {
+  const first = (artist || "").trim().split(/\s+/)[0];
+  const hi = first ? translate(locale, "pjl.hi", { name: locale === "cs" ? vocative(first) : first }) : translate(locale, "pjl.hi_none");
+  const when = p.starts_on || p.ends_on ? ` (${dateLine(p, locale)})` : "";
+  const where = p.place ? translate(locale, "pjl.at", { place: p.place }) : p.online ? translate(locale, "pjl.online_at") : "";
+  const what = p.kind === "collection" ? translate(locale, "pjl.collection", { title: p.title }) : translate(locale, "pjl.show", { title: p.title, where, when });
+  const ask = workTitle ? translate(locale, "pjl.ask_work", { work: workTitle }) : translate(locale, "pjl.ask_any");
+  return `${hi} ${what} ${ask} ${translate(locale, "pjl.join_q")}`;
 }
 
 export const projectHref = (id: string) => `/dashboard/projects/${id}`;
@@ -151,9 +156,9 @@ export const publicProjectHref = (id: string, token?: string | null) => `/projec
 export type ProjectInvite = { id: string; project_id: string; email: string | null; name: string | null; token: string; accepted_by: string | null; accepted_at: string | null; created_at: string };
 
 /** A ready email: subject and body with the link, for the curator's own mail app. */
-export function inviteEmail(p: Pick<Project, "title" | "starts_on" | "ends_on" | "place" | "online" | "kind">, name: string, curator: string, link: string, email?: string | null) {
-  const subject = `Join ${p.title}?`;
-  const body = `${inviteNote(p, name)}\n\nHere's the project, and where you can offer your works:\n${link}\n\nIt's on Artomango, free for artists. If you're new, it takes two minutes to join.\n\n${curator}`;
+export function inviteEmail(p: Pick<Project, "title" | "starts_on" | "ends_on" | "place" | "online" | "kind">, name: string, curator: string, link: string, email?: string | null, locale: Locale = "en") {
+  const subject = translate(locale, "pjl.subject", { title: p.title });
+  const body = `${inviteNote(p, name, null, locale)}\n\n${translate(locale, "pjl.body", { link })}\n\n${curator}`;
   return { subject, body, mailto: `mailto:${email ? encodeURIComponent(email).replace("%40", "@") : ""}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}` };
 }
 

@@ -4,6 +4,7 @@
 // on top; under them, one short list of what there is to say about it. Tap a
 // line, a sheet opens with just that, Save, done: it is saved right away and
 // the line shows the new value. Same pattern as Your site and You.
+import { formatSize } from "@/lib/format";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -38,7 +39,7 @@ const str = (v: number | null | undefined) => (v == null ? "" : String(v));
 
 export default function EditArtworkPage() {
   const { id } = useParams<{ id: string }>();
-  const { t } = useT();
+  const { t, locale } = useT();
   const { toast } = useJourney();
   const [w, setW] = useState<Work | null>(null);
   const [pv, setPv] = useState<Private>({ notes: null, digital_file_url: null, materials_cost: null, time_spent: null });
@@ -115,7 +116,7 @@ export default function EditArtworkPage() {
   const makeCover = (src: string) => save({ images: [src, ...images.filter(x => x !== src)] });
 
   const kind = ART_TYPES.find(k => k.key === (w?.art_type || "physical")) || ART_TYPES[0];
-  const size = w?.width_cm && w?.height_cm ? `${w.width_cm} × ${w.height_cm}${w.depth_cm ? ` × ${w.depth_cm}` : ""} cm${w.framed ? ` · ${t("ed.framed")}` : ""}` : null;
+  const size = w?.width_cm && w?.height_cm ? `${formatSize(w.width_cm, w.height_cm, w.depth_cm, locale)}${w.framed ? ` · ${t("ed.framed")}` : ""}` : null;
   const price = w ? (w.sale_method === "not_for_sale" ? t("ed.nfs") : w.sale_method === "price_on_request" ? t("ed.on_request") : formatPrice(w.price, w.currency || "CZK")) : null;
   const status = w ? (w.status === "archived" ? t("ed.st.archived") : t(`ed.st.${toStageKey(w.status)}` as MessageKey)) : "";
   const wall = w?.wall_terms ? WALL_TERMS.find(x => x.key === w.wall_terms)?.key : null;
@@ -200,8 +201,8 @@ export default function EditArtworkPage() {
       {/* ── One sheet per line ── */}
       <TextSheet open={pane === "title"} onClose={close} title={t("ed.title")} value={w.title || ""} placeholder={t("ed.title_ph")} max={200}
         onSave={v => save({ title: v.trim() || "Untitled" })} />
-      <TextSheet open={pane === "medium"} onClose={close} title={t("ed.medium")} value={w.medium || ""} placeholder="Oil on canvas" max={120}
-        chips={["Oil on canvas", "Acrylic", "Watercolour", "Ink on paper", "Photography"]} onSave={v => save({ medium: v.trim() || null })} />
+      <TextSheet open={pane === "medium"} onClose={close} title={t("ed.medium")} value={w.medium || ""} placeholder={t("add.m_oil_canvas")} max={120}
+        chips={[t("add.m_oil_canvas"), t("add.m_acrylic"), t("add.m_watercolour"), t("add.m_ink"), t("add.m_print"), t("add.m_photo"), t("add.m_ceramics"), t("add.m_sculpture")]} onSave={v => save({ medium: v.trim() || null })} />
       <TextSheet open={pane === "year"} onClose={close} title={t("ed.year")} value={str(w.year)} placeholder={String(new Date().getFullYear())} numeric
         chips={[String(new Date().getFullYear()), String(new Date().getFullYear() - 1)]} onSave={v => save({ year: num(v) })} />
       <TextSheet open={pane === "story"} onClose={close} title={t("ed.story")} hint={t("ed.story_hint")} value={w.description || ""} placeholder={t("ed.story_ph")} long max={4000}

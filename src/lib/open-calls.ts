@@ -5,6 +5,9 @@
 // In the Planner an open call is a calendar entry with source 'open_call'
 // and origin_id = the call, plus a to-do a week before ("Get your
 // application ready"). If the team moves a deadline, the Planner follows.
+import { translate, translatePlural, type Locale } from "@/lib/i18n";
+import type { MessageKey } from "@/i18n/en";
+import { formatDate, shortDay } from "@/lib/format";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, iso } from "@/app/dashboard/tasks/planner";
 
@@ -23,7 +26,8 @@ export const KINDS: { key: CallKind; name: string; plural: string }[] = [
   { key: "residency", name: "Residency", plural: "Residencies" },
   { key: "prize", name: "Prize", plural: "Prizes" },
 ];
-export const kindName = (k: string) => KINDS.find(x => x.key === k)?.name || "Open call";
+export const kindName = (k: string, locale: Locale = "en") => translate(locale, (KINDS.some(x => x.key === k) ? `oc.k_${k}` : "oc.k_open_call") as MessageKey);
+export const kindPlural = (k: string, locale: Locale = "en") => translate(locale, `oc.kp_${k}` as MessageKey);
 
 export const REGIONS: { key: CallRegion; name: string }[] = [
   { key: "prague", name: "Prague" },
@@ -32,7 +36,7 @@ export const REGIONS: { key: CallRegion; name: string }[] = [
   { key: "world", name: "Anywhere" },
   { key: "online", name: "Online" },
 ];
-export const regionName = (k: string) => REGIONS.find(x => x.key === k)?.name || "";
+export const regionName = (k: string, locale: Locale = "en") => (REGIONS.some(x => x.key === k) ? translate(locale, `oc.r_${k}` as MessageKey) : "");
 /** "Near you" while Artomango starts in Prague. */
 export const isNear = (c: Pick<OpenCall, "region">) => c.region === "prague" || c.region === "czechia";
 
@@ -43,14 +47,15 @@ export function daysLeft(deadline: string, today = todayIso()) {
 }
 
 /** "Closes today", "Closes tomorrow", "6 days left", "Closes 12 Jan". */
-export function closesLine(deadline: string, today = todayIso()) {
+export function closesLine(deadline: string, today = todayIso(), locale: Locale = "en") {
   const d = daysLeft(deadline, today);
-  if (d < 0) return "Closed";
-  if (d === 0) return "Closes today";
-  if (d === 1) return "Closes tomorrow";
-  if (d <= 14) return `${d} days left`;
+  if (d < 0) return translate(locale, "oc.closed");
+  if (d === 0) return translate(locale, "oc.today");
+  if (d === 1) return translate(locale, "oc.tomorrow");
+  if (d <= 14) return translatePlural(locale, "oc.left", d);
   const sameYear = deadline.slice(0, 4) === today.slice(0, 4);
-  return `Closes ${new Date(deadline + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) })}`;
+  const date = sameYear ? shortDay(deadline, locale) : formatDate(deadline, locale);
+  return translate(locale, "oc.closes", { date });
 }
 
 export const isNew = (c: Pick<OpenCall, "created_at">) => Date.now() - new Date(c.created_at).getTime() < 7 * 864e5;
@@ -73,24 +78,24 @@ export async function loadSaved(sb: SupabaseClient, me: string): Promise<Record<
   return out;
 }
 
-const PREP_STEPS = ["Read the brief and the rules", "Pick the works to send", "Write or update your statement", "Send the application"];
-const prepTitle = (c: Pick<OpenCall, "title">) => `Get your application ready: ${c.title}`;
+const PREP_STEPS = ["oc.prep1", "oc.prep2", "oc.prep3", "oc.prep4"] as const;
+const prepTitle = (c: Pick<OpenCall, "title">, locale: Locale = "en") => translate(locale, "oc.prep_title", { title: c.title });
 
 /** Put a call in the Planner: the deadline, and a to-do a week before. Returns the entry id. */
-export async function addToPlanner(sb: SupabaseClient, me: string, c: OpenCall): Promise<string | null> {
+export async function addToPlanner(sb: SupabaseClient, me: string, c: OpenCall, locale: Locale = "en"): Promise<string | null> {
   const { data, error } = await sb.from("calendar_events").insert({
-    user_id: me, title: `Deadline: ${c.title}`, type: "deadline",
+    user_id: me, title: translate(locale, "oc.deadline_title", { title: c.title }), type: "deadline",
     start_date: c.deadline, all_day: true, is_public: false,
     description: [c.organizer, c.summary, c.url].filter(Boolean).join("\n\n").slice(0, 2000),
-    location: c.place || regionName(c.region) || null,
+    location: c.place || regionName(c.region, locale) || null,
     source: "open_call", origin_id: c.id,
   }).select("id").single();
   if (error || !data) return null;
   const today = todayIso();
   const prep = addDays(c.deadline, -7) > today ? addDays(c.deadline, -7) : today;
   await sb.from("tasks").insert({
-    user_id: me, title: prepTitle(c), description: c.url, status: "pending", priority: daysLeft(c.deadline) <= 7 ? "high" : "medium",
-    type: "exhibition", due_date: prep, checklist: PREP_STEPS.map(text => ({ text, done: false })),
+    user_id: me, title: prepTitle(c, locale), description: c.url, status: "pending", priority: daysLeft(c.deadline) <= 7 ? "high" : "medium",
+    type: "exhibition", due_date: prep, checklist: PREP_STEPS.map(k => ({ text: translate(locale, k), done: false })),
   });
   return (data as { id: string }).id;
 }
@@ -98,7 +103,7 @@ export async function addToPlanner(sb: SupabaseClient, me: string, c: OpenCall):
 /** Take a call out of the Planner again (the deadline and its to-do, if not started). */
 export async function removeFromPlanner(sb: SupabaseClient, me: string, c: OpenCall, entryId: string) {
   await sb.from("calendar_events").delete().eq("id", entryId).eq("user_id", me);
-  await sb.from("tasks").delete().eq("user_id", me).eq("title", prepTitle(c)).eq("status", "pending");
+  await sb.from("tasks").delete().eq("user_id", me).in("title", [prepTitle(c, "en"), prepTitle(c, "cs")]).eq("status", "pending");
 }
 
 export type CallDraft = {

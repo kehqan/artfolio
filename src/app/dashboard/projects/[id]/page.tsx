@@ -25,6 +25,7 @@ import { sizeLine } from "@/lib/places";
 import { localDay } from "@/lib/dates";
 import { shortDay } from "@/lib/format";
 import { useT } from "@/lib/i18n";
+import { mediumText } from "@/lib/medium";
 import { Share } from "./Share";
 import { offersOf } from "../../home/CuratorHome";
 import {
@@ -299,26 +300,26 @@ export default function ProjectPage() {
 }
 
 function WorkSheet({ w, papers, onClose, onAgree }: { w: GatheredWork; papers: Map<string, Paper>; onClose: () => void; onAgree: () => void }) {
-  const { locale } = useT();
+  const { t, locale } = useT();
   const d = w.deal;
   const paper = d.contract_id ? papers.get(d.contract_id) : null;
   const rows: [string, string | null | undefined][] = [
-    ["Artist", d.other?.full_name],
-    ["Size", sizeLine(w)],
-    ["Medium", w.medium],
-    ["Price", formatPrice(w.price, w.currency) || null],
-    ["Status", WORK_STEP_LABEL[w.step]],
-    ["Agreement", paper ? (paper.executed_at ? "Signed" : "Waiting for signatures") : d.status === "interested" ? "Ready to send" : null],
+    [t("pw.artist"), d.other?.full_name],
+    [t("pw.size"), sizeLine(w, locale)],
+    [t("pw.medium"), mediumText(w.medium, locale)],
+    [t("pw.price"), formatPrice(w.price, w.currency) || null],
+    [t("pw.status"), t(WORK_STEP_LABEL[w.step])],
+    [t("pw.agreement"), paper ? (paper.executed_at ? t("pw.signed") : t("pw.waiting")) : d.status === "interested" ? t("pw.ready") : null],
   ];
   return (
     <Modal open onClose={onClose} size="md" title={w.title}
       footer={<>
-        <ButtonLink variant="ghost" href={`/artwork/${w.id}/passport`} target="_blank" className="mr-auto"><ExternalLink size={14} aria-hidden /> Full details</ButtonLink>
+        <ButtonLink variant="ghost" href={`/artwork/${w.id}/passport`} target="_blank" className="mr-auto"><ExternalLink size={14} aria-hidden /> {t("pw.details")}</ButtonLink>
         {d.status === "interested"
-          ? <Button variant="primary" onClick={onAgree}><FileSignature size={15} aria-hidden /> Send agreement</Button>
+          ? <Button variant="primary" onClick={onAgree}><FileSignature size={15} aria-hidden /> {t("pw.send")}</Button>
           : paper
-            ? <ButtonLink variant="primary" href={`/dashboard/contracts/${paper.id}`}><FileSignature size={15} aria-hidden /> Open the agreement</ButtonLink>
-            : <ButtonLink variant="secondary" href={dealLink(d.id)}>See the deal <ArrowRight size={15} aria-hidden /></ButtonLink>}
+            ? <ButtonLink variant="primary" href={`/dashboard/contracts/${paper.id}`}><FileSignature size={15} aria-hidden /> {t("pw.open")}</ButtonLink>
+            : <ButtonLink variant="secondary" href={dealLink(d.id)}>{t("pw.deal")} <ArrowRight size={15} aria-hidden /></ButtonLink>}
       </>}>
       <div className="flex flex-col gap-4">
         <div className="relative aspect-[4/3] overflow-hidden rounded-card border-hair border-line bg-sunken">

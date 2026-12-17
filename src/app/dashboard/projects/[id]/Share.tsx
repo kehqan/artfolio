@@ -6,6 +6,7 @@
 //   Invite by email  a personal link, sent from the curator's own email app;
 //                    it opens the project and lets them offer works once
 //                    they've joined (database: project_invites)
+import { useT } from "@/lib/i18n";
 import { useState } from "react";
 import { Check, Copy, ExternalLink, Mail, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -23,6 +24,7 @@ export function Share({ p, curator, invites, onChange, onInvited }: {
   onChange: (patch: { is_open?: boolean; is_public?: boolean }) => void;
   onInvited: () => void;
 }) {
+  const { t } = useT();
   const [inviting, setInviting] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -32,7 +34,7 @@ export function Share({ p, curator, invites, onChange, onInvited }: {
     setError("");
     onChange({ [key]: v });
     const { error: e } = await createClient().from("projects").update({ [key]: v }).eq("id", p.id);
-    if (e) { onChange({ [key]: !v }); setError("That didn't save. Please try again."); }
+    if (e) { onChange({ [key]: !v }); setError(t("common.save_failed")); }
   }
 
   async function copyLink(id: string, text: string) {
@@ -42,53 +44,53 @@ export function Share({ p, curator, invites, onChange, onInvited }: {
   return (
     <Card padding="none" className="flex flex-col">
       <div className="flex flex-col gap-0.5 px-5 pb-3 pt-5">
-        <Eyebrow>Sharing</Eyebrow>
-        <h2 className="font-display text-h3 leading-tight text-fg">Who can see it</h2>
+        <Eyebrow>{t("sh.eyebrow")}</Eyebrow>
+        <h2 className="font-display text-h3 leading-tight text-fg">{t("sh.who")}</h2>
       </div>
       {error && <div className="px-5 pb-3"><Alert tone="bad">{error}</Alert></div>}
       <ul className="divide-y divide-line border-t-hair border-line">
         <li className="flex items-start gap-4 px-5 py-4">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="font-ui text-body-sm font-semibold text-fg">Open to artists</span>
-            <span className="font-ui text-caption text-fg-3">It shows in Scene. Artists offer their works, you say yes or no thanks.</span>
+            <span className="font-ui text-body-sm font-semibold text-fg">{t("sh.open")}</span>
+            <span className="font-ui text-caption text-fg-3">{t("sh.open_line")}</span>
           </div>
-          <Switch checked={p.is_open} onChange={v => flip("is_open", v)} label="Open to artists" disabled={p.status === "done"} />
+          <Switch checked={p.is_open} onChange={v => flip("is_open", v)} label={t("sh.open")} disabled={p.status === "done"} />
         </li>
         <li className="flex flex-col gap-3 px-5 py-4">
           <div className="flex items-start gap-4">
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="font-ui text-body-sm font-semibold text-fg">Public page</span>
-              <span className="font-ui text-caption text-fg-3">The project and its signed works, to send to press or put on your site.</span>
+              <span className="font-ui text-body-sm font-semibold text-fg">{t("sh.public")}</span>
+              <span className="font-ui text-caption text-fg-3">{t("sh.public_line")}</span>
             </div>
-            <Switch checked={!!p.is_public} onChange={v => flip("is_public", v)} label="Public page" />
+            <Switch checked={!!p.is_public} onChange={v => flip("is_public", v)} label={t("sh.public")} />
           </div>
           {p.is_public && (
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="secondary" onClick={() => copyLink("page", pageLink)}>
-                {copied === "page" ? <><Check size={14} aria-hidden /> Copied</> : <><Copy size={14} aria-hidden /> Copy link</>}
+                {copied === "page" ? <><Check size={14} aria-hidden /> {t("sh.copied")}</> : <><Copy size={14} aria-hidden /> {t("sh.copy")}</>}
               </Button>
-              <ButtonLink size="sm" variant="ghost" href={publicProjectHref(p.id)} target="_blank"><ExternalLink size={14} aria-hidden /> Open</ButtonLink>
+              <ButtonLink size="sm" variant="ghost" href={publicProjectHref(p.id)} target="_blank"><ExternalLink size={14} aria-hidden /> {t("sh.open_btn")}</ButtonLink>
             </div>
           )}
         </li>
         <li className="flex flex-col gap-3 px-5 py-4">
           <div className="flex items-start gap-4">
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="font-ui text-body-sm font-semibold text-fg">Artists not on Artomango yet</span>
-              <span className="font-ui text-caption text-fg-3">Send them a personal link. It opens the project, and they can offer works once they&rsquo;ve joined.</span>
+              <span className="font-ui text-body-sm font-semibold text-fg">{t("sh.not_on")}</span>
+              <span className="font-ui text-caption text-fg-3">{t("sh.not_on_line")}</span>
             </div>
           </div>
           <Button size="sm" variant="secondary" className="self-start" onClick={() => setInviting(true)} disabled={p.status === "done"}>
-            <Mail size={14} aria-hidden /> Invite by email
+            <Mail size={14} aria-hidden /> {t("sh.invite_email")}
           </Button>
           {invites.length > 0 && (
             <ul className="flex flex-col gap-1.5">
               {invites.map(i => (
                 <li key={i.id} className="flex items-center gap-2 font-ui text-caption">
-                  <span className="min-w-0 flex-1 truncate text-fg-2">{i.name || i.email || "Invitation link"}{i.name && i.email ? <span className="text-fg-3"> · {i.email}</span> : null}</span>
-                  {i.accepted_by ? <Badge tone="ok">Joined</Badge> : <Badge>Not yet</Badge>}
+                  <span className="min-w-0 flex-1 truncate text-fg-2">{i.name || i.email || t("sh.inv_link")}{i.name && i.email ? <span className="text-fg-3"> · {i.email}</span> : null}</span>
+                  {i.accepted_by ? <Badge tone="ok">{t("sh.joined")}</Badge> : <Badge>{t("sh.not_yet")}</Badge>}
                   <button type="button" onClick={() => copyLink(i.id, full(publicProjectHref(p.id, i.token)))}
-                    className="font-semibold text-fg-2 underline-offset-2 hover:text-fg hover:underline">{copied === i.id ? "Copied" : "Copy link"}</button>
+                    className="font-semibold text-fg-2 underline-offset-2 hover:text-fg hover:underline">{copied === i.id ? t("sh.copied") : t("sh.copy")}</button>
                 </li>
               ))}
             </ul>
@@ -101,6 +103,7 @@ export function Share({ p, curator, invites, onChange, onInvited }: {
 }
 
 function InviteSheet({ p, curator, onClose, onDone }: { p: ProjectView; curator: string; onClose: () => void; onDone: () => void }) {
+  const { t, locale } = useT();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -113,50 +116,50 @@ function InviteSheet({ p, curator, onClose, onDone }: { p: ProjectView; curator:
     const { data, error: e } = await createClient().from("project_invites")
       .insert({ project_id: p.id, name: name.trim() || null, email: email.trim() || null }).select("*").single();
     setBusy(false);
-    if (e || !data) { setError("That didn't work. Please try again."); return; }
+    if (e || !data) { setError(t("oc.failed")); return; }
     setMade(data as ProjectInvite);
     onDone();
   }
 
   if (made) {
     const link = full(publicProjectHref(p.id, made.token));
-    const mail = inviteEmail(p, made.name || "", curator, link, made.email);
+    const mail = inviteEmail(p, made.name || "", curator, link, made.email, locale);
     return (
-      <Modal open onClose={onClose} size="md" title="Your invitation is ready"
+      <Modal open onClose={onClose} size="md" title={t("sh.ready")}
         footer={<>
           <Button variant="ghost" className="mr-auto" onClick={async () => { if (await copy(link)) setCopied(true); }}>
-            {copied ? <><Check size={15} aria-hidden /> Copied</> : <><Copy size={15} aria-hidden /> Copy link</>}
+            {copied ? <><Check size={15} aria-hidden /> {t("sh.copied")}</> : <><Copy size={15} aria-hidden /> {t("sh.copy")}</>}
           </Button>
-          <Button variant="secondary" onClick={onClose}>Done</Button>
+          <Button variant="secondary" onClick={onClose}>{t("common.done")}</Button>
           <a href={mail.mailto} className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control border-outline border-ink bg-mango px-5 font-ui text-control font-semibold text-on-mango shadow-hard-1 transition hover:-translate-x-px hover:-translate-y-px hover:bg-mango-hover hover:shadow-hard-2">
-            <Mail size={15} aria-hidden /> Open in your email
+            <Mail size={15} aria-hidden /> {t("sh.open_mail")}
           </a>
         </>}>
         <div className="flex flex-col gap-4">
           <p className="font-ui text-body-sm text-fg-2">
-            It goes from your own email, so it reads as personal. We&rsquo;ve written it for you. You can also send the link any other way.
+            {t("sh.own_mail")}
           </p>
           <div className="flex flex-col gap-2 rounded-card border-hair border-line bg-sunken p-4">
             <span className="font-ui text-caption font-semibold text-fg-3">{mail.subject}</span>
             <p className="whitespace-pre-line font-ui text-body-sm text-fg">{mail.body}</p>
           </div>
-          <p className="font-ui text-caption text-fg-3">When they join and offer works, you&rsquo;ll see it here and in Deals.</p>
+          <p className="font-ui text-caption text-fg-3">{t("sh.when_join")}</p>
         </div>
       </Modal>
     );
   }
 
   return (
-    <Modal open onClose={onClose} size="sm" title={`Invite someone to ${p.title}`}
-      description={<span className="font-ui text-body-sm text-fg-3">For artists who aren&rsquo;t on Artomango yet.</span>}
+    <Modal open onClose={onClose} size="sm" title={t("sh.invite_to", { title: p.title })}
+      description={<span className="font-ui text-body-sm text-fg-3">{t("sh.for_new")}</span>}
       footer={<>
-        <Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button variant="primary" onClick={create} disabled={busy}>{busy ? "One moment…" : <><Plus size={15} aria-hidden /> Make the invitation</>}</Button>
+        <Button variant="secondary" onClick={onClose}>{t("common.cancel")}</Button>
+        <Button variant="primary" onClick={create} disabled={busy}>{busy ? t("common.one_moment") : <><Plus size={15} aria-hidden /> {t("sh.make")}</>}</Button>
       </>}>
       <form className="flex flex-col gap-4" onSubmit={e => { e.preventDefault(); create(); }}>
         {error && <Alert tone="bad">{error}</Alert>}
-        <Field label="Their name">{f => <Input {...f} value={name} maxLength={160} onChange={e => setName(e.target.value)} placeholder="Lena Horak" />}</Field>
-        <Field label="Their email" hint="Optional. We fill it in for you in your email app.">{f => <Input {...f} type="email" value={email} maxLength={320} onChange={e => setEmail(e.target.value)} placeholder="lena@example.com" />}</Field>
+        <Field label={t("sh.their_name")}>{f => <Input {...f} value={name} maxLength={160} onChange={e => setName(e.target.value)} placeholder="Lena Horak" />}</Field>
+        <Field label={t("sh.their_email")} hint={t("sh.email_hint")}>{f => <Input {...f} type="email" value={email} maxLength={320} onChange={e => setEmail(e.target.value)} placeholder="lena@example.com" />}</Field>
         <button type="submit" hidden aria-hidden tabIndex={-1} />
       </form>
     </Modal>

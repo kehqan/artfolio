@@ -248,7 +248,7 @@ export default function LookingPage() {
 
       {work && !venue && (
         <Alert tone="info">
-          Finding a place for <strong>{work.title}</strong>. Pick a venue below and it&rsquo;s already ticked when you offer.
+          {t("lk.finding", { title: work.title })}
         </Alert>
       )}
       {error && <Alert tone="bad">{error}</Alert>}
@@ -292,15 +292,15 @@ export default function LookingPage() {
                         : <span className="absolute inset-0 grid place-items-center font-display text-h3 text-fg-3">{pr.title}</span>}
                     </Link>
                     <div className="flex flex-1 flex-col gap-1 p-4">
-                      <span className="font-ui text-caption font-semibold uppercase tracking-eyebrow text-fg-3">{KIND_SHORT[pr.kind]} · {dateLine(pr)}</span>
+                      <span className="font-ui text-caption font-semibold uppercase tracking-eyebrow text-fg-3">{t(KIND_SHORT[pr.kind])} · {dateLine(pr, locale)}</span>
                       <Link href={publicProjectHref(pr.id)} className="font-display text-h3 leading-tight text-fg hover:underline">{pr.title}</Link>
-                      <span className="font-ui text-body-sm text-fg-2">{pr.owner?.full_name || "A curator"} · {placeLine(pr)}</span>
+                      <span className="font-ui text-body-sm text-fg-2">{pr.owner?.full_name || t("pjk.a_curator")} · {placeLine(pr, locale)}</span>
                       <div className="mt-3 flex items-center gap-2">
                         {pr.offered ? (
                           <ButtonLink size="sm" variant="secondary" href="/dashboard/inbox/deals"><Check size={14} aria-hidden /> {t("looking.offered")}</ButtonLink>
                         ) : (
-                          <Button size="sm" variant="primary" onClick={() => setOffer({ recipientId: pr.owner_id, name: pr.owner?.full_name || "the curator", avatar: pr.owner?.avatar_url, projectId: pr.id, contextTitle: pr.title })}>
-                            Offer your work
+                          <Button size="sm" variant="primary" onClick={() => setOffer({ recipientId: pr.owner_id, name: pr.owner?.full_name || t("lk.the_curator"), avatar: pr.owner?.avatar_url, projectId: pr.id, contextTitle: pr.title })}>
+                            {t("lk.offer_work")}
                           </Button>
                         )}
                         <ButtonLink size="sm" variant="ghost" href={publicProjectHref(pr.id)}>{t("looking.about_it")}</ButtonLink>

@@ -262,7 +262,7 @@ function ChatsView({ top, fab }: { top?: React.ReactNode; fab?: React.ReactNode 
     // off the edge. Desktop keeps the two-pane card.
     <div className="-mx-4 flex sm:-mx-6 md:mx-0 md:h-[calc(100dvh-var(--shell-header)-6rem)] md:min-h-[420px] md:overflow-hidden md:rounded-card md:border-outline md:border-ink md:bg-surface md:shadow-hard-2">
       {/* ── List ── */}
-      <section aria-label="Conversations" className={cn("flex w-full min-w-0 flex-col md:w-[400px] md:overflow-y-auto md:shrink-0 md:border-r-hair md:border-line", active && "hidden md:flex", back && !active && "am-push-back md:animate-none")}>
+      <section aria-label={t("inbox.a_convos")} className={cn("flex w-full min-w-0 flex-col md:w-[400px] md:overflow-y-auto md:shrink-0 md:border-r-hair md:border-line", active && "hidden md:flex", back && !active && "am-push-back md:animate-none")}>
         {top && <div className="px-2 pt-2 md:px-2">{top}</div>}
         <div className="flex flex-col gap-3 px-4 pb-2 pt-3">
           <SearchField value={search} onChange={setSearch} placeholder={t("inbox.search")} />
@@ -343,7 +343,7 @@ function ChatsView({ top, fab }: { top?: React.ReactNode; fab?: React.ReactNode 
       {!active && fab}
 
       {/* ── Chat ── */}
-      <section key={active?.id ?? "none"} aria-label="Conversation" className={cn("min-w-0 flex-1 flex-col bg-page",
+      <section key={active?.id ?? "none"} aria-label={t("inbox.a_convo")} className={cn("min-w-0 flex-1 flex-col bg-page",
         active ? "fixed inset-x-0 top-0 z-[90] flex bottom-[max(var(--tabbar-space),var(--kb,0px))] am-push-in md:static md:z-auto md:animate-none" : "hidden md:flex")}>
         {!active ? (
           <div className="grid flex-1 place-items-center p-6">
@@ -412,7 +412,7 @@ function ChatsView({ top, fab }: { top?: React.ReactNode; fab?: React.ReactNode 
                           {lastOfRun && (
                             <span className="mt-1 inline-flex items-center gap-1 px-1 font-ui text-caption tabular-nums text-fg-3">
                               {formatTime(m.created_at, locale)}
-                              {mine && (m.read_by_b ? <CheckCheck size={13} aria-label="Read" className="text-ok" /> : <Check size={13} aria-label="Sent" />)}
+                              {mine && (m.read_by_b ? <CheckCheck size={13} aria-label={t("inbox.a_read")} className="text-ok" /> : <Check size={13} aria-label={t("inbox.a_sent")} />)}
                             </span>
                           )}
                         </div>
@@ -449,7 +449,7 @@ function ChatsView({ top, fab }: { top?: React.ReactNode; fab?: React.ReactNode 
                 placeholder={t("inbox.write")}
                 autoComplete="off" enterKeyHint="send"
                 className="max-h-36 min-h-10 min-w-0 flex-1 resize-none rounded-control border-hair border-line-strong bg-surface px-3 py-2 font-ui text-[16px] text-fg outline-none placeholder:text-fg-3 focus:border-ink focus:shadow-hard-1" />
-              <button type="submit" aria-label="Send" disabled={!input.trim() || sending}
+              <button type="submit" aria-label={t("common.send")} disabled={!input.trim() || sending}
                 className="grid h-10 w-10 shrink-0 place-items-center rounded-pill border-outline border-ink bg-mango text-on-mango shadow-hard-1 transition-transform duration-fast hover:-translate-y-px disabled:opacity-40 disabled:hover:translate-y-0">
                 <Send size={17} aria-hidden />
               </button>

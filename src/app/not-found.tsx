@@ -1,4 +1,5 @@
 // Any link that leads nowhere: the heron, a plain sentence and two ways on.
+import { T } from "@/components/T";
 import type { Metadata } from "next";
 import { ButtonLink, Heading } from "@/components/ui";
 import { Painting } from "@/components/brand/Painting";
@@ -15,13 +16,13 @@ export default function NotFound() {
       <main className="grid flex-1 place-items-center px-5 pb-24 pt-8">
         <div className="flex max-w-md flex-col items-center gap-4 text-center">
           <Painting name="heron" eager sizes="208px" className="-mb-2 h-auto w-44 sm:w-52" />
-          <Heading level={1}>This page wandered off</Heading>
+          <Heading level={1}><T k="nf.title" /></Heading>
           <p className="font-ui text-body text-fg-2">
-            The link may be old, or the page has moved. The art is still where it was.
+            <T k="nf.body" />
           </p>
           <div className="mt-2 flex flex-wrap justify-center gap-2">
-            <ButtonLink href="/" variant="primary">Go to the home page</ButtonLink>
-            <ButtonLink href="/explore" variant="secondary">Explore art</ButtonLink>
+            <ButtonLink href="/" variant="primary"><T k="nf.home" /></ButtonLink>
+            <ButtonLink href="/explore" variant="secondary"><T k="nf.explore" /></ButtonLink>
           </div>
         </div>
       </main>

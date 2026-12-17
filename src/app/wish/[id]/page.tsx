@@ -15,7 +15,7 @@ import { cn } from "@/components/ui";
 type Pitch = { name: string; district: string | null; photo: string | null; status: string; asks: number; works: number; images: string[]; districts: { name: string; n: number }[] };
 
 export default function WishPitchPage() {
-  return <I18nProvider><PitchView /></I18nProvider>;
+  return <I18nProvider visitor><PitchView /></I18nProvider>;
 }
 
 function PitchView() {

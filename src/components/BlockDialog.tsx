@@ -5,16 +5,18 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert, Button, Modal } from "@/components/ui";
+import { useT } from "@/lib/i18n";
+import type { MessageKey } from "@/i18n/en";
 
-export async function setBlocked(otherId: string, block: boolean): Promise<string | null> {
+export async function setBlocked(otherId: string, block: boolean): Promise<MessageKey | string | null> {
   const sb = createClient();
   const { data: { user } } = await sb.auth.getUser();
-  if (!user) return "Sign in first.";
+  if (!user) return "bk.sign_in";
   const { error } = block
     ? await sb.from("user_blocks").insert({ blocker_id: user.id, blocked_id: otherId })
     : await sb.from("user_blocks").delete().eq("blocker_id", user.id).eq("blocked_id", otherId);
   // Already blocked counts as done.
-  if (error && error.code !== "23505") return error.hint === "rate_limited" ? error.message : "That didn't work. Please try again.";
+  if (error && error.code !== "23505") return error.hint === "rate_limited" ? error.message : "bk.failed";
   return null;
 }
 
@@ -33,35 +35,34 @@ export function BlockDialog({ open, onClose, otherId, name, blocked, onDone, pro
   /** Their public page, so a report from here already says who it's about. */
   profileUrl?: string | null;
 }) {
+  const { t } = useT();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const first = name.split(" ")[0] || "them";
+  const first = name.split(" ")[0] || t("bk.them");
 
   async function go() {
     setBusy(true); setErr("");
     const e = await setBlocked(otherId, !blocked);
     setBusy(false);
-    if (e) { setErr(e); return; }
+    if (e) { setErr(e.startsWith("bk.") ? t(e as MessageKey) : e); return; }
     onDone(!blocked);
     onClose();
   }
 
   return (
     <Modal open={open} onClose={onClose}
-      title={blocked ? `Unblock ${first}?` : `Block ${first}?`}
-      description={blocked
-        ? `${first} will be able to message you and follow you again.`
-        : `${first} won't be able to message you, offer you a deal or follow you. We won't tell them. You can unblock any time.`}
+      title={t(blocked ? "bk.t_unblock" : "bk.t_block", { name: first })}
+      description={t(blocked ? "bk.d_unblock" : "bk.d_block", { name: first })}
       footer={<>
-        <Button variant="ghost" onClick={onClose}>Cancel</Button>
+        <Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
         <Button variant={blocked ? "primary" : "danger"} onClick={go} disabled={busy}>
-          {busy ? "One moment…" : blocked ? "Unblock" : "Block"}
+          {busy ? t("common.one_moment") : blocked ? t("bk.unblock") : t("bk.block")}
         </Button>
       </>}>
       {err && <Alert tone="bad">{err}</Alert>}
       {!blocked && (
         <p className="font-ui text-body-sm text-fg-2">
-          If they did something that breaks our rules, like spam, a scam or harassment, please also <a className="font-semibold text-fg underline underline-offset-4" href={reportPersonHref(profileUrl)}>report it</a>. A person reads every report.
+          {t("bk.report_a")} <a className="font-semibold text-fg underline underline-offset-4" href={reportPersonHref(profileUrl)}>{t("bk.report_link")}</a>{t("bk.report_b")}
         </p>
       )}
     </Modal>

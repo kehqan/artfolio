@@ -3,6 +3,7 @@
 // wall, near you first. Chips only filter. Tap a work: a sheet with its
 // photos and one button, which turns in place into the request sheet.
 // Artists who open this tab land on Places instead (it's theirs).
+import { mediumText } from "@/lib/medium";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -29,7 +30,7 @@ const short = (n?: string | null) => {
 };
 
 export default function ArtistsTab() {
-  const { t } = useT();
+  const { t, locale } = useT();
   const router = useRouter();
   // Kept across tab switches (lib/kept).
   const [works, setWorks] = useKept<Work[] | null>("artists:works", null);
@@ -218,7 +219,7 @@ export default function ArtistsTab() {
             <div className="flex flex-col gap-1">
               <h2 className="font-display text-h1 leading-tight text-fg">{item.title}</h2>
               <p className="font-ui text-body-sm text-fg-2">
-                {[item.artist?.full_name, item.medium, sizeLine(item), item.wall_terms === "loan" ? t("art.lends") : formatMoney(item.price, item.currency)].filter(Boolean).join(" · ")}
+                {[item.artist?.full_name, mediumText(item.medium, locale), sizeLine(item, locale), item.wall_terms === "loan" ? t("art.lends") : formatMoney(item.price, item.currency)].filter(Boolean).join(" · ")}
               </p>
             </div>
             {item.description && <p className="font-ui text-body text-fg-2">{item.description}</p>}

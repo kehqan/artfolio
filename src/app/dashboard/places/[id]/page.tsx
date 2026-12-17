@@ -2,6 +2,7 @@
 // A place to ask: its photos, its step, its own words once we talk, and the
 // wish wall (every work artists asked with, yours in mango). From here an
 // artist asks, changes their works, or hands the asks to an owner they know.
+import { tagText } from "@/lib/tags";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -64,7 +65,7 @@ export default function PlacePage() {
         ))}
       </div>
 
-      <Tags items={[place.district, place.wall_m ? t("wish.wall_m", { m: Number(place.wall_m) }) : null, place.hours, ...place.tags]} />
+      <Tags items={[place.district, place.wall_m ? t("wish.wall_m", { m: Number(place.wall_m) }) : null, place.hours, ...place.tags.map(x => tagText(x, locale))]} />
       <Faces n={place.asks} pics={place.faces} />
       <Track status={place.status} />
       {place.offer && <Offered offer={place.offer} />}

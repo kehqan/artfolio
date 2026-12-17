@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LegalPage, Section } from "@/components/legal/LegalPage";
-import { MIN_AGE, OPERATOR, OPERATOR_LINE, PRIVACY_UPDATED } from "@/lib/legal";
+import { ByLang, LegalPage, Section } from "@/components/legal/LegalPage";
+import { MIN_AGE, OPERATOR, OPERATOR_LINE, PRIVACY_UPDATED, PRIVACY_UPDATED_CS } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -9,6 +9,10 @@ export const metadata: Metadata = {
 };
 
 export default function PrivacyPage() {
+  return <ByLang cs={<PrivacyCs />} en={<PrivacyEn />} />;
+}
+
+function PrivacyEn() {
   return (
     <LegalPage
       eyebrow={`Last updated ${PRIVACY_UPDATED}`}
@@ -153,6 +157,154 @@ export default function PrivacyPage() {
 
       <Section title="Changes">
         <p>If we change this in a way that matters, we&rsquo;ll tell you by email or in the app before it applies. See also our <Link href="/terms">terms</Link>.</p>
+      </Section>
+    </LegalPage>
+  );
+}
+
+function PrivacyCs() {
+  return (
+    <LegalPage
+      eyebrow={`Naposledy upraveno ${PRIVACY_UPDATED_CS}`}
+      title="Soukromí"
+      intro="Uchováváme jen to, co je potřeba k provozu vašeho účtu a k tomu, aby se vaše dílo dostalo na zdi. Žádné reklamy, žádný prodej dat, žádné sledovací cookies, žádné sledování po internetu."
+    >
+      <Section title="Kdo jsme">
+        <p>
+          Artomango (artomango.com) je web, kde umělci ukazují svá díla, hledají kavárny a prostory, které chtějí umění,
+          domlouvají výstavy a prodávají. Provozuje ho <strong>{OPERATOR_LINE}</strong>. O tom, co se s vašimi údaji děje,
+          rozhodujeme my (GDPR tomu říká &bdquo;správce&ldquo;). Napište nám kdykoli na{" "}
+          <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a>.
+        </p>
+      </Section>
+
+      <Section title="Co uchováváme a proč">
+        <ul>
+          <li><strong>Váš účet:</strong> jméno, e-mail, heslo, pokud si ho nastavíte (uložené zašifrovaně, nedokážeme ho přečíst), vaši roli a město. Pokud se přihlašujete přes Google, co od Googlu dostáváme, najdete v části <a href="#google">Přihlášení přes Google</a>. Potřebujeme to, abychom vám mohli vést účet (smlouva, čl. 6 odst. 1 písm. b GDPR).</li>
+          <li><strong>Co přidáte:</strong> díla, fotky, ceny, veřejnou stránku, příspěvky, projekty, zdi. Veřejné věci vidí všichni; soukromé jen vy a lidé, se kterými spolupracujete.</li>
+          <li><strong>Dohody a smlouvy:</strong> nabídky, zprávy, smlouvy a podpisy, včetně jména napsaného při podpisu, času a e-mailu toho, kdo podepisuje přes odkaz. Uchováváme je jako doklad o tom, na čem jste se dohodli (smlouva a naše zákonné povinnosti).</li>
+          <li><strong>Prodeje a sběratelé:</strong> co si zapíšete o svých prodejích a kupujících. Za to, že máte důvod údaje svých sběratelů uchovávat, odpovídáte vy; my je pro vás jen ukládáme.</li>
+          <li><strong>E-maily, které posíláme:</strong> který e-mail odešel a kdy, abychom neposílali dvakrát a mohli řešit potíže s doručením.</li>
+          <li><strong>Načtení štítků na zdi:</strong> který štítek byl načten a v kolik hodin. Žádná IP adresa, zařízení, cookie ani poloha. S načtením je spojen člověk jen tehdy, když se sám rozhodne sledovat nebo napsat.</li>
+          <li><strong>Hlášení:</strong> když nahlásíte stránku, vaše jméno, e-mail a co jste napsali, abychom to mohli prověřit a odpovědět (naše povinnost podle evropského nařízení o digitálních službách).</li>
+        </ul>
+      </Section>
+
+      <Section id="google" title="Přihlášení přes Google">
+        <p>
+          Místo kódu z e-mailu se můžete přihlásit účtem Google. Je to dobrovolné: kód z e-mailu funguje vždy. Když zvolíte
+          Google, požádá vás o souhlas a pak nám předá jen tohle (základní oprávnění &bdquo;openid&ldquo;, &bdquo;email&ldquo; a &bdquo;profile&ldquo;):
+        </p>
+        <ul>
+          <li><strong>Vaši e-mailovou adresu</strong> a to, zda ji Google ověřil.</li>
+          <li><strong>Vaše jméno</strong> a <strong>profilovou fotku</strong> tak, jak je máte v účtu Google.</li>
+          <li><strong>ID vašeho účtu Google</strong>, číslo, podle kterého vás při dalším přihlášení poznáme.</li>
+        </ul>
+        <p>
+          Nežádáme a nikdy nedostáváme vaše heslo, kontakty, Gmail, Disk, Kalendář, fotky ani nic jiného z vašeho účtu Google
+          a nemůžeme u Googlu nic zveřejnit ani udělat vaším jménem.
+        </p>
+        <p><strong>Jak to používáme.</strong> Jen k založení účtu na Artomangu, k přihlášení, k vyplnění vašeho jména, abyste ho
+          nemuseli psát, a k e-mailům o vašem účtu a dohodách, které si můžete vypnout. K ničemu jinému.</p>
+        <p><strong>Jak to ukládáme.</strong> U vašeho účtu v naší databázi u Supabase v Irsku (EU), šifrovaně při přenosu
+          i v uložení, čitelné jen pro vás a pár systémů, které to potřebují. Váš e-mail se na veřejné stránce nikdy neukazuje.</p>
+        <p><strong>S kým to sdílíme.</strong> S nikým, kromě níže uvedených poskytovatelů, kteří pro nás web provozují (smí to
+          použít jen k tomu), nebo když to vyžaduje zákon. Nikdy to neprodáváme, nepronajímáme, nepoužíváme k reklamě ani to
+          nikomu nedáváme pro jeho reklamu.</p>
+        <p><strong>Žádná AI.</strong> Údaje od Googlu ani nic jiného, co nám dáte, nepoužíváme k trénování ani vylepšování AI
+          nebo modelů strojového učení a Artomango obrázky nevytváří, negeneruje ani neupravuje. Umělci nahrávají svá vlastní díla.</p>
+        <p><strong>Jak to smazat.</strong> Účet smažete kdykoli v aplikaci v části Vy &rsaquo; Nastavení &rsaquo; Smazat účet, nebo napište na{" "}
+          <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a>. Účet i údaje od Googlu smažeme hned a ze záloh zmizí
+          do 30 dní. Přístup Artomanga můžete odebrat také na{" "}
+          <a href="https://myaccount.google.com/permissions" target="_blank" rel="noreferrer">myaccount.google.com/permissions</a>.
+        </p>
+        <p>
+          Používání a předávání informací získaných z Google API se na Artomangu řídí{" "}
+          <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">zásadami Google API Services User Data Policy</a>,
+          včetně požadavků Limited Use.
+        </p>
+      </Section>
+
+      <Section title="Kdo nám pomáhá web provozovat">
+        <p>Tyto firmy pro nás zpracovávají údaje na základě smluv, které je zavazují je chránit:</p>
+        <ul>
+          <li><strong>Supabase</strong> (databáze, přihlašování, ukládání souborů). Vaše data jsou uložena v Irsku, v EU.</li>
+          <li><strong>Vercel</strong> (hosting). Stránky se posílají z Dublinu a z celosvětové sítě.</li>
+          <li><strong>Resend</strong> (odesílání e-mailů).</li>
+          <li><strong>Sentry</strong> (hlášení pádů), v datovém regionu EU v Německu. Když se stránka rozbije, dostane, co se v kódu pokazilo, adresu stránky bez parametrů, typ prohlížeče a, pokud jste přihlášeni, číslo vašeho účtu. Ne vaše jméno, e-mail ani co jste psali, a žádné záznamy obrazovky. Sentry je nastavené tak, aby neukládalo IP adresy.</li>
+          <li><strong>PostHog</strong> (počty používání), v cloudu EU v Německu. Viz níže.</li>
+          <li><strong>Google Maps</strong>, jen když píšete do pole s adresou nebo otevřete mapu. Google pak dostane vaši IP adresu a to, co píšete. Dokud to nepoužijete, od Googlu se nic nenačítá.</li>
+          <li><strong>YouTube</strong> náhledy u několika výukových odkazů, načtené od Googlu, když tyto stránky otevřete.</li>
+        </ul>
+        <p>
+          Některé z nich jsou americké firmy. Pokud data opouštějí EU, vztahuje se na ně rámec EU&ndash;USA pro ochranu údajů
+          (Data Privacy Framework) nebo standardní smluvní doložky EU.
+        </p>
+      </Section>
+
+      <Section title="Jak údaje sdílíme">
+        <p>
+          Nikomu data neprodáváme ani nepronajímáme a nejsou tu reklamy. Co zveřejníte (stránku, díla, ceny), vidí všichni.
+          Když se s někým dohodnete, druhá strana vidí, co k tomu potřebuje, třeba vaše jméno a smlouvu. Jinak data jdou jen
+          výše uvedeným firmám, které pro nás web provozují, nebo úřadům, když to vyžaduje zákon.
+        </p>
+      </Section>
+
+      <Section title="Jak je chráníme">
+        <p>
+          Vše se přenáší šifrovaně (HTTPS) a ukládá zašifrovaně. Pravidla přístupu v databázi dovolí každému číst jen jeho
+          vlastní soukromá data. K systémům se dostanou jen lidé, kteří Artomango provozují, a to jen kvůli jeho chodu nebo
+          kvůli vaší žádosti.
+        </p>
+      </Section>
+
+      <Section title="Cookies a úložiště">
+        <p>
+          Používáme jen to, co web potřebuje k fungování: přihlašovací cookie, která vás drží přihlášené, a pár drobných
+          poznámek v prohlížeči (třeba kam vás po přihlášení vzít). Žádné reklamní ani sledovací cookies a žádné analytické
+          cookies třetích stran, proto tu není cookie lišta.
+        </p>
+        <p>
+          Rychlost načítání stránek měříme přes Vercel Speed Insights. Nepoužívá cookies a neidentifikuje vás.
+          Písma se načítají z naší vlastní domény, ne od Googlu.
+        </p>
+        <p>
+          Abychom věděli, co umělcům pomáhá, počítáme návštěvy a několik kroků, třeba registraci, přidání díla, zveřejnění
+          zdi, odeslání nabídky, podpis smlouvy, načtení štítku nebo klepnutí na Koupit. Používáme k tomu PostHog, bez cookies
+          a bez ukládání čehokoli do prohlížeče. Jde to přes naši vlastní adresu, takže PostHog nikdy nevidí vaši IP adresu.
+          Pokud jste přihlášeni, kroky se spojí s číslem vašeho účtu (ne se jménem ani e-mailem), abychom viděli, kde se lidé
+          zasekávají. Pokud prohlížeč posílá &bdquo;Do Not Track&ldquo; nebo Global Privacy Control, nepočítáme nic. Děláme to
+          z oprávněného zájmu na zlepšování Artomanga (čl. 6 odst. 1 písm. f GDPR) a kdykoli můžete napsat, že nesouhlasíte.
+        </p>
+      </Section>
+
+      <Section title="Jak dlouho údaje uchováváme">
+        <ul>
+          <li>Váš účet, co přidáte a co jsme dostali od Googlu: dokud je nesmažete nebo nepožádáte o smazání. Smazáním účtu zmizí hned (ze záloh do 30 dní).</li>
+          <li>Podepsané smlouvy: tak dlouho, jak po nás zákon chce, abychom je mohli doložit, obvykle až 10 let po jejich skončení.</li>
+          <li>Záznamy o e-mailech: až rok. Hlášení: až 3 roky po rozhodnutí.</li>
+          <li>Hlášení pádů: až 90 dní. Počty používání: až 2 roky.</li>
+        </ul>
+      </Section>
+
+      <Section title="Vaše práva">
+        <p>
+          Můžete požádat o přístup ke svým údajům, jejich kopii, opravu, smazání, omezení zpracování nebo vznést námitku.
+          Napište na <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a> a odpovíme do měsíce. E-maily si můžete vypnout
+          v profilu nebo odkazem v kterémkoli e-mailu.
+        </p>
+        <p>
+          Pokud si myslíte, že jsme něco udělali špatně, můžete si stěžovat u{" "}
+          <a href="https://uoou.gov.cz" target="_blank" rel="noreferrer">Úřadu pro ochranu osobních údajů</a> nebo u úřadu tam, kde žijete.
+        </p>
+      </Section>
+
+      <Section title="Věk">
+        <p>Artomango je pro lidi od {MIN_AGE} let, protože se tu uzavírají dohody a prodává. Vědomě neuchováváme údaje o dětech. Pokud si myslíte, že se zaregistrovalo dítě, dejte nám vědět a účet smažeme.</p>
+      </Section>
+
+      <Section title="Změny">
+        <p>Pokud tyto zásady změníme v něčem podstatném, dáme vám vědět e-mailem nebo v aplikaci dřív, než změna začne platit. Viz také naše <Link href="/terms">podmínky</Link>.</p>
       </Section>
     </LegalPage>
   );

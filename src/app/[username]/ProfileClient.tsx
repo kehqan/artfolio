@@ -19,15 +19,15 @@ type MessageContext = { kind: "direct" } | { kind: "artwork"; aw: SiteWork };
 // The page arrives already built from the server (page.tsx), so visitors see
 // the site at once instead of a skeleton. The owner gets a fresh copy after
 // load, so their own changes show straight away despite the CDN cache.
-// The site speaks the artist's chosen language first (Czech unless they
-// picked English in Your site); visitors switch with CZ | EN.
+// The site speaks the artist's chosen language first (or, if they left it on
+// "Visitor's language", each visitor's own); visitors switch with CZ | EN.
 export default function ProfileClient({ username, initial }: { username: string; initial: SiteData | null }) {
   const lang = initial ? siteOf(initial.settings.site, initial.profile.role).lang : undefined;
-  return <I18nProvider prefer={lang ?? "cs"}><Profile username={username} initial={initial} /></I18nProvider>;
+  return <I18nProvider prefer={lang ?? undefined} visitor><Profile username={username} initial={initial} /></I18nProvider>;
 }
 
 function Profile({ username, initial }: { username: string; initial: SiteData | null }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const [data, setData] = useState<SiteData | null>(initial);
   const [site, setSite] = useState<SiteConfig | null>(initial ? siteOf(initial.settings.site, initial.profile.role) : null);
   const [notFound, setNotFound] = useState(!initial);
@@ -110,7 +110,7 @@ function Profile({ username, initial }: { username: string; initial: SiteData | 
 
   return (
     <>
-      <LocaleOverrideIf on={preview} locale={site.lang ?? "cs"}>
+      <LocaleOverrideIf on={preview} locale={site.lang ?? locale}>
       <Site data={data} site={site} preview={preview}
         // Visitors go to the work's own page (Main P2); the editor preview keeps the quick view.
         onOpenWork={w => (preview ? setSelected(w) : router.push(`/${encodeURIComponent(data.profile.username || username)}/${w.id}`))}

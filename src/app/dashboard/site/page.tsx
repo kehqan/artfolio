@@ -258,7 +258,7 @@ export default function SiteEditorPage() {
         <div className="order-1 flex min-w-0 flex-col gap-3 lg:sticky lg:top-[calc(var(--shell-header)+1rem)] lg:order-2">
           {username ? (
             <div className={cn(full ? "fixed inset-0 z-modal flex flex-col bg-page pt-[env(safe-area-inset-top)]" : "relative")}>
-              <div className={cn("flex items-center gap-2", full ? "border-b-hair border-line px-4 py-3" : "absolute right-3 top-3 z-10")}>
+              <div className={cn("flex items-center gap-2", full ? "border-b-hair border-line px-4 py-3" : "mb-2 justify-end")}>
                 {full && <span className="font-ui text-label font-semibold text-fg">{t("site.preview")}{dirty ? ` · ${t("site.not_saved")}` : ""}</span>}
                 {full && (
                   <div role="group" aria-label={t("ed.device")} className="ml-auto flex gap-1 rounded-pill border-hair border-line bg-surface p-1">
@@ -404,7 +404,7 @@ export default function SiteEditorPage() {
                   <div key={i} className="flex items-center gap-2">
                     <Input aria-label={t("ed.cv_year")} placeholder="2025" value={c.year} className="w-20 shrink-0"
                       onChange={e => set({ cv: cv.map((x, j) => (j === i ? { ...x, year: e.target.value } : x)) })} />
-                    <Input aria-label={t("ed.cv_what")} placeholder={t("ed.cv_ph")} value={c.text}
+                    <Input aria-label={t("ed.cv_what")} placeholder={t("ed.cv_ph")} value={c.text} className="min-w-0 flex-1"
                       onChange={e => set({ cv: cv.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} />
                     <Button variant="ghost" size="icon" aria-label={t("ed.cv_remove")} onClick={() => set({ cv: cv.filter((_, j) => j !== i) })}><Trash2 size={14} aria-hidden /></Button>
                   </div>

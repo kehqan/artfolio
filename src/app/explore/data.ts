@@ -1,5 +1,5 @@
 // What Explore shows, read on the server (page.tsx) and cached on the CDN.
-import { SHOWN, shownOnly } from "@/lib/visibility";
+import { SHOWN, shownOnly, readyForPublic } from "@/lib/visibility";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 // ── Types ──────────────────────────────────────────────────────────
@@ -28,7 +28,7 @@ export type ExploreData = { artworks: Artwork[]; artists: Person[]; venues: Pers
 export async function loadExplore(sb: SupabaseClient): Promise<ExploreData> {
   const [{ data: awData }, { data: artistData }, { data: venueData }, { data: evData }, { data: resData }] = await Promise.all([
     shownOnly(f => { const q = sb.from("artworks")
-      .select("id,title,images,price,currency,status,medium,year,user_id,venue_location")
+      .select("id,title,images,price,currency,status,medium,year,user_id,venue_location,width_cm,height_cm")
       .in("status", ["available", "Available"]).not("images", "is", null);
       return (f ? q.or(SHOWN) : q).order("created_at", { ascending: false }).limit(24); }),
     sb.from("profiles").select("id,full_name,username,role,bio,location,avatar_url")
@@ -60,7 +60,7 @@ export async function loadExplore(sb: SupabaseClient): Promise<ExploreData> {
   }
 
   return {
-    artworks: (awData || []).map((a: Artwork) => ({
+    artworks: ((awData || []) as Artwork[]).filter(a => readyForPublic(a as Artwork & { width_cm?: number | null; height_cm?: number | null })).map((a: Artwork) => ({
       ...a,
       artist_name: pm[a.user_id!]?.full_name,
       artist_username: pm[a.user_id!]?.username,

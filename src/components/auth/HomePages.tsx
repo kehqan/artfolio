@@ -110,9 +110,11 @@ export function HomeAside() {
           <div className="w-[540px] -ml-3 pt-2"><Ecosystem /></div>
         </div>
       </div>
-      {/* The sparrow rests in the bottom right corner, same scale */}
-      <div className="pointer-events-none absolute bottom-0 right-0 origin-bottom-right" style={board}>
-        <Painting name="sparrow" eager sizes="40vw" className="absolute -bottom-12 -right-10 h-auto w-[350px]" />
+      {/* The sparrow rests at the bottom right of the same board as the words,
+          so at any window size it keeps clear of the diagram's captions
+          (Dec 2026 testers: it covered "Scanners" at 1366 × 860). */}
+      <div className="pointer-events-none absolute left-0 top-0 origin-top-left" style={board} aria-hidden>
+        <Painting name="sparrow" eager sizes="40vw" className="absolute -bottom-12 -right-10 h-auto w-[300px]" />
       </div>
     </aside>
   );

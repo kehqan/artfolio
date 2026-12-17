@@ -21,3 +21,18 @@ export async function shownOnly<T>(make: (filter: boolean) => PromiseLike<Res<T>
   if (r.error && (r.error.code === "42703" || /visibility_online/.test(r.error.message || ""))) return make(false);
   return r;
 }
+
+// Placeholder titles a draft is saved with (add.untitled in en/cs).
+const UNTITLED = new Set(["", "untitled", "bez názvu"]);
+
+/**
+ * Ready to show to the public (site, Explore). A work with no photo, or a
+ * draft left at the photo step (placeholder title, no size, no price), stays
+ * in the artist's Works but off the public page (Dec 2026 testers: unfinished
+ * drafts and a grey "Untitled" were shown to buyers).
+ */
+export function readyForPublic(w: { images?: string[] | null; title?: string | null; price?: number | null; width_cm?: number | null; height_cm?: number | null }) {
+  if (!w.images?.filter(Boolean).length) return false;
+  const placeholder = UNTITLED.has((w.title || "").trim().toLowerCase());
+  return !(placeholder && w.price == null && w.width_cm == null && w.height_cm == null);
+}

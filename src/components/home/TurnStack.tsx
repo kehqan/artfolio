@@ -3,7 +3,7 @@
 // Up to three to-dos sit in a stack you swipe left and right, one card
 // visible at a time, with dots underneath. More than three: "See all"
 // opens a sheet with every to-do as a row.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ListSection, Row, Sheet, cn } from "@/components/ui";
 import { useT } from "@/lib/i18n";
@@ -22,19 +22,9 @@ export function TurnStack({ items }: { items: Todo[] }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const [all, setAll] = useState(false);
-  // The stack takes the height of the card in view, so the widgets under it
-  // glide up or down as you swipe instead of leaving a gap.
+  // Every card is as tall as the tallest one (flex stretch), so nothing
+  // under the stack jumps while you swipe (Dec 2026 testers: "everything below hops").
   const slides = useRef<(HTMLDivElement | null)[]>([]);
-  const [h, setH] = useState<number | undefined>(undefined);
-  useLayoutEffect(() => {
-    const el = slides.current[at];
-    if (!el) return;
-    const measure = () => setH(el.offsetHeight);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [at, items]);
   const shown = items.slice(0, MAX);
   const n = items.length;
 
@@ -61,9 +51,9 @@ export function TurnStack({ items }: { items: Todo[] }) {
   return (
     <div className="flex flex-col gap-3">
       <div ref={scroller} onScroll={onScroll} role="region" aria-roledescription="carousel" aria-label={tn("home.need", n)}
-        style={{ height: h }} className="flex snap-x snap-mandatory items-start overflow-x-auto overflow-y-hidden transition-[height] duration-300 ease-out [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        className="flex snap-x snap-mandatory items-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {shown.map((it, i) => (
-          <div key={it.key} ref={el => { slides.current[i] = el; }} className="w-full shrink-0 self-start snap-start snap-always pb-[3px] pr-[3px]" aria-hidden={i !== at || undefined}>
+          <div key={it.key} ref={el => { slides.current[i] = el; }} className="flex w-full shrink-0 snap-start snap-always pb-[3px] pr-[3px] [&>*]:w-full" aria-hidden={i !== at || undefined}>
             <NextStepCard {...tagged(it, i)} />
           </div>
         ))}
@@ -74,16 +64,17 @@ export function TurnStack({ items }: { items: Todo[] }) {
           className="am-press hidden h-8 w-8 place-items-center rounded-pill text-fg-2 hover:bg-sunken disabled:opacity-30 sm:grid">
           <ChevronLeft size={18} aria-hidden />
         </button>
-        <span className="flex items-center gap-1.5">
+        <span className="flex items-center gap-2.5">
           {shown.map((it, i) => (
             <button key={it.key} type="button" onClick={() => go(i)} aria-label={t("next.of", { i: i + 1, n })} aria-current={i === at || undefined}
-              className={cn("h-2 rounded-pill transition-all duration-200", i === at ? "w-6 bg-ink" : "w-2 bg-line-strong hover:bg-fg-3")} />
+              className="group -m-2 grid h-8 place-items-center px-2">
+              <span className={cn("block h-2 rounded-pill transition-all duration-200", i === at ? "w-6 bg-ink" : "w-2 bg-line-strong group-hover:bg-fg-3")} />
+            </button>
           ))}
           {/* One dot per thing, so "1 of 4" shows 4 dots; the ones past the
-              stack are hollow and open the full list. */}
-          {items.slice(MAX).map((it, i) => (
-            <button key={it.key} type="button" onClick={() => setAll(true)} aria-label={t("next.of", { i: MAX + i + 1, n })}
-              className="h-2 w-2 rounded-pill border-hair border-line-strong bg-transparent hover:border-ink" />
+              stack are hollow: they're in "See all", the button beside them. */}
+          {items.slice(MAX).map(it => (
+            <span key={it.key} aria-hidden className="block h-2 w-2 rounded-pill border-hair border-line-strong" />
           ))}
         </span>
         <button type="button" onClick={() => go(at + 1)} disabled={at === shown.length - 1} aria-label={t("home.stack.next")}

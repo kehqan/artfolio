@@ -52,7 +52,7 @@ export function SellSheet({ open, onClose, work, sellable, onPrice, onRecord }: 
     setPricing(false);
   }
 
-  const payLine = pay === null ? "…" : pay.length ? pay.map(k => t(`pay.${k}` as MessageKey)).join(", ") : t("sell.pay_none");
+  const payLine = pay === null ? "…" : pay.length ? Array.from(new Set(pay)).map(k => t(`pay.${k}` as MessageKey)).join(", ") : t("sell.pay_none");
 
   return (
     <Sheet open={open} onClose={onClose} title={t("work.sell")} description={t("sell.lead")}

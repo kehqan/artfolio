@@ -48,7 +48,10 @@ function ArtistHome() {
   const need = s ? todoCount(s) : 0;
 
   const near = s?.near ?? [];
-  const glowPlaces = useGlow("places", s ? near.length : null);
+  // Same pins and number as the Places tab's "Open for you".
+  const openPins = [...near.map(i => ({ name: i.poster?.full_name || i.where || "", avatar: i.poster?.avatar_url })), ...(s?.opened ?? [])].filter(p => p.name);
+  const openN = near.length + (s?.opened?.length ?? 0);
+  const glowPlaces = useGlow("places", s ? (s.near.length + (s.opened?.length ?? 0)) : null);
   const glowWeek = useGlow("week", reach ? reach.scans7 + reach.taps7 : null);
   const glowNeed = useGlow("need", s ? need : null);
   const lit = (on: boolean, text: string) => (on ? <span className="am-glow">{text}</span> : text);
@@ -66,7 +69,7 @@ function ArtistHome() {
 
       {/* Three small widgets, each shaped like what it is. */}
       <div className="am-stagger flex flex-col gap-3">
-        {s ? <PlacesWidget glow={glowPlaces && near.length > 0} count={near.length} city={s.city} places={near.map(i => ({ name: i.poster?.full_name || i.where || "", avatar: i.poster?.avatar_url })).filter(p => p.name)} />
+        {s ? <PlacesWidget glow={glowPlaces && openN > 0} count={openN} places={openPins} href={openN > 0 ? "/dashboard/places?tab=open" : "/dashboard/places"} />
           : <Skeleton className="h-[84px] w-full rounded-card" />}
         <div className="grid grid-cols-2 gap-3">
           {next !== undefined ? <CalendarWidget next={next} /> : <Skeleton className="h-[132px] w-full rounded-card" />}

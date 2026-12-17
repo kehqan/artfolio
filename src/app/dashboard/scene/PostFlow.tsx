@@ -11,6 +11,7 @@
 // Saving uses the tables that already hold each kind of post, so the
 // feed, map, Looking for art and Find artists pick it up as they are.
 // Editing an existing post still uses the one-screen Composer.
+import { parseDecimal, typedDecimal } from "@/lib/format";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, ArrowRight, Brush, CalendarDays, Coins, Frame, Handshake, ImagePlus, Megaphone, Store, X,
@@ -228,7 +229,7 @@ export function PostFlow({ open, onClose, onPosted, start }: Props) {
   const chosenWorks = works.filter(w => a.works.includes(w.id));
   const images = kind === "place" ? chosenWorks.map(w => w.images![0]) : a.images;
   const details = kind === "walls"
-    ? { wall: a.wall.trim() || undefined, duration: a.duration.trim() || undefined, sells: a.sells, commission: a.sells && a.commission ? Number(a.commission) : null }
+    ? { wall: a.wall.trim() || undefined, duration: a.duration.trim() || undefined, sells: a.sells, commission: a.sells && a.commission ? parseDecimal(a.commission) : null }
     : kind === "place" ? { works: a.works, terms: a.terms } : null;
   const description = (() => {
     switch (kind) {
@@ -440,7 +441,7 @@ export function PostFlow({ open, onClose, onPosted, start }: Props) {
             <label className="flex flex-col gap-1.5">
               <span className="font-ui text-label font-semibold text-fg">{t("pfl.your_comm")} <span className="font-normal text-fg-3">{t("pfl.comm_opt")}</span></span>
               <span className="relative max-w-[160px]">
-                <Input inputMode="decimal" value={a.commission} onChange={e => set("commission", e.target.value.replace(/,/g, ".").replace(/[^\d.]/g, ""))} placeholder="15" className="h-12 pr-8 text-body" />
+                <Input inputMode="decimal" value={a.commission} onChange={e => set("commission", typedDecimal(e.target.value, locale))} placeholder="15" className="h-12 pr-8 text-body" />
                 <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-ui text-body-sm text-fg-3">%</span>
               </span>
             </label>

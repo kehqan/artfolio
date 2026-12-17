@@ -14,6 +14,8 @@ import { createClient } from "@/lib/supabase/client";
 import { type FeedItem, isLive, isPast, loadFeed, wantsArt } from "@/app/dashboard/scene/feed";
 import { type PlaceArtwork, cityOf, isSold, sameCity, wallReady } from "@/lib/places";
 import { type DealView, dealLink, isClosed, loadDeals } from "@/lib/deals";
+import { loadWish } from "@/lib/wish";
+import { openedPlaces, openWalls } from "@/lib/open-for-you";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { useT } from "@/lib/i18n";
 import { NextStepCard, type Progress } from "./NextStepCard";
@@ -23,6 +25,8 @@ import { useKept, useRefresh } from "@/lib/kept";
 export type ArtistHomeState = {
   me: string; name: string; city: string; username: string | null;
   works: PlaceArtwork[]; near: FeedItem[]; deals: DealView[];
+  /** Places to ask that opened for you (asked or kept): with near, the Places tab's "Open for you". */
+  opened?: { name: string; avatar: string | null }[];
   unsigned: string[];  // contract ids still waiting for my signature
   hasSite: boolean;
   /** A way for buyers to pay is set up (bank, Revolut, PayPal or Stripe). */
@@ -38,13 +42,14 @@ export function useArtistHome() {
     const sb = createClient();
     const { data: { user } } = await sb.auth.getUser();
     if (!user) return;
-    const [{ data: prof }, { data: works }, feed, deals, { data: site }, pay] = await Promise.all([
+    const [{ data: prof }, { data: works }, feed, deals, { data: site }, pay, wish] = await Promise.all([
       sb.from("profiles").select("full_name, location, username").eq("id", user.id).single(),
       sb.from("artworks").select("id,title,images,medium,width_cm,height_cm,depth_cm,price,currency,status,wall_terms,user_id,created_at").eq("user_id", user.id).order("created_at", { ascending: false }),
       loadFeed(sb, user.id).catch(() => [] as FeedItem[]),
       loadDeals(sb, user.id).catch(() => null),
       sb.from("store_settings").select("user_id").eq("user_id", user.id).maybeSingle(),
       sb.from("payment_methods").select("kind").eq("user_id", user.id).eq("enabled", true).in("kind", ["bank_qr", "revolut", "paypal", "stripe"]),
+      loadWish(sb).catch(() => null),
     ]);
     const hr = await sb.from("sales").select("id,buyer_claimed_at,artworks(title,images)").eq("user_id", user.id).eq("status", "Pending").not("public_code", "is", null);
     const holds = hr.error ? [] : ((hr.data || []) as any[])
@@ -65,8 +70,9 @@ export function useArtistHome() {
     setS({
       me: user.id, name: (prof?.full_name || "").trim().split(/\s+/)[0] || "", city, username: prof?.username || null,
       works: ((works || []) as PlaceArtwork[]).filter(a => !isSold(a) && (a.status || "") !== "archived"),
-      // No city on the profile yet: every open wall counts, so Home never says "none" while Places shows some.
-      near: feed.filter(i => i.userId !== user.id && isLive(i) && !isPast(i) && wantsArt(i) && (!city || sameCity(i.where, city))),
+      // The same walls the Places tab counts under "Open for you", so the two numbers agree.
+      near: openWalls(feed, user.id),
+      opened: openedPlaces(wish).map(p => ({ name: p.name, avatar: p.photos?.[0] ?? null })),
       deals: list, unsigned: Array.from(unsigned), hasSite: !!site, holds,
       // Table missing (older database): don't nag.
       hasPay: pay.error ? true : (pay.data || []).length > 0,

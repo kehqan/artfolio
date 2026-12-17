@@ -7,9 +7,9 @@
 // application ready"). If the team moves a deadline, the Planner follows.
 import { translate, translatePlural, type Locale } from "@/lib/i18n";
 import type { MessageKey } from "@/i18n/en";
-import { formatDate, shortDay } from "@/lib/format";
+import { formatDate, pragueDay, shortDay } from "@/lib/format";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { addDays, iso } from "@/app/dashboard/tasks/planner";
+import { addDays } from "@/app/dashboard/tasks/planner";
 
 export type CallKind = "open_call" | "grant" | "residency" | "prize";
 export type CallRegion = "prague" | "czechia" | "europe" | "world" | "online";
@@ -40,7 +40,8 @@ export const regionName = (k: string, locale: Locale = "en") => (REGIONS.some(x 
 /** "Near you" while Artomango starts in Prague. */
 export const isNear = (c: Pick<OpenCall, "region">) => c.region === "prague" || c.region === "czechia";
 
-export const todayIso = () => iso(new Date());
+/** Prague's today, so "2 days left" agrees with the date the page shows. */
+export const todayIso = () => pragueDay();
 
 export function daysLeft(deadline: string, today = todayIso()) {
   return Math.round((new Date(deadline + "T12:00:00").getTime() - new Date(today + "T12:00:00").getTime()) / 864e5);

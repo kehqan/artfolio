@@ -31,7 +31,8 @@ export function formatPrice(price: number | string | null | undefined, currency?
   if (code.toUpperCase() === "CZK") return formatKc(n);
   if (/^[A-Za-z]{3}$/.test(code)) {
     try {
-      return new Intl.NumberFormat("en-US", { style: "currency", currency: code.toUpperCase(), maximumFractionDigits: 0 }).format(n);
+      const dp = Number.isInteger(Math.round(n * 100) / 100) ? 0 : 2;
+      return new Intl.NumberFormat("en-US", { style: "currency", currency: code.toUpperCase(), maximumFractionDigits: dp, minimumFractionDigits: dp }).format(n);
     } catch {
       /* fall through */
     }

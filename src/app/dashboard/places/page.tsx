@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Bell, Plus } from "lucide-react";
+import { openedPlaces, openWalls } from "@/lib/open-for-you";
 import { createClient } from "@/lib/supabase/client";
 import { useKept, useRefresh } from "@/lib/kept";
 import { useT } from "@/lib/i18n";
@@ -64,12 +65,12 @@ function ArtistPlaces({ wish }: { wish: ReturnType<typeof useWish> }) {
     if (c) setCalls(c);
   }, { ready: !!userId });
 
-  const walls = useMemo(() => feed.filter(i => i.userId !== userId && isLive(i) && !isPast(i) && wantsArt(i) && i.source === "pool"), [feed, userId]);
+  const walls = useMemo(() => openWalls(feed, userId), [feed, userId]);
   const shows = useMemo(() => feed.filter(i => isLive(i) && !isPast(i) && i.kind === "show"), [feed]);
 
   const places = list || [];
   const order = useMemo(() => orderOf(places, districtOf(me?.location)), [places, me?.location]);
-  const opened = places.filter(p => p.status === "open" && (p.asked || p.kept));
+  const opened = openedPlaces(places);
   const keptList = places.filter(p => p.kept && !p.asked && p.status !== "open");
   const mine = places.filter(p => p.asked);
   const openCount = walls.length + opened.length;

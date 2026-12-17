@@ -243,7 +243,7 @@ export default function SiteEditorPage() {
           </section>
 
           <ListSection title={t("site.on_site")}>
-            <Row lead={<RowIcon><LayoutGrid size={18} aria-hidden /></RowIcon>} title={t("site.works")} sub={t("site.works_sub")} href="/dashboard/mystore" />
+            <Row lead={<RowIcon><LayoutGrid size={18} aria-hidden /></RowIcon>} title={t("site.works")} sub={t("site.works_sub")} href="/dashboard/site/works" />
             {!venue && <Row lead={<RowIcon><CircleDollarSign size={18} aria-hidden /></RowIcon>} title={t("site.buy")} sub={t("site.buy_sub")} href="/dashboard/works" />}
             <Row lead={<RowIcon><UserRound size={18} aria-hidden /></RowIcon>} title={venue ? t("site.venue") : t("site.about")} sub={venue ? t("site.venue_sub") : t("site.about_sub")} onClick={() => setPanel("about")} />
             <Row lead={<RowIcon><PanelTop size={18} aria-hidden /></RowIcon>} title={t("site.top")} sub={extra.tagline || t("site.top_sub")} onClick={() => setPanel("top")} />
@@ -355,7 +355,7 @@ export default function SiteEditorPage() {
                 </li>
               ))}
             </ul>
-            <Link href="/dashboard/mystore" className="font-ui text-body-sm font-semibold text-fg underline decoration-line-strong underline-offset-4 hover:decoration-ink">
+            <Link href="/dashboard/site/works" className="font-ui text-body-sm font-semibold text-fg underline decoration-line-strong underline-offset-4 hover:decoration-ink">
               {t("ed.featured_link")}
             </Link>
       </Sheet>

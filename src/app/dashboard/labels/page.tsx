@@ -47,7 +47,8 @@ export default function LabelsPage() {
   const scans = useMemo(() => {
     const all: Record<string, number> = {};
     let month = 0;
-    const since = Date.now() - 30 * 864e5;
+    // Same window as Home and Works: the last 7 days.
+    const since = Date.now() - 7 * 864e5;
     stats.forEach(r => {
       if (r.action !== "scan") return;
       all[r.label_id] = (all[r.label_id] || 0) + r.n;

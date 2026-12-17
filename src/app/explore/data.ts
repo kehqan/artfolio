@@ -48,13 +48,15 @@ export async function loadExplore(sb: SupabaseClient): Promise<ExploreData> {
   const artistIds = (artistData || []).map((p: Person) => p.id);
   const [{ data: profs }, { data: artistWorks }] = await Promise.all([
     workUids.length ? sb.from("profiles").select("id,full_name,username,avatar_url").in("id", workUids) : Promise.resolve({ data: [] as any[] }),
-    artistIds.length ? shownOnly(f => { const q = sb.from("artworks").select("user_id,images").in("user_id", artistIds); return (f ? q.or(SHOWN) : q).limit(5000); }) : Promise.resolve({ data: [] as any[] }),
+    artistIds.length ? shownOnly(f => { const q = sb.from("artworks").select("user_id,images,status,title,price,width_cm,height_cm").in("user_id", artistIds); return (f ? q.or(SHOWN) : q).limit(5000); }) : Promise.resolve({ data: [] as any[] }),
   ]);
   const pm: Record<string, any> = {};
   profs?.forEach((p: any) => { pm[p.id] = p; });
   const counts: Record<string, number> = {};
   const covers: Record<string, string> = {};
-  for (const w of (artistWorks || []) as { user_id: string; images: string[] | null }[]) {
+  // Counted the way the artist's own site counts them (lib/site.ts), so "13 works" here is "All 13" there.
+  for (const w of (artistWorks || []) as { user_id: string; images: string[] | null; status: string | null; title: string | null; price: number | null; width_cm: number | null; height_cm: number | null }[]) {
+    if (["concept", "archived"].includes((w.status || "").toLowerCase()) || !readyForPublic(w)) continue;
     counts[w.user_id] = (counts[w.user_id] || 0) + 1;
     if (!covers[w.user_id] && w.images?.[0]) covers[w.user_id] = w.images[0];
   }

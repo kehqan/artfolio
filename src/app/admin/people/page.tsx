@@ -24,19 +24,28 @@ export default function AdminPeoplePage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("joined");
 
+  // Today's tiles link here already filtered: ?f=artist&new=1 is "artists who joined in the last 7 days".
+  const [onlyNew, setOnlyNew] = useState(false);
   useEffect(() => {
+    const u = new URLSearchParams(window.location.search);
+    const f = u.get("f") as Filter | null;
+    if (f && ["all", "artist", "venue", "curator", "new"].includes(f)) setFilter(f);
+    setOnlyNew(u.get("new") === "1");
     loadPeople(createClient()).then(r => { setPeople(r.people); setFull(r.full); });
   }, []);
 
+  const isNew = (p: Person) => Date.now() - new Date(p.created_at).getTime() < WEEK;
   const test = (p: Person, f: Filter) =>
-    f === "all" ? true : f === "new" ? Date.now() - new Date(p.created_at).getTime() < WEEK : roleOf(p.role) === f;
+    f === "all" ? true : f === "new" ? isNew(p) : roleOf(p.role) === f;
+  // "nova" finds "Nováková": search ignores accents and case.
+  const plain = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const n = (f: Filter) => (people || []).filter(p => test(p, f)).length;
 
   const shown = useMemo(() => {
-    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const list = (people || []).filter(p => test(p, filter)).filter(p => {
+    const words = plain(q.trim()).split(/\s+/).filter(Boolean);
+    const list = (people || []).filter(p => test(p, filter) && (!onlyNew || isNew(p))).filter(p => {
       if (!words.length) return true;
-      const hay = [p.full_name, p.username, p.email, p.location].filter(Boolean).join(" ").toLowerCase();
+      const hay = plain([p.full_name, p.username, p.email, p.location].filter(Boolean).join(" "));
       return words.every(w => hay.includes(w.replace(/^@/, "")));
     });
     return list.sort((a, b) =>
@@ -44,12 +53,12 @@ export default function AdminPeoplePage() {
         : sort === "seen" ? (b.last_sign_in_at || "").localeCompare(a.last_sign_in_at || "")
         : b.created_at.localeCompare(a.created_at));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [people, q, filter, sort]);
+  }, [people, q, filter, sort, onlyNew]);
 
   const tiles = [
     { label: "People", value: n("all"), sub: "everyone" },
-    ...ROLES.map(r => ({ label: r.plural, value: n(r.key), sub: `${(people || []).filter(p => roleOf(p.role) === r.key && Date.now() - new Date(p.created_at).getTime() < WEEK).length} new this week` })),
-    { label: "Joined this week", value: n("new"), sub: "all roles" },
+    ...ROLES.map(r => ({ label: r.plural, value: n(r.key), sub: `${(people || []).filter(p => roleOf(p.role) === r.key && Date.now() - new Date(p.created_at).getTime() < WEEK).length} new in the last 7 days` })),
+    { label: "Joined in the last 7 days", value: n("new"), sub: "all roles" },
   ];
 
   return (
@@ -77,9 +86,9 @@ export default function AdminPeoplePage() {
           </label>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
             {(["all", "artist", "venue", "curator", "new"] as Filter[]).map(f => (
-              <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f}
+              <button key={f} type="button" onClick={() => { setFilter(f); setOnlyNew(false); }} aria-pressed={filter === f}
                 className={cn("flex h-9 items-center rounded-pill border-outline px-4 font-ui text-label font-bold", filter === f ? "border-ink bg-ink text-on-inverse" : "border-line bg-surface")}>
-                {{ all: "All", artist: "Artists", venue: "Venues", curator: "Curators", new: "New this week" }[f]} · {n(f)}
+                {{ all: "All", artist: "Artists", venue: "Venues", curator: "Curators", new: "New, last 7 days" }[f]} · {n(f)}
               </button>
             ))}
           </div>

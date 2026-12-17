@@ -10,7 +10,9 @@ export function formatKc(amount: number | string | null | undefined): string | n
   if (amount == null || amount === "") return null;
   const n = Number(amount);
   if (!Number.isFinite(n)) return null;
-  return new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(n);
+  // Whole crowns read "12 500 Kč"; a price with haléře keeps them ("1 500,50 Kč"), never silently rounded.
+  const dp = Number.isInteger(Math.round(n * 100) / 100) ? 0 : 2;
+  return new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", maximumFractionDigits: dp, minimumFractionDigits: dp }).format(n);
 }
 
 /** A price in any currency. CZK always reads "12 500 Kč"; others use that currency's usual look. */
@@ -21,7 +23,8 @@ export function formatMoney(amount: number | string | null | undefined, currency
   const n = Number(amount);
   if (!Number.isFinite(n)) return null;
   try {
-    return new Intl.NumberFormat(code === "EUR" ? "de-DE" : "en-US", { style: "currency", currency: code, maximumFractionDigits: 0 }).format(n);
+    const dp = Number.isInteger(Math.round(n * 100) / 100) ? 0 : 2;
+    return new Intl.NumberFormat(code === "EUR" ? "de-DE" : "en-US", { style: "currency", currency: code, maximumFractionDigits: dp, minimumFractionDigits: dp }).format(n);
   } catch {
     return `${n.toLocaleString("cs-CZ")} ${code}`;
   }
@@ -96,4 +99,24 @@ export function formatSize(w: unknown, h: unknown, d?: unknown, locale: Locale =
   if (!nums.length) return "";
   const show = (x: number) => (locale === "cs" ? String(x).replace(".", ",") : String(x));
   return `${nums.map(show).join(" × ")} cm`;
+}
+
+/** What a number field shows while you type: digits and one decimal mark, the reader's own ("1500,50" in Czech). */
+export function typedDecimal(v: string, locale: "cs" | "en" | string = "cs"): string {
+  let s = v.replace(/[^\d.,]/g, "");
+  const i = s.search(/[.,]/);
+  if (i >= 0) s = s.slice(0, i) + (locale === "cs" ? "," : ".") + s.slice(i + 1).replace(/[.,]/g, "");
+  return s;
+}
+
+/** A typed number back to a number: "1 500,50" and "1500.50" are both 1500.5. Empty or junk is null. */
+export function parseDecimal(v: string | number | null | undefined): number | null {
+  if (v == null) return null;
+  const s = String(v).replace(/\s/g, "").replace(",", ".");
+  return s === "" || isNaN(Number(s)) ? null : Number(s);
+}
+
+/** Today in Prague as YYYY-MM-DD: the same day the dates on screen show, whatever the device's clock zone. */
+export function pragueDay(d: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 }

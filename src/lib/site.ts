@@ -208,6 +208,11 @@ export type PreviewMessage = { type: "site-preview"; site: SiteConfig; settings:
 
 // ── Small helpers ───────────────────────────────────────────────────
 export const isSoldWork = (w: SiteWork) => (w.status || "").toLowerCase() === "sold";
+/** "For sale" on the public site: priced, not sold, not held for a buyer, not marked not for sale. */
+export const isForSaleNow = (w: SiteWork) => {
+  const st = (w.status || "").toLowerCase();
+  return !["sold", "reserved", "concept", "in_progress", "archived"].includes(st) && w.sale_method !== "not_for_sale" && Number(w.price) > 0;
+};
 export const dimsOf = (w: SiteWork, locale: "cs" | "en" = "en") => formatSize(w.width_cm, w.height_cm, w.depth_cm, locale);
 export const webHref = (url: string) => (url.startsWith("http") ? url : `https://${url}`);
 export const today = () => localDay();

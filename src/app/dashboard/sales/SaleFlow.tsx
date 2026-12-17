@@ -9,6 +9,9 @@ import { createClient } from "@/lib/supabase/client";
 import { insertOnce, newId } from "@/lib/once";
 import { Alert, Avatar, Button, ButtonLink, Input, Modal, Select, cn } from "@/components/ui";
 import { formatPrice } from "@/components/public/PublicChrome";
+import { parseDecimal, typedDecimal } from "@/lib/format";
+/** A typed amount as a number; NaN when empty, like parseFloat was, so the checks below stay as they were. */
+const num = (v: string) => parseDecimal(v) ?? NaN;
 import { CHANNELS, type Channel, CURRENCIES } from "./money";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { Burst } from "@/components/journey/Burst";
@@ -58,7 +61,7 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
   const [error, setError] = useState("");
   const [first, setFirst] = useState(false);
   const { win } = useJourney();
-  const { t } = useT();
+  const { t, locale } = useT();
 
   // Reset each time it opens, and load signed deals (works on show at a venue).
   useEffect(() => {
@@ -145,7 +148,7 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
     const base = {
       user_id: userId, artwork_id: workId || null,
       buyer_name: buyerName, buyer_email: client?.email || newEmail.trim() || null,
-      sale_price: parseFloat(price) || 0, currency, commission_percentage: parseFloat(commission) || 0,
+      sale_price: num(price) || 0, currency, commission_percentage: num(commission) || 0,
       sale_date: date || today(), status: isPaid ? "Completed" : "Pending",
     };
     let res = await insertOnce(sb, "sales", { ...base, id: ids.current.sale, client_id: cid, channel, deal_id: dealId }, "id");
@@ -260,7 +263,7 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
       body = (
         <div className="flex gap-2">
           <div className="min-w-0 flex-1">
-            <Input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value.replace(/,/g, ".").replace(/[^\d.]/g, ""))} placeholder="0" aria-label={t("sf.price")} className="!h-14 !font-display !text-h2 tabular-nums" />
+            <Input inputMode="decimal" value={price} onChange={e => setPrice(typedDecimal(e.target.value, locale))} placeholder="0" aria-label={t("sf.price")} className="!h-14 !font-display !text-h2 tabular-nums" />
           </div>
           <div className="w-28 shrink-0">
             <Select aria-label={t("sf.currency")} value={currency} onChange={e => setCurrency(e.target.value)} className="!h-14">
@@ -269,7 +272,7 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
           </div>
         </div>
       );
-      footer = <>{backBtn}<Button variant="primary" disabled={price === "" || !(parseFloat(price) >= 0)} onClick={next}>{t("sf.continue")} <ArrowRight size={15} aria-hidden /></Button></>;
+      footer = <>{backBtn}<Button variant="primary" disabled={price === "" || !(num(price) >= 0)} onClick={next}>{t("sf.continue")} <ArrowRight size={15} aria-hidden /></Button></>;
       break;
 
     case "where": {
@@ -294,12 +297,12 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
           {channel === "venue" && !dealId && (
             <label className="mt-1 flex items-center gap-3 rounded-card bg-sunken p-3">
               <span className="flex-1 font-ui text-body-sm text-fg">{t("sf.their_share")}</span>
-              <span className="w-20 shrink-0"><Input inputMode="decimal" value={commission} onChange={e => setCommission(e.target.value.replace(/,/g, ".").replace(/[^\d.]/g, ""))} placeholder="0" className="text-right" aria-label={t("sf.share_aria")} /></span>
+              <span className="w-20 shrink-0"><Input inputMode="decimal" value={commission} onChange={e => setCommission(typedDecimal(e.target.value, locale))} placeholder="0" className="text-right" aria-label={t("sf.share_aria")} /></span>
               <span className="font-ui text-body-sm text-fg-3">%</span>
             </label>
           )}
-          {channel === "venue" && parseFloat(commission) > 0 && parseFloat(price) > 0 && (
-            <p className="font-ui text-body-sm text-fg-2">{t("sf.you_keep", { amount: formatPrice(Math.round(parseFloat(price) * (1 - parseFloat(commission) / 100)), currency) })}</p>
+          {channel === "venue" && num(commission) > 0 && num(price) > 0 && (
+            <p className="font-ui text-body-sm text-fg-2">{t("sf.you_keep", { amount: formatPrice(Math.round(num(price) * (1 - num(commission) / 100)), currency) })}</p>
           )}
         </div>
       );
@@ -325,8 +328,8 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
           </label>
           {dealId && (() => {
             const d = deals.find(x => x.id === dealId);
-            const pct = parseFloat(commission) || 0;
-            const keep = parseFloat(price) > 0 ? formatPrice(Math.round(parseFloat(price) * (1 - pct / 100)), currency) : null;
+            const pct = num(commission) || 0;
+            const keep = num(price) > 0 ? formatPrice(Math.round(num(price) * (1 - pct / 100)), currency) : null;
             return d ? (
               <p className="font-ui text-body-sm text-fg-2">
                 {t("sf.sold_at", { venue: d.venue })}{pct ? t("sf.sold_at_pct", { pct }) : ""}.{keep && pct ? ` ${t("sf.you_keep", { amount: keep })}` : ""}{" "}
@@ -350,8 +353,8 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
           </span>
           <p className="max-w-[40ch] font-ui text-body text-fg-2">
             {buyerName
-              ? t("sf.done_work", { work: work?.title || t("sf.your_sale"), buyer: buyerName, price: formatPrice(parseFloat(price) || 0, currency) })
-              : t("sf.done_work_nobuyer", { work: work?.title || t("sf.your_sale"), price: formatPrice(parseFloat(price) || 0, currency) })}
+              ? t("sf.done_work", { work: work?.title || t("sf.your_sale"), buyer: buyerName, price: formatPrice(num(price) || 0, currency) })
+              : t("sf.done_work_nobuyer", { work: work?.title || t("sf.your_sale"), price: formatPrice(num(price) || 0, currency) })}
             {paid ? (work ? ` ${t("sf.marked_sold")}` : "") : ` ${t("sf.waiting")}`}
           </p>
           {unknownBuyer && <p className="font-ui text-caption text-fg-3">{t("sf.add_buyer_later")}</p>}
@@ -383,7 +386,7 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
         <div key={step} className="flex flex-col gap-3 animate-drop-in">{body}</div>
         {step !== "done" && step !== "work" && (
           <p className="font-ui text-caption text-fg-3">
-            {[work?.title || (workId === "" ? t("sf.not_in_label") : null), buyerName, price && formatPrice(parseFloat(price) || 0, currency)].filter(Boolean).join(" · ")}
+            {[work?.title || (workId === "" ? t("sf.not_in_label") : null), buyerName, price && formatPrice(num(price) || 0, currency)].filter(Boolean).join(" · ")}
           </p>
         )}
       </div>

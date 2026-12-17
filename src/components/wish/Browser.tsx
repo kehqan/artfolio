@@ -154,7 +154,8 @@ function PlacePane({ place, active }: { place: WishPlace; active: boolean }) {
 
   const photos = place.photos.length;
   const rest = Array.from({ length: Math.max(0, photos - 1) }, (_, i) => i + 1);
-  const tags = useMemo(() => [place.wall_m ? t("wish.wall_m", { m: Number(place.wall_m) }) : null, place.hours, ...place.tags.map(x => tagText(x, locale))], [place, t, locale]);
+  // The wall size is shown once, next to the faces; not again in the tags.
+  const tags = useMemo(() => [place.hours, ...place.tags.map(x => tagText(x, locale))], [place, t, locale]);
   const down = () => more.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   return (
@@ -203,7 +204,7 @@ function PlacePane({ place, active }: { place: WishPlace; active: boolean }) {
       </div>
 
       <div className="flex flex-col gap-5 px-4 sm:px-0">
-        {tags.some(Boolean) && <Section title={t("wish.the_wall")}><Tags items={tags} /></Section>}
+        {tags.some(Boolean) && <Section title={t("wish.details")}><Tags items={tags} /></Section>}
         {place.on_wall_now && <Section title={t("wish.on_wall_now")}><span className="font-ui text-body font-semibold">{place.on_wall_now}</span></Section>}
         <Section title={wall && wall.length ? `${t("wish.works_asked")} · ${wall.length}` : t("wish.works_asked")}>
           <MiniWall wall={wall} />

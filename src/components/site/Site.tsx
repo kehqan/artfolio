@@ -12,7 +12,7 @@ import { MangoMark } from "@/components/brand/MangoMark";
 import { formatPrice } from "@/components/public/PublicChrome";
 import {
   type SectionKey, type SiteConfig, type SiteData, type SiteWork, type WallEntry,
-  SECTION_LABEL, accentOf, fmtRange, isCurrent, isSoldWork, dimsOf, isVenueRole, webHref,
+  SECTION_LABEL, accentOf, fmtRange, isCurrent, isSoldWork, isForSaleNow, dimsOf, isVenueRole, webHref,
 } from "@/lib/site";
 import { VenueSection, venueHas } from "./VenueSections";
 import { useT } from "@/lib/i18n";
@@ -302,7 +302,7 @@ function WorkSection({ works, site, onOpen }: { works: SiteWork[]; site: SiteCon
   const { t } = useT();
   const [filter, setFilter] = useState<Filter>("all");
   const sold = works.filter(isSoldWork);
-  const available = works.filter(w => !isSoldWork(w) && w.sale_method !== "not_for_sale");
+  const available = works.filter(isForSaleNow);
   const shown = filter === "sold" ? sold : filter === "available" ? available : works;
   const chips: [Filter, string, number][] = [["all", t("site.f_all"), works.length], ["available", t("site.f_available"), available.length], ["sold", t("site.sold"), sold.length]];
   return (

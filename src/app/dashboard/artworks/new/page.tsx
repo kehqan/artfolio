@@ -29,7 +29,7 @@ import { track } from "@/lib/analytics";
 import { insertOnce, newId } from "@/lib/once";
 import { useT } from "@/lib/i18n";
 import type { MessageKey } from "@/i18n/en";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, parseDecimal, typedDecimal } from "@/lib/format";
 
 type Step = "photos" | "details" | "title" | "finished" | "medium" | "size" | "year" | "price" | "wall" | "done";
 
@@ -312,7 +312,7 @@ export default function AddWorkPage() {
   const answer = (fields: Record<string, unknown>) => async () => { if (await update(fields)) next(); };
   const skip = () => next();
 
-  const num = (v: string) => (v.trim() === "" || isNaN(Number(v)) ? null : Number(v));
+  const num = parseDecimal;
   const thisYear = new Date().getFullYear();
 
   // ── Screens ──
@@ -368,7 +368,7 @@ export default function AddWorkPage() {
           {/* The price field is always there: type it, or tap one of your usual prices. */}
           <span className="relative basis-full">
             <Input inputMode="decimal" value={priceMode === "price" ? price : ""} aria-label={t("add.price")}
-              onChange={e => { setPrice(e.target.value.replace(/,/g, ".").replace(/[^\d.]/g, "")); setPriceMode("price"); }}
+              onChange={e => { setPrice(typedDecimal(e.target.value, locale)); setPriceMode("price"); }}
               placeholder={t("add.price_type")} className="h-12 pr-12 text-body" />
             <span aria-hidden className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 font-ui text-body font-semibold text-fg-3">{currency === "CZK" ? "Kč" : currency}</span>
           </span>
@@ -458,9 +458,9 @@ export default function AddWorkPage() {
             <span className="font-ui text-label font-semibold text-fg-2">{t("add.size_recent")}</span>
             <div className="flex flex-wrap gap-2">
               {recentSizes.map(([a, b, c]) => {
-                const on = w === String(a) && h === String(b) && d === (c ? String(c) : "");
+                const on = num(w) === a && num(h) === b && (num(d) ?? 0) === (c || 0);
                 const show = (x: number) => (locale === "cs" ? String(x).replace(".", ",") : String(x));
-                return <BigChip key={`${a}-${b}-${c}`} small on={on} onClick={() => { setW(String(a)); setH(String(b)); setD(c ? String(c) : ""); }}>{[a, b, c].filter(Boolean).map(x => show(x as number)).join(" × ")} cm</BigChip>;
+                return <BigChip key={`${a}-${b}-${c}`} small on={on} onClick={() => { setW(typedDecimal(String(a), locale)); setH(typedDecimal(String(b), locale)); setD(c ? typedDecimal(String(c), locale) : ""); }}>{[a, b, c].filter(Boolean).map(x => show(x as number)).join(" × ")} cm</BigChip>;
               })}
             </div>
           </div>
@@ -469,7 +469,7 @@ export default function AddWorkPage() {
         {(artType === "print" || medium === t("add.m_drawing") || medium === t("add.m_ink") || medium === t("add.m_watercolour")) && (
           <div className="flex flex-wrap gap-2">
             {([["A5", 14.8, 21], ["A4", 21, 29.7], ["A3", 29.7, 42], ["A2", 42, 59.4]] as const).map(([name, a, b]) => (
-              <BigChip key={name} small on={w === String(a) && h === String(b)} onClick={() => { setW(String(a)); setH(String(b)); }}>{name}</BigChip>
+              <BigChip key={name} small on={num(w) === a && num(h) === b} onClick={() => { setW(typedDecimal(String(a), locale)); setH(typedDecimal(String(b), locale)); }}>{name}</BigChip>
             ))}
           </div>
         )}
@@ -490,7 +490,7 @@ export default function AddWorkPage() {
           <Button variant="ghost" onClick={skip}>{t("add.dont_know")}</Button>
         </>}>
         <div className="flex gap-2">
-          <Input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value.replace(/,/g, ".").replace(/[^\d.]/g, ""))} placeholder={t("add.price_label")} aria-label={t("add.price_label")} className="h-12 flex-1 text-body" />
+          <Input inputMode="decimal" value={price} onChange={e => setPrice(typedDecimal(e.target.value, locale))} placeholder={t("add.price_label")} aria-label={t("add.price_label")} className="h-12 flex-1 text-body" />
           <Select value={currency} onChange={e => setCurrency(e.target.value)} aria-label={t("add.currency")} className="h-12 w-28">
             {Array.from(new Set([currency, ...CURRENCIES])).map(c => <option key={c}>{c}</option>)}
           </Select>
@@ -606,11 +606,12 @@ function Options({ options }: { options: { label: string; onPick: () => void }[]
 }
 
 function Measure({ label, value, onChange, autoFocus }: { label: string; value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
+  const { locale } = useT();
   return (
     <label className="flex flex-col gap-1.5">
       <span className="font-ui text-label font-semibold text-fg">{label}</span>
       <span className="relative">
-        <Input inputMode="decimal" value={value} onChange={e => onChange(e.target.value.replace(/,/g, ".").replace(/[^\d.]/g, ""))} className="h-12 pr-10 text-body" />
+        <Input inputMode="decimal" value={value} onChange={e => onChange(typedDecimal(e.target.value, locale))} className="h-12 pr-10 text-body" />
         <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-ui text-body-sm text-fg-3">cm</span>
       </span>
     </label>

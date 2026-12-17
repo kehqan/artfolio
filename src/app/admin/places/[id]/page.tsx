@@ -105,7 +105,7 @@ export default function AdminPlacePage() {
   const max = Math.max(1, ...weeks);
   const mediums = useMemo(() => {
     const m = new Map<string, number>();
-    for (const w of works || []) { const k = (w.medium || "other").toLowerCase(); m.set(k, (m.get(k) || 0) + w.n); }
+    for (const w of works || []) { const k = (w.medium || "other").toLowerCase(); m.set(k, (m.get(k) || 0) + (Number(w.n) || 1)); }
     return Array.from(m.entries()).sort((a, b) => b[1] - a[1]).slice(0, 4);
   }, [works]);
   const prices = (works || []).map(w => Number(w.price)).filter(v => v > 0);

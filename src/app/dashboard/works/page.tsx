@@ -24,7 +24,8 @@ import { useT } from "@/lib/i18n";
 import type { MessageKey } from "@/i18n/en";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { useKept, useRefresh } from "@/lib/kept";
-import { ONLY_ME } from "@/lib/visibility";
+import { ONLY_ME, readyForPublic } from "@/lib/visibility";
+import { isForSaleNow, type SiteWork } from "@/lib/site";
 
 type Work = PlaceArtwork & { year?: number | null; description?: string | null; created_at: string; updated_at?: string | null; onlyMe?: boolean };
 /** What the group widgets need besides the works themselves. */
@@ -125,7 +126,10 @@ export default function WorksPage() {
     const wall = new Map<string, string>();
     (deals || []).forEach((d: any) => (d.artwork_ids || []).forEach((id: string) => wall.set(id, names.get(d.venue_id) || "")));
     setWallPairs(Array.from(wall.entries()));
-    const done = (sales || []) as any[];
+    // Completed sales of works in Works only: the Sold group counts these works,
+    // so its sum is theirs too (a sale of a work not in Artomango is in Sales).
+    const mineIds = new Set(((ws || []) as { id: string }[]).map(w => w.id));
+    const done = ((sales || []) as any[]).filter(s => String(s.status || "").toLowerCase() === "completed" && s.artwork_id && mineIds.has(s.artwork_id));
     const thisYear = done.filter(s => s.sale_date && s.sale_date >= yearStart && (!s.currency || String(s.currency).toUpperCase() === "CZK"));
     setSoldYear(thisYear.reduce((n: number, s: any) => n + (Number(s.sale_price) || 0), 0));
     const months = Array(12).fill(0);
@@ -229,7 +233,8 @@ export default function WorksPage() {
       const czk = list.filter(w => w.price != null && (!w.currency || w.currency.toUpperCase() === "CZK")).map(w => Number(w.price));
       const sum = czk.reduce((n, x) => n + x, 0);
       return <ShelfFace n={list.length} total={sum ? formatKc(sum) : null} min={czk.length ? formatKc(Math.min(...czk)) : null} max={czk.length ? formatKc(Math.max(...czk)) : null}
-        pics={list.map(w => ({ src: w.images?.[0] || null, w: w.width_cm, h: w.height_cm }))} />;
+        // Cheapest on the left, dearest on the right: the "from … up to …" line under the shelf reads true.
+        pics={[...list].sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0)).map(w => ({ src: w.images?.[0] || null, w: w.width_cm, h: w.height_cm }))} />;
     }
     if (k === "wall") {
       const per: Record<string, number> = {};
@@ -261,7 +266,9 @@ export default function WorksPage() {
     return {};
   }
 
-  const available = groups.available.length;
+  // "For sale" the way the public page counts it (lib/site isForSaleNow), so
+  // Works, Your site and the public page show the same number.
+  const available = (works || []).filter(w => isForSaleNow(w as SiteWork) && !(w as { onlyMe?: boolean }).onlyMe && readyForPublic(w)).length;
   const total = works?.length ?? 0;
 
   const pick = useMemo(() => ({
@@ -301,7 +308,7 @@ export default function WorksPage() {
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="font-display text-display leading-none text-fg">{t("works.title")}</h1>
           <p className="font-ui text-body text-fg-2">
-            {works ? [tn("works.count", total), available ? t("works.available_n", { n: available }) : null].filter(Boolean).join(" · ") : " "}
+            {works ? [tn("works.count", total), available ? t("works.for_sale_n", { n: available }) : null].filter(Boolean).join(" · ") : " "}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">

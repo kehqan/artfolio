@@ -31,6 +31,8 @@ export default function AdminCallsPage() {
     setSaves(Object.fromEntries(((s.data || []) as { call_id: string; n: number }[]).map(x => [x.call_id, Number(x.n)])));
   }, []);
   useEffect(() => { load(); }, [load]);
+  // Today's tile opens this list already filtered (?f=soon).
+  useEffect(() => { const f = new URLSearchParams(window.location.search).get("f") as Filter | null; if (f && ["live", "soon", "drafts", "closed", "all"].includes(f)) setFilter(f); }, []);
 
   const test = useCallback((c: OpenCall, f: Filter) =>
     f === "all" ? true : f === "drafts" ? !c.published : f === "closed" ? c.published && c.deadline < today

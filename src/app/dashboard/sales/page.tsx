@@ -80,6 +80,8 @@ export default function SalesPage() {
       count: done.length,
       months, max: Math.max(1, ...months.map(m => m.value)),
       other: sales.filter(s => isCompleted(s) && yearOf(s.sale_date) === thisYear).length - done.length,
+      // Sales of a work that isn't in Works: said out loud, so this total and the Sold group in Works add up.
+      outside: done.filter(s => !s.artwork_id).length,
     };
   }, [sales, currency, thisYear, locale]);
 
@@ -133,7 +135,7 @@ export default function SalesPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-[720px] flex-col gap-5">
-      <SalesHeader tab="sales" line={loading ? "\u00a0" : year.count ? t("sales.year", { sum: formatPrice(year.total, currency) || "", works: tn("works.count", year.count) }) : t("sales.year_none")} />
+      <SalesHeader tab="sales" line={loading ? "\u00a0" : year.count ? t("sales.year", { sum: formatPrice(year.total, currency) || "", works: tn("works.count", year.count) }) + (year.outside ? ` · ${tn("sales.outside", year.outside)}` : "") : t("sales.year_none")} />
 
       {error && <p role="alert" className="font-ui text-body-sm text-bad">{error}</p>}
 

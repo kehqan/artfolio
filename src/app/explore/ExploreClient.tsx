@@ -1,4 +1,5 @@
 "use client";
+import { mediumText } from "@/lib/medium";
 import { safeHref } from "@/lib/safe-url";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -10,26 +11,18 @@ import { Mat, PublicFooter, PublicHeader, formatPrice, publicWrap, textLink } fr
 
 import type { Artwork, Event, ExploreData, Person, Resource } from "./data";
 import { asDate } from "@/lib/dates";
+import { useT } from "@/lib/i18n";
+import type { MessageKey } from "@/i18n/en";
+import { shortDay } from "@/lib/format";
 
 type Section = "all" | "works" | "artists" | "venues" | "events" | "learn";
 
-const EVENT_LABEL: Record<string, string> = {
-  exhibition: "Exhibition", workshop: "Workshop", online_workshop: "Online workshop",
-  drink_draw: "Drink and draw", artist_talk: "Artist talk", open_studio: "Open studio",
-  gathering: "Gathering", popup: "Pop-up", other: "Event",
-};
-const SECTIONS: { value: Section; label: string }[] = [
-  { value: "all", label: "Everything" },
-  { value: "works", label: "Works" },
-  { value: "artists", label: "Artists" },
-  { value: "venues", label: "Venues" },
-  { value: "events", label: "Events" },
-  { value: "learn", label: "Learn" },
-];
+const EVENT_TYPES = ["exhibition", "workshop", "online_workshop", "drink_draw", "artist_talk", "open_studio", "gathering", "popup", "other"];
+const SECTIONS: Section[] = ["all", "works", "artists", "venues", "events", "learn"];
 
-function fmtDate(d?: string | null) {
+function fmtDate(d: string | null | undefined, locale: "cs" | "en") {
   if (!d) return "";
-  return asDate(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  return shortDay(d, locale);
 }
 function isUpcoming(ev: Event) {
   const ref = ev.end_date || ev.start_date;
@@ -56,27 +49,29 @@ function SectionHead({ eyebrow, title, action }: { eyebrow: string; title: strin
 }
 
 function EventRow({ ev }: { ev: Event }) {
-  const place = ev.is_online ? "Online" : ev.location_name || ev.venue;
+  const { t, locale } = useT();
+  const place = ev.is_online ? t("ex.online") : ev.location_name || ev.venue;
+  const type = EVENT_TYPES.includes(ev.event_type || "") ? (ev.event_type as string) : "other";
   return (
     <li className="flex gap-4 px-5 py-4">
       <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-control border-hair border-line bg-page py-2">
         <span className="font-ui text-caption font-semibold uppercase tracking-eyebrow text-fg-3">
-          {ev.start_date ? asDate(ev.start_date).toLocaleDateString("en-GB", { month: "short" }) : "TBA"}
+          {ev.start_date ? asDate(ev.start_date).toLocaleDateString(locale === "cs" ? "cs-CZ" : "en-GB", { month: "short", timeZone: "Europe/Prague" }).replace(".", "") : t("ex.tba")}
         </span>
         <span className="font-display text-h3 font-bold tabular-nums leading-none text-fg">{ev.start_date ? asDate(ev.start_date).getDate() : "–"}</span>
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-ui text-body font-semibold text-fg">{ev.title}</span>
-          <Badge>{EVENT_LABEL[ev.event_type || "other"] || "Event"}</Badge>
+          <Badge>{t(`ex.t_${type}` as MessageKey)}</Badge>
         </div>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-ui text-body-sm text-fg-3">
           {place && <span className="inline-flex items-center gap-1.5">{ev.is_online ? <Globe size={13} aria-hidden /> : <MapPin size={13} aria-hidden />}{place}</span>}
-          {ev.end_date && ev.end_date !== ev.start_date && <span className="inline-flex items-center gap-1.5"><CalendarDays size={13} aria-hidden />Until {fmtDate(ev.end_date)}</span>}
+          {ev.end_date && ev.end_date !== ev.start_date && <span className="inline-flex items-center gap-1.5"><CalendarDays size={13} aria-hidden />{t("ex.until", { date: fmtDate(ev.end_date, locale) })}</span>}
         </span>
       </div>
       {ev.is_online && ev.online_url && (
-        <a href={ev.online_url} target="_blank" rel="noopener noreferrer" className={cn(textLink, "self-center")}>Join</a>
+        <a href={ev.online_url} target="_blank" rel="noopener noreferrer" className={cn(textLink, "self-center")}>{t("ex.join")}</a>
       )}
     </li>
   );
@@ -84,6 +79,7 @@ function EventRow({ ev }: { ev: Event }) {
 
 // ══════════════════════════════════════════════════════════════════
 export default function ExploreClient({ initial }: { initial: ExploreData }) {
+  const { t, tn, locale } = useT();
   const [signedIn, setSignedIn] = useState(false);
   const [search, setSearch] = useState("");
   const [section, setSection] = useState<Section>("all");
@@ -128,18 +124,18 @@ export default function ExploreClient({ initial }: { initial: ExploreData }) {
       <section className="border-b-hair border-line bg-surface">
         <div className={cn(publicWrap, "flex flex-col gap-6 py-10 lg:py-14")}>
           <div className="flex max-w-[640px] flex-col gap-3">
-            <Eyebrow>Explore</Eyebrow>
-            <Heading level={1} size="display">Art from independent studios</Heading>
-            <p className="font-ui text-lead text-fg-2">Works available now, the artists who made them, the spaces that show them and what&rsquo;s on next.</p>
+            <Eyebrow>{t("ex.eyebrow")}</Eyebrow>
+            <Heading level={1} size="display">{t("ex.title")}</Heading>
+            <p className="font-ui text-lead text-fg-2">{t("ex.lead")}</p>
           </div>
           <SearchField
             value={search}
             onChange={setSearch}
-            placeholder="Search works, artists, venues, events"
+            placeholder={t("ex.search")}
             className="h-12 max-w-[560px]"
           />
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Show">
-            {SECTIONS.map(s => <Chip key={s.value} selected={section === s.value} onClick={() => setSection(s.value)}>{s.label}</Chip>)}
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label={t("ex.show")}>
+            {SECTIONS.map(s => <Chip key={s} selected={section === s} onClick={() => setSection(s)}>{t(`ex.s_${s}` as MessageKey)}</Chip>)}
           </div>
         </div>
       </section>
@@ -147,15 +143,15 @@ export default function ExploreClient({ initial }: { initial: ExploreData }) {
       <main className={cn(publicWrap, "flex flex-col gap-14 py-10 lg:gap-16 lg:py-14")}>
         {nothing && (
           <EmptyState
-            title={q ? `Nothing matches “${search.trim()}”` : "Nothing here yet"}
-            description={q ? "Try a shorter word, an artist's name or a city." : "As artists add works and events, they show up here."}
+            title={q ? t("ex.no_match", { q: search.trim() }) : t("ex.empty")}
+            description={q ? t("ex.no_match_body") : t("ex.empty_body")}
           />
         )}
 
         {/* ── Works ── */}
         {show("works") && (loading || fWorks.length > 0) && (
           <section aria-labelledby="works-h">
-            <SectionHead eyebrow="Available now" title="Works" action={seeAll("works", "See all works")} />
+            <SectionHead eyebrow={t("ex.available")} title={t("ex.s_works")} action={seeAll("works", t("ex.all_works"))} />
             {loading ? (
               <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
                 {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="aspect-[4/5] rounded-card" />)}
@@ -171,7 +167,7 @@ export default function ExploreClient({ initial }: { initial: ExploreData }) {
                     <Mat src={aw.images?.[0]} alt={aw.title} className="aspect-[4/5] w-full" />
                     <div className="flex flex-1 flex-col gap-1 border-t-hair border-line px-4 py-3">
                       <span className="font-ui text-body font-semibold text-fg">{aw.title}</span>
-                      <span className="font-ui text-body-sm text-fg-3">{[aw.artist_name, aw.medium].filter(Boolean).join(" · ")}</span>
+                      <span className="font-ui text-body-sm text-fg-3">{[aw.artist_name, mediumText(aw.medium, locale)].filter(Boolean).join(" · ")}</span>
                       {aw.price ? <span className="mt-auto pt-1 font-ui text-body-sm font-semibold tabular-nums text-fg">{formatPrice(aw.price, aw.currency)}</span> : null}
                     </div>
                   </Link>
@@ -184,18 +180,18 @@ export default function ExploreClient({ initial }: { initial: ExploreData }) {
         {/* ── Artists ── */}
         {show("artists") && !loading && fArtists.length > 0 && (
           <section aria-labelledby="artists-h">
-            <SectionHead eyebrow="Studios" title="Artists" action={seeAll("artists", "See all artists")} />
+            <SectionHead eyebrow={t("ex.studios")} title={t("ex.s_artists")} action={seeAll("artists", t("ex.all_artists"))} />
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {fArtists.slice(0, limit(8)).map(a => (
                 <Link key={a.id} href={a.username ? `/${a.username}` : "/explore"}
                   className="flex flex-col overflow-hidden rounded-card border-hair border-line bg-surface transition-colors duration-fast hover:border-ink">
-                  <Mat src={a.cover_image} alt={`Work by ${a.full_name}`} className="aspect-[4/3] w-full" />
+                  <Mat src={a.cover_image} alt={t("ex.work_by", { name: a.full_name || "" })} className="aspect-[4/3] w-full" />
                   <div className="flex items-center gap-3 border-t-hair border-line px-4 py-3">
                     <Avatar name={a.full_name || "Artist"} src={a.avatar_url} size="sm" />
                     <div className="flex min-w-0 flex-col">
                       <span className="truncate font-ui text-body font-semibold text-fg">{a.full_name}</span>
                       <span className="truncate font-ui text-body-sm text-fg-3">
-                        {[a.location, a.artwork_count ? `${a.artwork_count} ${a.artwork_count === 1 ? "work" : "works"}` : null].filter(Boolean).join(" · ")}
+                        {[a.location, a.artwork_count ? tn("ex.works", a.artwork_count) : null].filter(Boolean).join(" · ")}
                       </span>
                     </div>
                   </div>
@@ -208,7 +204,7 @@ export default function ExploreClient({ initial }: { initial: ExploreData }) {
         {/* ── Venues ── */}
         {show("venues") && !loading && fVenues.length > 0 && (
           <section aria-labelledby="venues-h">
-            <SectionHead eyebrow="Spaces" title="Venues" action={seeAll("venues", "See all venues")} />
+            <SectionHead eyebrow={t("ex.spaces")} title={t("ex.s_venues")} action={seeAll("venues", t("ex.all_venues"))} />
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {fVenues.slice(0, limit(6)).map(v => (
                 <li key={v.id}>
@@ -230,7 +226,7 @@ export default function ExploreClient({ initial }: { initial: ExploreData }) {
         {/* ── Events ── */}
         {show("events") && !loading && fEvents.length > 0 && (
           <section aria-labelledby="events-h">
-            <SectionHead eyebrow="Coming up" title="Events" action={seeAll("events", "See all events")} />
+            <SectionHead eyebrow={t("ex.coming")} title={t("ex.s_events")} action={seeAll("events", t("ex.all_events"))} />
             <ul className="divide-y divide-line overflow-hidden rounded-card border-hair border-line bg-surface">
               {fEvents.slice(0, limit(5)).map(ev => <EventRow key={ev.id} ev={ev} />)}
             </ul>
@@ -240,10 +236,10 @@ export default function ExploreClient({ initial }: { initial: ExploreData }) {
         {/* ── Learn ── */}
         {show("learn") && !loading && (workshops.length > 0 || fResources.length > 0) && (
           <section aria-labelledby="learn-h" className="flex flex-col gap-8">
-            <SectionHead eyebrow="Education" title="Learn" action={seeAll("learn", "See all")} />
+            <SectionHead eyebrow={t("ex.education")} title={t("ex.s_learn")} action={seeAll("learn", t("ex.see_all"))} />
             {workshops.length > 0 && (
               <div className="flex flex-col gap-3">
-                <span className="font-ui text-label font-semibold text-fg">Workshops</span>
+                <span className="font-ui text-label font-semibold text-fg">{t("ex.workshops")}</span>
                 <ul className="divide-y divide-line overflow-hidden rounded-card border-hair border-line bg-surface">
                   {workshops.slice(0, limit(3)).map(ev => <EventRow key={ev.id} ev={ev} />)}
                 </ul>
@@ -251,7 +247,7 @@ export default function ExploreClient({ initial }: { initial: ExploreData }) {
             )}
             {fResources.length > 0 && (
               <div className="flex flex-col gap-3">
-                <span className="font-ui text-label font-semibold text-fg">Videos and reading</span>
+                <span className="font-ui text-label font-semibold text-fg">{t("ex.reading")}</span>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   {fResources.slice(0, limit(4)).map(r => {
                     const yt = r.type === "video" ? youtubeId(r.url) : null;
@@ -285,10 +281,10 @@ export default function ExploreClient({ initial }: { initial: ExploreData }) {
         <section className="bg-inverse text-on-inverse">
           <div className={cn(publicWrap, "flex flex-col items-start justify-between gap-6 py-12 md:flex-row md:items-center")}>
             <div className="flex max-w-[560px] flex-col gap-2">
-              <Heading level={2} size="h1" className="text-on-inverse">Make work? Run a space?</Heading>
-              <p className="font-ui text-body text-n-300">Put your works, shows and open calls here, next to everyone else in the scene.</p>
+              <Heading level={2} size="h1" className="text-on-inverse">{t("ex.join_title")}</Heading>
+              <p className="font-ui text-body text-n-300">{t("ex.join_body")}</p>
             </div>
-            <ButtonLink href="/register" variant="primary">Create your free account <ArrowRight size={16} aria-hidden /></ButtonLink>
+            <ButtonLink href="/register" variant="primary">{t("ex.join_cta")} <ArrowRight size={16} aria-hidden /></ButtonLink>
           </div>
         </section>
       )}

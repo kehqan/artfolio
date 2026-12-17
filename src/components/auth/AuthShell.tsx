@@ -1,13 +1,10 @@
+import { T } from "@/components/T";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { Heading } from "@/components/ui";
 
-const POINTS = [
-  "Every work, with its photos, size, price and history",
-  "A public page and storefront collectors can visit",
-  "Sales, collectors, contracts and shows in one place",
-];
+const POINTS = ["au.p1", "au.p2", "au.p3"] as const;
 
 /**
  * Frame for log in, sign up and password pages: a quiet story panel on the
@@ -35,19 +32,19 @@ export function AuthShell({
         {aside ?? (
           <div className="flex max-w-[440px] flex-col gap-6">
             <Heading level={2} size="display" className="text-fg">
-              Your studio, your shows, your sales.
+              <T k="au.story_title" />
             </Heading>
             <ul className="flex flex-col gap-3">
               {POINTS.map((p) => (
                 <li key={p} className="flex items-start gap-3 font-ui text-lead text-fg-2">
                   <span aria-hidden className="mt-2.5 h-2 w-2 shrink-0 rounded-full border-outline border-ink bg-mango" />
-                  {p}
+                  <T k={p} />
                 </li>
               ))}
             </ul>
           </div>
         )}
-        <p className="font-ui text-caption text-fg-3">For artists, venues and the people who love their work.</p>
+        <p className="font-ui text-caption text-fg-3"><T k="au.for" /></p>
       </aside>
 
       {/* Form */}
@@ -64,8 +61,8 @@ export function AuthShell({
             {footer && <div className="mt-6 font-ui text-body-sm text-fg-2">{footer}</div>}
           </div>
         </div>
-        <nav aria-label="Legal" className="flex flex-wrap gap-4 font-ui text-caption text-fg-3">
-          <Link href="/explore" className="hover:text-fg">Explore Artomango</Link>
+        <nav aria-label="Artomango" className="flex flex-wrap gap-4 font-ui text-caption text-fg-3">
+          <Link href="/explore" className="hover:text-fg"><T k="au.explore" /></Link>
         </nav>
       </main>
     </div>

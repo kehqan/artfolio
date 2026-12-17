@@ -9,17 +9,20 @@
 import { useState } from "react";
 import { Alert, Button, Field, Input, Modal } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
-
-const WORD = "DELETE";
+import { useT } from "@/lib/i18n";
 
 export function DeleteAccount({ big = false }: { big?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const { t } = useT();
+  // The word to type is in the reader's language; the English one always works too.
+  const WORD = t("da.word");
+  const ok = (v: string) => [WORD, "DELETE"].includes(v.trim().toLocaleUpperCase("cs"));
 
   async function remove() {
-    if (busy || typed.trim().toUpperCase() !== WORD) return;
+    if (busy || !ok(typed)) return;
     setBusy(true); setError("");
     const sb = createClient();
     try {
@@ -42,10 +45,10 @@ export function DeleteAccount({ big = false }: { big?: boolean } = {}) {
       const msg = (e as { message?: string; code?: string })?.message || "";
       setBusy(false);
       setError(msg === "not_ready" || (e as { code?: string })?.code === "PGRST202"
-        ? "Deleting accounts isn't switched on yet. Write to us from the report page and we'll do it within a few days."
+        ? t("da.not_ready")
         : /admin/i.test(msg) ? msg
-        : /fetch|network/i.test(msg) ? "No connection. Check your signal and try again. Nothing is lost by trying again."
-        : "That didn't work. Please try again in a minute.");
+        : /fetch|network/i.test(msg) ? t("da.no_net")
+        : t("da.failed"));
     }
   }
 
@@ -55,23 +58,22 @@ export function DeleteAccount({ big = false }: { big?: boolean } = {}) {
         className={big
           ? "am-press h-14 w-full rounded-control border-outline border-bad bg-bad-well font-ui text-control font-bold text-bad"
           : "self-start font-ui text-body-sm font-semibold text-bad underline decoration-transparent underline-offset-4 hover:decoration-current"}>
-        Delete my account
+        {t("da.button")}
       </button>
-      <Modal open={open} onClose={() => !busy && setOpen(false)} title="Delete your account?"
-        description="This can't be undone."
+      <Modal open={open} onClose={() => !busy && setOpen(false)} title={t("da.title")}
+        description={t("da.cant_undo")}
         footer={<>
-          <Button variant="secondary" onClick={() => setOpen(false)} disabled={busy}>Keep my account</Button>
-          <Button variant="danger" onClick={remove} disabled={busy || typed.trim().toUpperCase() !== WORD}>
-            {busy ? "Deleting…" : "Delete for good"}
+          <Button variant="secondary" onClick={() => setOpen(false)} disabled={busy}>{t("da.keep")}</Button>
+          <Button variant="danger" onClick={remove} disabled={busy || !ok(typed)}>
+            {busy ? t("da.deleting") : t("da.delete")}
           </Button>
         </>}>
         <div className="flex flex-col gap-4">
           <p className="font-ui text-body-sm text-fg-2">
-            Your works, photos, public page, posts, messages, deals, sales and planner are removed.
-            Agreements that both sides signed stay with the other person, as their record of the deal.
+            {t("da.body")}
           </p>
           {error && <Alert tone="bad">{error}</Alert>}
-          <Field label={`Type ${WORD} to confirm`}>
+          <Field label={t("da.type", { word: WORD })}>
             {(p) => <Input {...p} value={typed} onChange={e => setTyped(e.target.value)} autoCapitalize="characters" autoComplete="off" />}
           </Field>
         </div>

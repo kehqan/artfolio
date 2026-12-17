@@ -1,5 +1,6 @@
 // "Where can my work go?" helpers, shared by Home, the Looking for art page,
 // the offer sheet and the public "Art available near you" page.
+import { formatSize } from "@/lib/format";
 import { formatPrice } from "@/lib/artwork-stage";
 
 export type WallTerms = "sale" | "loan" | "either";
@@ -100,9 +101,9 @@ export function needText(missing: string[], t: (k: "need.photo" | "need.size" | 
   return new Intl.ListFormat(locale === "cs" ? "cs-CZ" : "en-GB", { type: "conjunction" }).format(words);
 }
 
-export function sizeLine(a: PlaceArtwork): string | null {
+export function sizeLine(a: PlaceArtwork, locale: "cs" | "en" = "cs"): string | null {
   if (!a.width_cm || !a.height_cm) return null;
-  return `${Number(a.width_cm)} × ${Number(a.height_cm)} cm`;
+  return formatSize(a.width_cm, a.height_cm, null, locale);
 }
 
 /** "80 × 60 cm · Oil · €1,800" or "… · Available to lend". */

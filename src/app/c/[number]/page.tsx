@@ -8,7 +8,7 @@ import { ShieldCheck, ShieldX } from "lucide-react";
 import { publicClient } from "@/lib/supabase/public";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { QrCode } from "@/components/labels/QrCode";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatSize } from "@/lib/format";
 import { PrintButton } from "./PrintButton";
 
 export const revalidate = 60;
@@ -33,7 +33,7 @@ export async function generateMetadata(props: { params: Promise<{ number: string
   return { title: c ? `Certificate ${c.number} · ${c.title}` : "Certificate", robots: { index: false } };
 }
 
-const size = (c: Cert) => (c.width_cm && c.height_cm ? `${Number(c.height_cm)} × ${Number(c.width_cm)} cm` : null);
+const size = (c: Cert) => (c.width_cm && c.height_cm ? formatSize(c.width_cm, c.height_cm, null, "cs") : null);
 
 function Field({ cs, en, value }: { cs: string; en: string; value: string | null | undefined }) {
   if (!value) return null;

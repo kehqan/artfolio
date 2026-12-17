@@ -8,6 +8,7 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import { cn, withBase } from "./cn";
+import { LocalDateInput } from "./LocalDateInput";
 
 const control =
   "rounded-control border-hair border-line-strong bg-surface font-ui text-control text-fg " +
@@ -24,6 +25,9 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   { className, ...props },
   ref,
 ) {
+  if (props.type === "date" || props.type === "time") {
+    return <LocalDateInput ref={ref} className={cn(control, withBase("w-full h-10 px-3", className))} {...props} />;
+  }
   return <input ref={ref} className={cn(control, withBase("w-full h-10 px-3", className))} {...props} />;
 });
 

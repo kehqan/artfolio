@@ -1,6 +1,7 @@
 "use client";
 // One agreement: the terms on the left, who signed and the key dates on
 // the right. Signing itself is recorded by the database.
+import { mediumText } from "@/lib/medium";
 import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -8,28 +9,30 @@ import { ArrowLeft, Calendar, Check, CheckCircle2, ChevronRight, Clock, Copy, Im
 import { createClient } from "@/lib/supabase/client";
 import { Alert, Avatar, Badge, Button, ButtonLink, Card, EmptyState, Input, Modal, Skeleton, cn } from "@/components/ui";
 import type { BadgeTone } from "@/components/ui";
-import { formatPrice } from "@/components/public/PublicChrome";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { track } from "@/lib/analytics";
+import { useT, type Locale } from "@/lib/i18n";
+import type { MessageKey } from "@/i18n/en";
+import { formatDate, formatMoney, formatTime } from "@/lib/format";
 
-const TYPE_LABEL: Record<string, string> = {
-  exhibition: "Exhibition agreement", collaboration: "Collaboration agreement", commission: "Commission agreement", general: "General agreement",
+const TYPE_LABEL: Record<string, MessageKey> = {
+  exhibition: "ctr.type_exhibition", collaboration: "ctr.type_collaboration", commission: "ctr.type_commission", general: "ctr.type_general",
 };
-const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
-  draft: { label: "Draft", tone: "neutral" },
-  sent: { label: "Waiting for signature", tone: "warn" },
-  partially_signed: { label: "Partly signed", tone: "info" },
-  signed: { label: "Signed", tone: "ok" },
-  cancelled: { label: "Cancelled", tone: "neutral" },
-  expired: { label: "Expired", tone: "neutral" },
+const STATUS: Record<string, { label: MessageKey; tone: BadgeTone }> = {
+  draft: { label: "ctr.st_draft", tone: "neutral" },
+  sent: { label: "ctr.st_sent", tone: "warn" },
+  partially_signed: { label: "ctr.st_partially_signed", tone: "info" },
+  signed: { label: "ctr.st_signed", tone: "ok" },
+  cancelled: { label: "ctr.st_cancelled", tone: "neutral" },
+  expired: { label: "ctr.st_expired", tone: "neutral" },
 };
-const TRANSPORT: Record<string, string> = { artist: "The artist", venue: "The venue", shared: "Shared, cost split" };
-const IP: Record<string, string> = { "50/50": "Both, equally", initiator: "The person who wrote it", counterparty: "The other side", custom: "See extra terms" };
-const DELIVERY: Record<string, string> = { pickup: "Picked up in person", shipping: "Shipped by the artist", digital: "Digital", venue: "Collected by the venue" };
+const TRANSPORT: Record<string, MessageKey> = { artist: "ctr.tr_artist", venue: "ctr.tr_venue", shared: "ctr.tr_shared" };
+const IP: Record<string, MessageKey> = { "50/50": "ctr.ip_5050", initiator: "ctr.ip_initiator", counterparty: "ctr.ip_counterparty", custom: "ctr.ip_custom" };
+const DELIVERY: Record<string, MessageKey> = { pickup: "ctr.dl_pickup", shipping: "ctr.dl_shipping", digital: "ctr.dl_digital", venue: "ctr.dl_venue" };
+const ROLE: Record<string, MessageKey> = { artist: "ctr.role_artist", venue: "ctr.role_venue", gallery: "ctr.role_venue", curator: "ctr.role_curator", collector: "ctr.role_collector" };
 
-const day = (d?: string | null) => d ? new Date(d.length === 10 ? d + "T12:00:00" : d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : null;
-const stamp = (d?: string | null) => d ? new Date(d).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
-const roleWord = (r?: string | null) => r === "gallery" ? "venue" : r || "";
+const day = (d: string | null | undefined, l: Locale) => d ? formatDate(d.length === 10 ? d : new Date(d), l) : null;
+const stamp = (d: string | null | undefined, l: Locale) => d ? `${formatDate(new Date(d), l)} ${formatTime(d, l)}` : "";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -42,8 +45,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 /** A label and value; rows with nothing in them aren't shown. */
 function Terms({ rows }: { rows: [string, React.ReactNode][] }) {
+  const { t } = useT();
   const shown = rows.filter(([, v]) => v !== null && v !== undefined && v !== "");
-  if (!shown.length) return <p className="font-ui text-body-sm text-fg-3">Nothing filled in.</p>;
+  if (!shown.length) return <p className="font-ui text-body-sm text-fg-3">{t("ctr.nothing")}</p>;
   return (
     <dl className="divide-y divide-line">
       {shown.map(([k, v]) => (
@@ -62,40 +66,41 @@ function SignBlock({ name, role, signed, signedAt, signature, canSign, sigName, 
   sigName: string; onSigChange: (v: string) => void; onSign: () => void; signing: boolean;
 }) {
   const [agreed, setAgreed] = useState(false);
+  const { t, locale } = useT();
   return (
     <div className={cn("flex flex-col gap-3 rounded-control border-hair p-4", signed ? "border-ok bg-ok-well" : "border-line bg-surface")}>
       <div className="flex items-start justify-between gap-3">
         <span className="flex min-w-0 flex-col">
           <span className="truncate font-ui text-label font-semibold text-fg">{name}</span>
-          <span className="font-ui text-caption capitalize text-fg-3">{roleWord(role)}</span>
+          <span className="font-ui text-caption text-fg-3">{ROLE[role] ? t(ROLE[role]) : role}</span>
         </span>
         {signed
-          ? <Badge tone="ok"><CheckCircle2 size={12} aria-hidden /> Signed</Badge>
-          : <Badge tone="neutral"><Clock size={12} aria-hidden /> Not yet</Badge>}
+          ? <Badge tone="ok"><CheckCircle2 size={12} aria-hidden /> {t("ctr.signed")}</Badge>
+          : <Badge tone="neutral"><Clock size={12} aria-hidden /> {t("ctr.not_yet")}</Badge>}
       </div>
       {signed ? (
         <div>
           <p className="font-serif text-h3 italic text-fg">{signature}</p>
-          <p className="font-ui text-caption text-fg-3">{stamp(signedAt)}</p>
+          <p className="font-ui text-caption text-fg-3">{stamp(signedAt, locale)}</p>
         </div>
       ) : canSign ? (
         <>
           <label className="flex flex-col gap-1.5">
-            <span className="font-ui text-label font-semibold text-fg">Type your full name to sign</span>
-            <Input value={sigName} onChange={e => onSigChange(e.target.value)} placeholder="Your full name" className="font-serif italic" />
+            <span className="font-ui text-label font-semibold text-fg">{t("ctr.type_name")}</span>
+            <Input value={sigName} onChange={e => onSigChange(e.target.value)} placeholder={t("ctr.your_name")} className="font-serif italic" />
           </label>
           <label className="flex cursor-pointer items-start gap-2.5">
             <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-ink" />
             <span className="font-ui text-body-sm text-fg-2">
-              I&apos;ve read all the terms and agree to them. I understand my typed name is a legally binding digital signature.
+              {t("ctr.agree")}
             </span>
           </label>
           <Button variant="primary" onClick={onSign} disabled={!sigName.trim() || !agreed || signing}>
-            <Check size={15} aria-hidden /> {signing ? "Signing…" : "Sign"}
+            <Check size={15} aria-hidden /> {signing ? t("ctr.signing") : t("ctr.sign")}
           </Button>
         </>
       ) : (
-        <p className="font-ui text-body-sm text-fg-3">Waiting for them to sign.</p>
+        <p className="font-ui text-body-sm text-fg-3">{t("ctr.waiting_them")}</p>
       )}
     </div>
   );
@@ -104,19 +109,20 @@ function SignBlock({ name, role, signed, signedAt, signature, canSign, sigName, 
 function SigningRecord({ signatures, termsHash }: { signatures: any[]; termsHash: string }) {
   if (!termsHash && signatures.length === 0) return null;
   const mismatch = signatures.some(s => termsHash && s.terms_hash !== termsHash);
+  const { t, locale } = useT();
   return (
     <details className="rounded-control border-hair border-line bg-sunken px-3 py-2.5">
-      <summary className="cursor-pointer font-ui text-label font-semibold text-fg">Signing record</summary>
+      <summary className="cursor-pointer font-ui text-label font-semibold text-fg">{t("ctr.record")}</summary>
       <div className="mt-2 flex flex-col gap-1.5 font-ui text-caption text-fg-2">
         {signatures.map(sig => (
           <p key={sig.party}>
             <span className="font-semibold text-fg">{sig.signer_name}</span>
-            {sig.signer_email ? ` (${sig.signer_email})` : ""} signed {stamp(sig.signed_at)}, {sig.signed_via === "account" ? "from their Artomango account" : "with the signing link"}
+            {sig.signer_email ? ` (${sig.signer_email})` : ""} {t("ctr.rec_line", { when: stamp(sig.signed_at, locale), how: sig.signed_via === "account" ? t("ctr.rec_account") : t("ctr.rec_link") })}
             {sig.ip_address ? `, IP ${sig.ip_address}` : ""}.
           </p>
         ))}
-        {termsHash && <p className="break-all">Terms fingerprint (SHA-256): <code>{termsHash}</code></p>}
-        {mismatch && <p className="font-semibold text-bad">The terms no longer match what was signed.</p>}
+        {termsHash && <p className="break-all">{t("ctr.fingerprint")} <code>{termsHash}</code></p>}
+        {mismatch && <p className="font-semibold text-bad">{t("ctr.mismatch")}</p>}
       </div>
     </details>
   );
@@ -138,6 +144,7 @@ export default function ContractDetailPage() {
   const { toast, celebrate } = useJourney();
   const [signatures, setSignatures] = useState<any[]>([]);
   const [termsHash, setTermsHash] = useState("");
+  const { t, locale } = useT();
 
   useEffect(() => { load(); }, [id]);
 
@@ -161,7 +168,7 @@ export default function ContractDetailPage() {
 
     if (c) {
       const { data: ca } = await sb.from("contract_artworks")
-        .select("artwork_id, notes, artworks(id,title,images,medium,price,status)")
+        .select("artwork_id, notes, artworks(id,title,images,medium,price,currency,status)")
         .eq("contract_id", id);
       setArtworks((ca || []).map((r: any) => ({ ...r.artworks, notes: r.notes })));
     }
@@ -192,8 +199,8 @@ export default function ContractDetailPage() {
       if (!signedNow) {
         setSigning(false);
         setSignError(/fetch|network/i.test(error?.message || "")
-          ? "No connection. Check your signal and tap Sign again. You won't sign twice."
-          : "Your signature couldn't be saved. Please reload and try again.");
+          ? t("ctr.err_net")
+          : t("ctr.err_save"));
         return;
       }
     }
@@ -206,20 +213,20 @@ export default function ContractDetailPage() {
     if (after?.executed_at || after?.status === "signed") {
       // Next step after a deal: print the wall labels (lib/labels).
       const { data: deal } = await sb.from("deals").select("id").eq("contract_id", id).maybeSingle();
-      const labels = deal ? { label: "Print the wall labels", href: `/dashboard/labels/make?deal=${(deal as { id: string }).id}` } : null;
-      const planner = { label: "See your Planner", href: "/dashboard/tasks?view=month" };
+      const labels = deal ? { label: t("ctr.print_labels"), href: `/dashboard/labels/make?deal=${(deal as { id: string }).id}` } : null;
+      const planner = { label: t("ctr.see_calendar"), href: "/dashboard/calendar" };
       const shown = await celebrate("first_signed", {
-        title: "It's a deal",
+        title: t("ctr.deal_title"),
         body: labels
-          ? "You've both signed. Next, print a label for each work: its QR code opens the piece's page, and you'll see every scan. The dates are in your Planner."
-          : "You've both signed. The hanging and taking-down dates are in your Planner, and the works' passports show the show.",
+          ? t("ctr.deal_body_labels")
+          : t("ctr.deal_body"),
         image: artworks[0]?.images?.[0] || null,
         primary: labels || planner,
         secondary: labels ? planner : undefined,
       }, (signedBefore ?? 0) <= 1);
-      if (!shown) toast({ title: "Signed by both. It's a deal.", body: labels ? "Next: print the wall labels, so people can scan and find the work." : "The key dates are in your Planner.", action: labels || { label: "Open Planner", href: "/dashboard/tasks?view=month" } });
+      if (!shown) toast({ title: t("ctr.both_toast"), body: labels ? t("ctr.both_toast_labels") : t("ctr.both_toast_dates"), action: labels || { label: t("ctr.open_calendar"), href: "/dashboard/calendar" } });
     } else {
-      toast({ title: "Signed", body: `Waiting for ${other || "the other side"} to sign. We'll tell you the moment it's done.` });
+      toast({ title: t("ctr.signed"), body: t("ctr.signed_toast_body", { who: other || t("ctr.other_side") }) });
     }
   }
 
@@ -251,8 +258,8 @@ export default function ContractDetailPage() {
   );
 
   if (!contract) return (
-    <EmptyState title="Agreement not found" description="It may have been removed, or it isn't shared with you."
-      action={<ButtonLink href="/dashboard/contracts" variant="secondary"><ArrowLeft size={15} aria-hidden /> Back to papers</ButtonLink>} />
+    <EmptyState title={t("ctr.not_found")} description={t("ctr.not_found_body")}
+      action={<ButtonLink href="/dashboard/contracts" variant="secondary"><ArrowLeft size={15} aria-hidden /> {t("ctr.back")}</ButtonLink>} />
   );
 
   const c = contract;
@@ -265,80 +272,80 @@ export default function ContractDetailPage() {
   const isDraft = c.status === "draft";
   const isCancelled = c.status === "cancelled";
   const needsMe = !isDraft && !isCancelled && !executed && (isInitiator ? !iSigned : !theySigned);
-  const eur = (v: any) => v != null && v !== "" ? formatPrice(Number(v), "EUR") : null;
+  const money = (v: any) => v != null && v !== "" ? formatMoney(Number(v), "CZK") : null;
 
   const dates = ([
-    ["Starts", c.start_date], ["Hanging", c.installation_date], ["Opening", c.opening_event_date],
-    ["Deposit due", c.deposit_due_date], ["Rest due", c.final_payment_date], ["Ends", c.end_date],
-    ["Taking down", c.deinstallation_date], ["Unsold works back by", c.unsold_return_by],
+    [t("ctr.d_starts"), c.start_date], [t("ctr.d_hanging"), c.installation_date], [t("ctr.d_opening"), c.opening_event_date],
+    [t("ctr.d_deposit_due"), c.deposit_due_date], [t("ctr.d_rest_due"), c.final_payment_date], [t("ctr.d_ends"), c.end_date],
+    [t("ctr.d_taking_down"), c.deinstallation_date], [t("ctr.d_back_by"), c.unsold_return_by],
   ] as [string, string | null][]).filter(([, d]) => d).sort((a, b) => (a[1] || "").localeCompare(b[1] || ""));
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
-          <ButtonLink href="/dashboard/contracts" variant="ghost" size="sm" aria-label="Back to papers" className="mt-1"><ArrowLeft size={16} aria-hidden /></ButtonLink>
+          <ButtonLink href="/dashboard/contracts" variant="ghost" size="sm" aria-label={t("ctr.back")} className="mt-1"><ArrowLeft size={16} aria-hidden /></ButtonLink>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={st.tone}>{st.label}</Badge>
-              <span className="font-ui text-caption text-fg-3">{TYPE_LABEL[c.contract_type] || "Agreement"}</span>
+              <Badge tone={st.tone}>{t(st.label)}</Badge>
+              <span className="font-ui text-caption text-fg-3">{t(TYPE_LABEL[c.contract_type] || "ctr.type_any")}</span>
               {c.reference_number && <span className="font-mono text-caption text-fg-3">{c.reference_number}</span>}
             </div>
             <h1 className="mt-1 font-display text-h2 text-fg">{c.title}</h1>
           </div>
         </div>
         {!executed && !isCancelled && isInitiator && (
-          <Button variant="ghost" onClick={() => setConfirmCancel(true)} className="shrink-0"><XCircle size={15} aria-hidden /> Cancel agreement</Button>
+          <Button variant="ghost" onClick={() => setConfirmCancel(true)} className="shrink-0"><XCircle size={15} aria-hidden /> {t("ctr.cancel")}</Button>
         )}
       </div>
 
       {executed && (
-        <Alert tone="ok">Signed by both of you on {day(c.executed_at)}. The key dates are in your planner.</Alert>
+        <Alert tone="ok">{t("ctr.signed_both_on", { date: day(c.executed_at, locale) || "" })}</Alert>
       )}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-6">
-          <Section title="The basics">
+          <Section title={t("ctr.s_basics")}>
             {c.description && <div className="mb-3"><Prose>{c.description}</Prose></div>}
-            <Terms rows={[["Starts", day(c.start_date)], ["Ends", day(c.end_date)], ["Venue or place", c.venue_name], ["Address", c.venue_address]]} />
+            <Terms rows={[[t("ctr.d_starts"), day(c.start_date, locale)], [t("ctr.d_ends"), day(c.end_date, locale)], [t("ctr.venue_place"), c.venue_name], [t("ctr.address"), c.venue_address]]} />
           </Section>
 
           {c.contract_type === "exhibition" && (
-            <Section title="The show">
+            <Section title={t("ctr.s_show")}>
               <Terms rows={[
-                ["Venue's commission", c.commission_pct != null ? `${c.commission_pct}%` : null],
-                ["Transport", TRANSPORT[c.transport_by] || c.transport_by],
-                ["Insurance", c.artwork_insurance ? `The venue insures the works${c.insurance_value ? `, ${eur(c.insurance_value)}` : ""}` : "Not included"],
-                ["Hanging", day(c.installation_date)], ["Opening", day(c.opening_event_date)],
-                ["Taking down", day(c.deinstallation_date)], ["Unsold works back by", day(c.unsold_return_by)],
+                [t("ctr.venue_share"), c.commission_pct != null ? `${c.commission_pct} %` : null],
+                [t("ctr.transport"), TRANSPORT[c.transport_by] ? t(TRANSPORT[c.transport_by]) : c.transport_by],
+                [t("ctr.insurance"), c.artwork_insurance ? `${t("ctr.insured")}${c.insurance_value ? `, ${money(c.insurance_value)}` : ""}` : t("ctr.not_included")],
+                [t("ctr.d_hanging"), day(c.installation_date, locale)], [t("ctr.d_opening"), day(c.opening_event_date, locale)],
+                [t("ctr.d_taking_down"), day(c.deinstallation_date, locale)], [t("ctr.d_back_by"), day(c.unsold_return_by, locale)],
               ]} />
             </Section>
           )}
 
           {c.contract_type === "collaboration" && (
-            <Section title="Working together">
-              <Terms rows={[["Who owns the work", IP[c.ip_split] || c.ip_split], ["How money is split", c.revenue_split], ["Credit line", c.credit_line]]} />
-              {c.deliverables && <div className="mt-3 border-t-hair border-line pt-3"><p className="mb-1 font-ui text-label font-semibold text-fg">Who delivers what</p><Prose>{c.deliverables}</Prose></div>}
+            <Section title={t("ctr.s_together")}>
+              <Terms rows={[[t("ctr.who_owns"), IP[c.ip_split] ? t(IP[c.ip_split]) : c.ip_split], [t("ctr.money_split"), c.revenue_split], [t("ctr.credit"), c.credit_line]]} />
+              {c.deliverables && <div className="mt-3 border-t-hair border-line pt-3"><p className="mb-1 font-ui text-label font-semibold text-fg">{t("ctr.who_delivers")}</p><Prose>{c.deliverables}</Prose></div>}
             </Section>
           )}
 
           {c.contract_type === "commission" && (
-            <Section title="The commission">
+            <Section title={t("ctr.s_commission")}>
               <Terms rows={[
-                ["Fee", eur(c.commission_fee)],
-                ["Deposit", c.deposit_pct != null ? `${c.deposit_pct}%${c.commission_fee ? `, ${eur(Math.round(c.commission_fee * c.deposit_pct / 100))}` : ""}` : null],
-                ["Deposit due", day(c.deposit_due_date)], ["Rest due", day(c.final_payment_date)],
-                ["Rounds of changes", c.revision_rounds], ["Delivery", DELIVERY[c.delivery_method] || c.delivery_method],
+                [t("ctr.fee"), money(c.commission_fee)],
+                [t("ctr.deposit"), c.deposit_pct != null ? `${c.deposit_pct} %${c.commission_fee ? `, ${money(Math.round(c.commission_fee * c.deposit_pct / 100))}` : ""}` : null],
+                [t("ctr.d_deposit_due"), day(c.deposit_due_date, locale)], [t("ctr.d_rest_due"), day(c.final_payment_date, locale)],
+                [t("ctr.rounds"), c.revision_rounds], [t("ctr.delivery"), DELIVERY[c.delivery_method] ? t(DELIVERY[c.delivery_method]) : c.delivery_method],
               ]} />
-              {c.artwork_specs && <div className="mt-3 border-t-hair border-line pt-3"><p className="mb-1 font-ui text-label font-semibold text-fg">The work</p><Prose>{c.artwork_specs}</Prose></div>}
+              {c.artwork_specs && <div className="mt-3 border-t-hair border-line pt-3"><p className="mb-1 font-ui text-label font-semibold text-fg">{t("ctr.the_work")}</p><Prose>{c.artwork_specs}</Prose></div>}
             </Section>
           )}
 
-          {c.contract_type === "general" && c.agreed_terms && <Section title="What you agreed"><Prose>{c.agreed_terms}</Prose></Section>}
-          {c.special_conditions && <Section title="Extra terms"><Prose>{c.special_conditions}</Prose></Section>}
+          {c.contract_type === "general" && c.agreed_terms && <Section title={t("ctr.s_agreed")}><Prose>{c.agreed_terms}</Prose></Section>}
+          {c.special_conditions && <Section title={t("ctr.s_extra")}><Prose>{c.special_conditions}</Prose></Section>}
 
           {artworks.length > 0 && (
-            <Section title={`Works (${artworks.length})`}>
+            <Section title={t("ctr.s_works", { n: artworks.length })}>
               <ul className="flex flex-col gap-2">
                 {artworks.map((aw: any) => {
                   const img = Array.isArray(aw.images) ? aw.images[0] : null;
@@ -351,9 +358,9 @@ export default function ContractDetailPage() {
                         </span>
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="truncate font-ui text-label font-semibold text-fg">{aw.title}</span>
-                          <span className="truncate font-ui text-caption text-fg-3">{[aw.medium, aw.price ? formatPrice(Number(aw.price), "EUR") : null].filter(Boolean).join(" · ") || "No details"}</span>
+                          <span className="truncate font-ui text-caption text-fg-3">{[mediumText(aw.medium, locale), aw.price ? formatMoney(aw.price, aw.currency) : null].filter(Boolean).join(" · ") || t("ctr.no_details")}</span>
                         </span>
-                        {executed && <Badge tone="ok"><Shield size={11} aria-hidden /> In passport</Badge>}
+                        {executed && <Badge tone="ok"><Shield size={11} aria-hidden /> {t("ctr.in_passport")}</Badge>}
                         <ChevronRight size={15} aria-hidden className="shrink-0 text-fg-3" />
                       </Link>
                     </li>
@@ -366,7 +373,7 @@ export default function ContractDetailPage() {
 
         {/* On a phone, put signing first when it's waiting on you. */}
         <div className={cn("flex flex-col gap-6", needsMe && "order-first lg:order-none")}>
-          <Section title="Between">
+          <Section title={t("ctr.s_between")}>
             <ul className="flex flex-col gap-2">
               {[
                 { name: c.initiator_name, role: c.initiator_role, done: iSigned, you: isInitiator, ext: false },
@@ -375,18 +382,18 @@ export default function ContractDetailPage() {
                 <li key={i} className="flex items-center gap-3 rounded-control border-hair border-line px-3 py-2.5">
                   <Avatar name={p.name || "?"} size="sm" />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate font-ui text-label font-semibold text-fg">{p.name}{p.you ? " (you)" : ""}</span>
-                    <span className="truncate font-ui text-caption capitalize text-fg-3">{roleWord(p.role)}{p.ext ? " · not on Artomango" : ""}</span>
+                    <span className="truncate font-ui text-label font-semibold text-fg">{p.name}{p.you ? ` ${t("ctr.you")}` : ""}</span>
+                    <span className="truncate font-ui text-caption text-fg-3">{ROLE[p.role] ? t(ROLE[p.role]) : p.role}{p.ext ? ` · ${t("ctr.not_on")}` : ""}</span>
                   </span>
-                  {p.done && <CheckCircle2 size={17} aria-label="Signed" className="shrink-0 text-ok" />}
+                  {p.done && <CheckCircle2 size={17} aria-label={t("ctr.signed")} className="shrink-0 text-ok" />}
                 </li>
               ))}
             </ul>
             {isExternal && isInitiator && !executed && !isCancelled && !isDraft && (
               <div className="mt-3 flex flex-col gap-2 rounded-control bg-sunken p-3">
-                <p className="font-ui text-body-sm text-fg-2">{c.counterparty_email ? <>We emailed the signing link to {c.counterparty_email}. You can also send it yourself.</> : <>{c.counterparty_name} isn&apos;t on Artomango. Send them this link to read and sign.</>}</p>
+                <p className="font-ui text-body-sm text-fg-2">{c.counterparty_email ? t("ctr.emailed", { email: c.counterparty_email }) : t("ctr.send_link", { name: c.counterparty_name })}</p>
                 <Button variant="secondary" size="sm" onClick={copySigningLink} aria-live="polite">
-                  {copied ? <><Check size={14} aria-hidden /> Copied</> : <><Copy size={14} aria-hidden /> Copy signing link</>}
+                  {copied ? <><Check size={14} aria-hidden /> {t("ctr.copied")}</> : <><Copy size={14} aria-hidden /> {t("ctr.copy_link")}</>}
                 </Button>
               </div>
             )}
@@ -394,15 +401,15 @@ export default function ContractDetailPage() {
 
           {isDraft && isInitiator && (
             <Card padding="lg">
-              <p className="mb-3 font-ui text-body-sm text-fg-2">This is a draft. When it&apos;s ready, send it to {c.counterparty_name} to sign.</p>
+              <p className="mb-3 font-ui text-body-sm text-fg-2">{t("ctr.draft_note", { name: c.counterparty_name })}</p>
               <Button variant="primary" onClick={sendDraft} disabled={sendingDraft} className="w-full">
-                <Send size={15} aria-hidden /> {sendingDraft ? "Sending…" : "Send for signature"}
+                <Send size={15} aria-hidden /> {sendingDraft ? t("ctr.sending") : t("ctr.send")}
               </Button>
             </Card>
           )}
 
           {!isCancelled && !isDraft && (
-            <Section title="Signatures">
+            <Section title={t("ctr.s_signatures")}>
               <div className="flex flex-col gap-3">
                 <SignBlock name={c.initiator_name} role={c.initiator_role} signed={iSigned} signedAt={c.initiator_signed_at}
                   signature={c.initiator_signature} canSign={isInitiator && !iSigned}
@@ -416,13 +423,13 @@ export default function ContractDetailPage() {
             </Section>
           )}
 
-          <Section title="Key dates">
-            {dates.length === 0 ? <p className="font-ui text-body-sm text-fg-3">No dates set.</p> : (
+          <Section title={t("ctr.s_dates")}>
+            {dates.length === 0 ? <p className="font-ui text-body-sm text-fg-3">{t("ctr.no_dates")}</p> : (
               <ul className="divide-y divide-line">
                 {dates.map(([label, d]) => (
                   <li key={label} className="flex items-center justify-between gap-3 py-2">
                     <span className="flex items-center gap-2 font-ui text-body-sm text-fg-2"><Calendar size={14} aria-hidden className="text-fg-3" /> {label}</span>
-                    <span className="font-ui text-body-sm font-semibold tabular-nums text-fg">{day(d)}</span>
+                    <span className="font-ui text-body-sm font-semibold tabular-nums text-fg">{day(d, locale)}</span>
                   </li>
                 ))}
               </ul>
@@ -431,12 +438,12 @@ export default function ContractDetailPage() {
         </div>
       </div>
 
-      <Modal open={confirmCancel} onClose={() => setConfirmCancel(false)} size="sm" title="Cancel this agreement?"
+      <Modal open={confirmCancel} onClose={() => setConfirmCancel(false)} size="sm" title={t("ctr.cancel_q")}
         footer={<>
-          <Button variant="ghost" onClick={() => setConfirmCancel(false)}>Keep it</Button>
-          <Button variant="danger" onClick={handleCancel} disabled={cancelling}>{cancelling ? "Cancelling…" : "Cancel agreement"}</Button>
+          <Button variant="ghost" onClick={() => setConfirmCancel(false)}>{t("ctr.keep")}</Button>
+          <Button variant="danger" onClick={handleCancel} disabled={cancelling}>{cancelling ? t("ctr.cancelling") : t("ctr.cancel")}</Button>
         </>}>
-        <p className="font-ui text-body text-fg-2">It stays in your papers marked as cancelled, and no one can sign it any more.</p>
+        <p className="font-ui text-body text-fg-2">{t("ctr.cancel_body")}</p>
       </Modal>
     </div>
   );

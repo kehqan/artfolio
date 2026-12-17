@@ -2,12 +2,14 @@
 // The "Turn off these emails" link in every email lands here. It asks before
 // turning anything off, because some mail apps open links on their own.
 // Two choices: only the news (places looking for art), or every email.
+import { useT } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert, Button } from "@/components/ui";
 import { AuthLink, AuthShell } from "@/components/auth/AuthShell";
 
 export default function EmailOffPage() {
+  const { t } = useT();
   const [token, setToken] = useState<string | null>(null);
   const [state, setState] = useState<"ask" | "busy" | "news" | "all" | "bad">("ask");
 
@@ -24,34 +26,34 @@ export default function EmailOffPage() {
     setState(!error && data ? what : "bad");
   }
 
-  const footer = <AuthLink href="/dashboard/profile">Email settings in your profile</AuthLink>;
+  const footer = <AuthLink href="/dashboard/profile">{t("eo.settings")}</AuthLink>;
 
   if (state === "news") return (
-    <AuthShell title="No more news emails" footer={footer}>
-      <Alert tone="ok">You won&rsquo;t hear about places near you looking for art. Offers, agreements and messages still come by email.</Alert>
+    <AuthShell title={t("eo.news_off")} footer={footer}>
+      <Alert tone="ok">{t("eo.news_off_body")}</Alert>
     </AuthShell>
   );
 
   if (state === "all") return (
-    <AuthShell title="Emails are off" footer={footer}>
-      <Alert tone="ok">You won&rsquo;t get emails from Artomango anymore. Offers, agreements and messages still show up in the app.</Alert>
+    <AuthShell title={t("eo.all_off")} footer={footer}>
+      <Alert tone="ok">{t("eo.all_off_body")}</Alert>
     </AuthShell>
   );
 
   if (state === "bad") return (
-    <AuthShell title="That link didn't work" footer={footer}>
-      <Alert tone="bad">It may be old or incomplete. Sign in and switch emails off in your profile instead.</Alert>
+    <AuthShell title={t("eo.bad")} footer={footer}>
+      <Alert tone="bad">{t("eo.bad_body")}</Alert>
     </AuthShell>
   );
 
   return (
-    <AuthShell title="Fewer emails?" description="Pick what to stop. Everything still shows up in the app." footer={footer}>
+    <AuthShell title={t("eo.title")} description={t("eo.desc")} footer={footer}>
       <div className="flex flex-col gap-3">
         <Button variant="secondary" onClick={() => turnOff("news")} disabled={state === "busy"} className="w-full">
-          Only stop news about places looking for art
+          {t("eo.news")}
         </Button>
         <Button variant="primary" onClick={() => turnOff("all")} disabled={state === "busy"} className="w-full">
-          {state === "busy" ? "Turning off…" : "Stop all emails"}
+          {state === "busy" ? t("eo.busy") : t("eo.all")}
         </Button>
       </div>
     </AuthShell>

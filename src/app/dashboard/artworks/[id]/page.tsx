@@ -1,4 +1,6 @@
 "use client";
+import { mediumText } from "@/lib/medium";
+import { formatSize } from "@/lib/format";
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -22,27 +24,28 @@ import { isSold, missingForWall } from "@/lib/places";
 import { WorkStatusLine } from "@/components/works/WorkStatusLine";
 import { localDay } from "@/lib/dates";
 import { SHARE_KINDS, promoUrl } from "@/lib/promote";
+import type { MessageKey } from "@/i18n/en";
 
-const ART_TYPE_LABEL: Record<string, string> = {
-  physical: "Physical",
-  digital: "Digital",
-  print: "Print / edition",
-  mixed: "Mixed media",
+const ART_TYPE_LABEL: Record<string, MessageKey> = {
+  physical: "ed.kind.physical",
+  digital: "ed.kind.digital",
+  print: "ed.kind.print",
+  mixed: "ed.kind.mixed",
 };
 
-const AUTH_CFG: Record<string, { label: string; tone: "ok" | "warn" | "neutral" }> = {
-  original:        { label: "Original work",   tone: "ok" },
-  limited_edition: { label: "Limited edition", tone: "warn" },
-  reproduction:    { label: "Reproduction",    tone: "neutral" },
-  pending:         { label: "Not yet set",     tone: "neutral" },
+const AUTH_CFG: Record<string, { label: MessageKey; tone: "ok" | "warn" | "neutral" }> = {
+  original:        { label: "pp.au_original",        tone: "ok" },
+  limited_edition: { label: "pp.au_limited_edition", tone: "warn" },
+  reproduction:    { label: "pp.au_reproduction",    tone: "neutral" },
+  pending:         { label: "aw.au_none",            tone: "neutral" },
 };
 
-const SALE_LABELS: Record<string, string> = {
-  direct:           "Direct purchase",
-  inquiry:          "Inquiry only",
-  price_on_request: "Price on request",
-  auction:          "Auction",
-  not_for_sale:     "Not for sale",
+const SALE_LABELS: Record<string, MessageKey> = {
+  direct:           "aw.sm_direct",
+  inquiry:          "aw.sm_inquiry",
+  price_on_request: "aw.sm_price_on_request",
+  auction:          "aw.sm_auction",
+  not_for_sale:     "aw.sm_not_for_sale",
 };
 
 // ── Label / value row ──────────────────────────────────────────────
@@ -170,7 +173,7 @@ export default function ArtworkDetailPage() {
 
   // ── Loading ───────────────────────────────────────────────────
   if (loading) return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]" aria-busy="true" aria-label="Loading artwork">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]" aria-busy="true" aria-label={t("aw.loading")}>
       <Skeleton className="aspect-[4/3] w-full rounded-card" />
       <div className="flex flex-col gap-4">
         <Skeleton className="h-8 w-3/4" />
@@ -183,20 +186,20 @@ export default function ArtworkDetailPage() {
   if (!artwork) return (
     <EmptyState
       icon={<ImageIcon size={22} aria-hidden />}
-      title="Artwork not found"
-      description="It may have been deleted, or the link is wrong."
-      action={<ButtonLink href="/dashboard/works" size="sm"><ArrowLeft size={15} aria-hidden /> Back to artworks</ButtonLink>}
+      title={t("aw.not_found")}
+      description={t("aw.not_found_body")}
+      action={<ButtonLink href="/dashboard/works" size="sm"><ArrowLeft size={15} aria-hidden /> {t("aw.back_works")}</ButtonLink>}
     />
   );
 
   const typeLabel = ART_TYPE_LABEL[artwork.art_type] || ART_TYPE_LABEL.physical;
   const authCfg   = AUTH_CFG[artwork.authentication_status || "pending"] || AUTH_CFG.pending;
   const saleLabel = artwork.sale_method ? SALE_LABELS[artwork.sale_method] : null;
-  const dims      = [artwork.width_cm, artwork.height_cm, artwork.depth_cm].filter(Boolean).join(" × ");
+  const dims      = formatSize(artwork.width_cm, artwork.height_cm, artwork.depth_cm, locale);
   const hasDims   = !!dims;
   const isDigital = artwork.art_type === "digital" || artwork.art_type === "mixed";
   const price     = formatPrice(artwork.price, artwork.currency);
-  const meta      = [artwork.medium, hasDims ? `${dims} cm` : null, artwork.year].filter(Boolean).join(" · ");
+  const meta      = [mediumText(artwork.medium, locale), hasDims ? dims : null, artwork.year].filter(Boolean).join(" · ");
 
   const sellable = !["sold", "reserved", "concept", "in_progress"].includes(toStageKey(artwork.status)) && artwork.sale_method !== "not_for_sale";
   const publicUrl = typeof window !== "undefined" && username ? `${window.location.origin}/${username}/${id}` : "";
@@ -208,15 +211,15 @@ export default function ArtworkDetailPage() {
       {lightbox !== null && images.length > 0 && (
         <div role="dialog" aria-modal="true" aria-label={`${artwork.title}, ${lightbox + 1} / ${images.length}`}
           className="am-tab-in fixed inset-0 z-modal grid place-items-center bg-inverse" onClick={() => setLightbox(null)}>
-          <button type="button" aria-label="Close" onClick={e => { e.stopPropagation(); setLightbox(null); }}
+          <button type="button" aria-label={t("common.close")} onClick={e => { e.stopPropagation(); setLightbox(null); }}
             className="absolute right-4 top-[calc(1rem+env(safe-area-inset-top))] grid h-11 w-11 place-items-center rounded-pill text-on-inverse hover:bg-n-700">
             <X size={22} aria-hidden />
           </button>
           {images.length > 1 && (
             <>
-              <button type="button" aria-label="Previous image" onClick={e => { e.stopPropagation(); setLightbox(l => Math.max(0, (l ?? 0) - 1)); }}
+              <button type="button" aria-label={t("wd.prev")} onClick={e => { e.stopPropagation(); setLightbox(l => Math.max(0, (l ?? 0) - 1)); }}
                 className="absolute left-3 grid h-11 w-11 place-items-center rounded-pill text-on-inverse hover:bg-n-700"><ChevronLeft size={24} aria-hidden /></button>
-              <button type="button" aria-label="Next image" onClick={e => { e.stopPropagation(); setLightbox(l => Math.min(images.length - 1, (l ?? 0) + 1)); }}
+              <button type="button" aria-label={t("wd.next")} onClick={e => { e.stopPropagation(); setLightbox(l => Math.min(images.length - 1, (l ?? 0) + 1)); }}
                 className="absolute right-3 grid h-11 w-11 place-items-center rounded-pill text-on-inverse hover:bg-n-700"><ChevronRight size={24} aria-hidden /></button>
             </>
           )}
@@ -312,13 +315,13 @@ export default function ArtworkDetailPage() {
             <Fold title={t("aw.details")}>
               <dl>
                 {artwork.year && <InfoRow label={t("aw.year")} value={artwork.year} mono />}
-                {artwork.medium && <InfoRow label={t("aw.medium")} value={artwork.medium} />}
-                {hasDims && <InfoRow label={t("aw.size")} value={`${dims} cm`} mono />}
+                {artwork.medium && <InfoRow label={t("aw.medium")} value={mediumText(artwork.medium, locale)} />}
+                {hasDims && <InfoRow label={t("aw.size")} value={dims} mono />}
                 {artwork.framed !== null && artwork.framed !== undefined && <InfoRow label={t("aw.framed")} value={artwork.framed ? t("aw.yes") : t("aw.no")} />}
-                <InfoRow label={t("aw.authenticity")} value={<Badge tone={authCfg.tone}>{authCfg.label}</Badge>} />
-                {saleLabel && <InfoRow label={t("aw.sale")} value={saleLabel} />}
+                <InfoRow label={t("aw.authenticity")} value={<Badge tone={authCfg.tone}>{t(authCfg.label)}</Badge>} />
+                {saleLabel && <InfoRow label={t("aw.sale")} value={t(saleLabel)} />}
                 {artwork.edition_total && <InfoRow label={t("aw.edition")} value={`${artwork.edition_number ? `${artwork.edition_number} / ` : ""}${artwork.edition_total}`} mono />}
-                <InfoRow label={t("aw.type")} value={typeLabel} />
+                <InfoRow label={t("aw.type")} value={t(typeLabel)} />
               </dl>
             </Fold>
             <Link href={`/dashboard/artworks/${id}/passport`} className="am-press flex items-center gap-3 border-b-hair border-line py-4">

@@ -8,14 +8,15 @@ import { Mat, formatPrice } from "@/components/public/PublicChrome";
 import { type SiteWork, dimsOf } from "@/lib/site";
 import { buyHref } from "@/lib/buy";
 import { track } from "@/lib/analytics";
+import { useT } from "@/lib/i18n";
+import type { MessageKey } from "@/i18n/en";
+import { mediumText } from "@/lib/medium";
 
-const SALE_LABEL: Record<string, string> = {
-  direct: "Buy now", inquiry: "Inquire", price_on_request: "Price on request", auction: "Auction", not_for_sale: "Not for sale",
-};
-function statusBadge(status?: string): { tone: BadgeTone; label: string } | null {
+const SALE_KEYS = ["direct", "inquiry", "price_on_request", "auction", "not_for_sale"];
+function statusBadge(status?: string): { tone: BadgeTone; label: MessageKey } | null {
   const s = (status || "").toLowerCase();
-  if (s === "sold") return { tone: "inverse", label: "Sold" };
-  if (s === "reserved") return { tone: "warn", label: "Reserved" };
+  if (s === "sold") return { tone: "inverse", label: "wd.sold" };
+  if (s === "reserved") return { tone: "warn", label: "wd.reserved" };
   return null;
 }
 const dims = dimsOf;
@@ -26,6 +27,7 @@ export function WorkDetail({ aw, firstName, onClose, onMessage, buyHost }: {
   /** The artist's own shop for this work (lib/buy), when they added a link. */
   buyHost?: string;
 }) {
+  const { t, locale } = useT();
   const [idx, setIdx] = useState(0);
   const imgs = (aw.images || []).filter(Boolean);
   const badge = statusBadge(aw.status);
@@ -33,11 +35,11 @@ export function WorkDetail({ aw, firstName, onClose, onMessage, buyHost }: {
   const shop = !badge && aw.sale_method !== "not_for_sale" ? buyHost : undefined;
   const price = aw.sale_method === "price_on_request" ? "" : formatPrice(aw.price, aw.currency);
   const facts: [string, string][] = [
-    ["Year", aw.year ? String(aw.year) : ""],
-    ["Medium", aw.medium || ""],
-    ["Size", dims(aw)],
-    ["Framed", aw.framed ? "Yes" : ""],
-    ["Sale", aw.sale_method ? SALE_LABEL[aw.sale_method] || "" : ""],
+    [t("wd.year"), aw.year ? String(aw.year) : ""],
+    [t("wd.medium"), mediumText(aw.medium, locale)],
+    [t("wd.size"), dims(aw, locale)],
+    [t("wd.framed"), aw.framed ? t("wd.yes") : ""],
+    [t("wd.sale"), aw.sale_method && SALE_KEYS.includes(aw.sale_method) ? t(`wd.s_${aw.sale_method}` as MessageKey) : ""],
   ];
 
   return (
@@ -49,20 +51,20 @@ export function WorkDetail({ aw, firstName, onClose, onMessage, buyHost }: {
       footer={
         <>
           <ButtonLink href={`/artwork/${aw.id}/passport`} variant="ghost">
-            <FileText size={15} aria-hidden /> Certificate
+            <FileText size={15} aria-hidden /> {t("wd.cert")}
           </ButtonLink>
           {shop ? (
             <>
-              <Button variant="secondary" onClick={onMessage}><MessageSquare size={15} aria-hidden /> Ask a question</Button>
+              <Button variant="secondary" onClick={onMessage}><MessageSquare size={15} aria-hidden /> {t("wd.ask_q")}</Button>
               {/* A plain link, not next/link: prefetching would count a tap. */}
               <a href={buyHref(aw.id, "site")} target="_blank" rel="noopener" className={buttonClasses("primary")} onClick={() => track("buy_click", { where: "site", method: "link" })}>
-                <ShoppingBag size={15} aria-hidden /> Buy
+                <ShoppingBag size={15} aria-hidden /> {t("wd.buy")}
               </a>
             </>
           ) : (
             <Button variant={canBuy ? "primary" : "secondary"} onClick={() => { if (canBuy) track("buy_click", { where: "site", method: aw.sale_method || null }); onMessage(); }}>
               <MessageSquare size={15} aria-hidden />
-              {canBuy ? (aw.sale_method === "direct" ? "Ask to buy" : "Ask about this work") : `Message ${firstName}`}
+              {canBuy ? (aw.sale_method === "direct" ? t("wd.ask_buy") : t("wd.ask_work")) : t("wd.message", { name: firstName })}
             </Button>
           )}
         </>
@@ -73,11 +75,11 @@ export function WorkDetail({ aw, firstName, onClose, onMessage, buyHost }: {
           <Mat src={imgs[idx]} alt={aw.title} className="aspect-[4/3] w-full rounded-control" pad="p-4" />
           {imgs.length > 1 && (
             <>
-              <button type="button" aria-label="Previous image" onClick={() => setIdx(i => (i - 1 + imgs.length) % imgs.length)}
+              <button type="button" aria-label={t("wd.prev")} onClick={() => setIdx(i => (i - 1 + imgs.length) % imgs.length)}
                 className="absolute left-3 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-pill border-outline border-ink bg-surface shadow-hard-1">
                 <ChevronLeft size={16} aria-hidden />
               </button>
-              <button type="button" aria-label="Next image" onClick={() => setIdx(i => (i + 1) % imgs.length)}
+              <button type="button" aria-label={t("wd.next")} onClick={() => setIdx(i => (i + 1) % imgs.length)}
                 className="absolute right-3 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-pill border-outline border-ink bg-surface shadow-hard-1">
                 <ChevronRight size={16} aria-hidden />
               </button>
@@ -92,7 +94,7 @@ export function WorkDetail({ aw, firstName, onClose, onMessage, buyHost }: {
           {price && !badge ? (
             <span className="font-display text-h2 font-bold tabular-nums text-fg">{price}</span>
           ) : badge ? (
-            <Badge tone={badge.tone}>{badge.label}</Badge>
+            <Badge tone={badge.tone}>{t(badge.label)}</Badge>
           ) : <span />}
         </div>
 
@@ -106,7 +108,7 @@ export function WorkDetail({ aw, firstName, onClose, onMessage, buyHost }: {
         </dl>
 
         {aw.description && <p className="whitespace-pre-line font-ui text-body text-fg-2">{aw.description}</p>}
-        {shop && <p className="font-ui text-caption text-fg-3">Buy opens {firstName}&rsquo;s shop on {shop}. You pay {firstName} there.</p>}
+        {shop && <p className="font-ui text-caption text-fg-3">{t("wd.shop_note", { name: firstName, shop })}</p>}
       </div>
     </Modal>
   );

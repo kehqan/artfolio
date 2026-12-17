@@ -5,6 +5,7 @@
 // photos, then the wall, what hangs there now, the works artists asked with
 // and where it stands. Ask for a wall and Keep stay pinned above the tab bar.
 // No "Not for me": artists may change their mind.
+import { tagText } from "@/lib/tags";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, ExternalLink, Heart, Plus } from "lucide-react";
@@ -140,7 +141,7 @@ export function PlaceBrowser({ places, startId, onAsk, onKeep, onSpot }: {
 
 /** One place: the big photo first, then (scrolling up) the rest of it. */
 function PlacePane({ place, active }: { place: WishPlace; active: boolean }) {
-  const { t, tn } = useT();
+  const { t, tn, locale } = useT();
   const more = useRef<HTMLDivElement>(null);
   const [wall, setWall] = useState<WallWork[] | null>(null);
   const askedKey = `${place.asked}-${place.my_works.join(",")}`;
@@ -153,7 +154,7 @@ function PlacePane({ place, active }: { place: WishPlace; active: boolean }) {
 
   const photos = place.photos.length;
   const rest = Array.from({ length: Math.max(0, photos - 1) }, (_, i) => i + 1);
-  const tags = useMemo(() => [place.wall_m ? t("wish.wall_m", { m: Number(place.wall_m) }) : null, place.hours, ...place.tags], [place, t]);
+  const tags = useMemo(() => [place.wall_m ? t("wish.wall_m", { m: Number(place.wall_m) }) : null, place.hours, ...place.tags.map(x => tagText(x, locale))], [place, t, locale]);
   const down = () => more.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   return (
@@ -255,7 +256,7 @@ function MiniWall({ wall }: { wall: WallWork[] | null }) {
 
 /** The end of the list: never a dead end. */
 function EndPane({ n, asked, onNotYet }: { n: number; asked: number; onNotYet?: () => void }) {
-  const { t, tn } = useT();
+  const { t, tn, locale } = useT();
   const notYet = n - asked;
   return (
     <div className="flex flex-col items-start gap-4 py-8">

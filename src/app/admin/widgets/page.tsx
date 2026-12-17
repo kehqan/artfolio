@@ -359,7 +359,7 @@ function useSpecs(): Spec[] {
       example={<div className="flex flex-col gap-1 pr-16"><span className="font-display text-h3 text-fg">{t("walls.example_title")}</span><span className="font-ui text-body-sm text-fg-3">{t("walls.example_terms")}</span></div>}
       title={t("walls.no_call")} body={t("walls.no_call_body")} action={plus(t("walls.post"))} />);
     empty("On your walls", ["venue"], "Home", <NeverEmpty exampleLabel={t("common.example")}
-      example={<div className="flex items-center gap-3 pr-16"><span className="h-16 w-14 rounded-control bg-mango-soft" /><span className="flex flex-col"><span className="font-ui text-label font-semibold text-fg">Letná, Sunday</span><span className="font-ui text-caption text-fg-3">Lena N. · {t("ve.until", { date: shortDay(SOON, locale) })}</span></span></div>}
+      example={<div className="flex items-center gap-3 pr-16"><span className="h-16 w-14 rounded-control bg-mango-soft" /><span className="flex flex-col"><span className="font-ui text-label font-semibold text-fg">{t("add.title_ph")}</span><span className="font-ui text-caption text-fg-3">Lena N. · {t("ve.until", { date: shortDay(SOON, locale) })}</span></span></div>}
       title={t("ve.walls_free")} body={t("ve.walls_free_body")} />);
     empty("Artists, no match", ["venue", "curator"], "Artists", <NeverEmpty title={t("art.no_match")} body={t("art.no_match_body")} widen={<Chip>{t("art.clear_filters")}</Chip>} />);
     empty("Projects", ["curator"], "Projects", <NeverEmpty exampleLabel={t("common.example")}

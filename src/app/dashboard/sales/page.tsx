@@ -43,7 +43,7 @@ export default function SalesPage() {
       sb.from("artworks").select("id,title,images,price,currency,status").eq("user_id", me).order("created_at", { ascending: false }),
       sb.from("clients").select("id,name,email").eq("user_id", me).order("name"),
     ]);
-    if (s.error) setError("Your sales didn't load. Please refresh the page.");
+    if (s.error) setError(t("common.load_failed"));
     // Certificates (made when a sale is paid). Missing table = none yet.
     const cr = await sb.from("certificates").select("sale_id,number").eq("artist_id", me).is("revoked_at", null);
     if (!cr.error) setCerts(Object.fromEntries(((cr.data || []) as { sale_id: string; number: string }[]).map(c => [c.sale_id, c.number])));
@@ -72,7 +72,7 @@ export default function SalesPage() {
     const months = Array.from({ length: 12 }, (_, i) => {
       const key = `${thisYear}-${String(i + 1).padStart(2, "0")}`;
       const value = done.filter(s => (s.sale_date || "").startsWith(key)).reduce((t, s) => t + (Number(s.sale_price) || 0), 0);
-      return { key, label: new Date(Number(thisYear), i, 1).toLocaleDateString("en-GB", { month: "short" }), value, future: i > now.getMonth() };
+      return { key, label: new Date(Number(thisYear), i, 1).toLocaleDateString(locale === "cs" ? "cs-CZ" : "en-GB", { month: "short" }).replace(".", ""), value, future: i > now.getMonth() };
     });
     return {
       total: done.reduce((t, s) => t + (Number(s.sale_price) || 0), 0),
@@ -81,7 +81,7 @@ export default function SalesPage() {
       months, max: Math.max(1, ...months.map(m => m.value)),
       other: sales.filter(s => isCompleted(s) && yearOf(s.sale_date) === thisYear).length - done.length,
     };
-  }, [sales, currency, thisYear]);
+  }, [sales, currency, thisYear, locale]);
 
   const waiting = sales.filter(isWaiting);
   const waitingTotal = waiting.filter(s => (s.currency || currency).toUpperCase() === currency).reduce((t, s) => t + (Number(s.sale_price) || 0), 0);
@@ -112,7 +112,7 @@ export default function SalesPage() {
         const { error: e } = await sb.from("sales").update({ status: "Completed" }).eq("id", s.id).eq("user_id", userId);
         if (!e && s.artwork_id) await sb.from("artworks").update({ status: "sold" }).eq("id", s.artwork_id).eq("user_id", userId);
         setPaying(null);
-        if (e) { setError("That didn't save. Please try again."); setSales(list => list.map(x => (x.id === s.id ? { ...x, status: s.status } : x))); return; }
+        if (e) { setError(t("common.save_failed")); setSales(list => list.map(x => (x.id === s.id ? { ...x, status: s.status } : x))); return; }
         load(userId);
       },
     });
@@ -158,11 +158,11 @@ export default function SalesPage() {
                       <button type="button" onClick={() => setEdit(s)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                         <Mat src={s.artworks?.images?.[0]} alt={s.artworks?.title || "Sale"} className="h-12 w-12 shrink-0 rounded-control" pad="p-1" />
                         <span className="flex min-w-0 flex-col gap-0.5">
-                          <span className="truncate font-ui text-body font-semibold text-fg">{s.artworks?.title || "A work not in Artomango"}</span>
+                          <span className="truncate font-ui text-body font-semibold text-fg">{s.artworks?.title || t("sl.not_in")}</span>
                           <span className="truncate font-ui text-body-sm text-fg-2">
                             {s.public_code
                               ? [s.buyer_name || s.buyer_email || t("sales.guest"), s.payment_method ? t(`pay.${s.payment_method}` as Parameters<typeof t>[0]) : "", s.buyer_claimed_at ? "" : s.reserved_until ? t("sales.held_until", { when: `${formatDate(s.reserved_until, locale)} ${formatTime(s.reserved_until, locale)}` }) : ""].filter(Boolean).join(" · ")
-                              : [buyerOf(s) || t("sales.no_buyer"), fmtDay(s.sale_date)].filter(Boolean).join(" · ")}
+                              : [buyerOf(s) || t("sales.no_buyer"), fmtDay(s.sale_date, locale)].filter(Boolean).join(" · ")}
                           </span>
                           {s.buyer_claimed_at && <span className="mt-0.5 w-fit rounded-pill bg-ink px-2 py-0.5 font-ui text-caption font-bold text-on-inverse">{t("sales.says_paid")}</span>}
                         </span>
@@ -178,7 +178,7 @@ export default function SalesPage() {
             </section>
           )}
 
-          <section className="flex flex-col gap-4" aria-label="Your sales">
+          <section className="flex flex-col gap-4" aria-label={t("sl.your_sales")}>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex gap-2" role="group">
                 {(["year", "all", "waiting"] as View[]).map(v => (
@@ -187,12 +187,12 @@ export default function SalesPage() {
                   </Chip>
                 ))}
               </div>
-              {sales.length > 10 && <SearchField value={search} onChange={v => { setSearch(v); setShown(PAGE); }} placeholder="Search works or buyers" className="sm:w-72" />}
+              {sales.length > 10 && <SearchField value={search} onChange={v => { setSearch(v); setShown(PAGE); }} placeholder={t("sl.search")} className="sm:w-72" />}
             </div>
 
             {rows.length === 0 ? (
               <p className="rounded-card bg-sunken px-4 py-6 text-center font-ui text-body-sm text-fg-2">
-                {q ? "Nothing matches that." : view === "waiting" ? "Nothing is waiting for payment." : view === "year" ? "No paid sales this year yet. Older ones are under All." : "Every sale is waiting for payment, above."}
+                {q ? t("sl.none_match") : view === "waiting" ? t("sl.none_waiting") : view === "year" ? t("sl.none_year") : t("sl.all_waiting")}
               </p>
             ) : (
               <Card padding="none" className="overflow-hidden">
@@ -206,9 +206,9 @@ export default function SalesPage() {
                         <button type="button" onClick={() => setEdit(s)} className={cn("flex w-full items-center gap-4 px-4 py-3.5 text-left transition hover:bg-sunken", cancelled && "opacity-60")}>
                           <Mat src={s.artworks?.images?.[0]} alt={s.artworks?.title || "Sale"} className="h-14 w-14 shrink-0 rounded-control" pad="p-1" />
                           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                            <span className="truncate font-ui text-body font-semibold text-fg">{s.artworks?.title || "A work not in Artomango"}</span>
+                            <span className="truncate font-ui text-body font-semibold text-fg">{s.artworks?.title || t("sl.not_in")}</span>
                             <span className="truncate font-ui text-body-sm text-fg-3">
-                              {[buyerOf(s) || t("sales.no_buyer"), channelLabel(s.channel), fmtDay(s.sale_date)].filter(Boolean).join(" · ")}
+                              {[buyerOf(s) || t("sales.no_buyer"), channelLabel(s.channel, locale), fmtDay(s.sale_date, locale)].filter(Boolean).join(" · ")}
                             </span>
                             {certs[s.id] && !cancelled && (
                               <span className="flex items-center gap-1 font-ui text-caption font-semibold tabular-nums text-fg-2"><ShieldCheck size={13} aria-hidden /> {certs[s.id]}</span>
@@ -227,7 +227,7 @@ export default function SalesPage() {
                 </ul>
                 {rows.length > shown && (
                   <div className="border-t-hair border-line px-4 py-3">
-                    <Button variant="ghost" size="sm" onClick={() => setShown(n => n + PAGE)}>Show more ({rows.length - shown})</Button>
+                    <Button variant="ghost" size="sm" onClick={() => setShown(n => n + PAGE)}>{t("sl.show_more", { n: rows.length - shown })}</Button>
                   </div>
                 )}
               </Card>

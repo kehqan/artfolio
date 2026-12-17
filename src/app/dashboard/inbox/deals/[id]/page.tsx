@@ -2,6 +2,7 @@
 // One deal, one screen (handoff VE-OFFER / AR-DEAL). The works big and
 // swipeable, who and what in one line, their note, where it stands, and
 // only the buttons that make sense now, pinned at the bottom.
+import { mediumText } from "@/lib/medium";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -20,7 +21,7 @@ import type { MessageKey } from "@/i18n/en";
 const STEP_KEYS: MessageKey[] = ["deal.step.offered", "deal.step.interested", "deal.step.agreement", "deal.step.signed"];
 
 export default function DealPage() {
-  const { t } = useT();
+  const { t, locale } = useT();
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { toast, later } = useJourney();
@@ -58,7 +59,7 @@ export default function DealPage() {
   const w = d.works[0];
   const images = d.works.flatMap(x => (x.images?.length ? [x.images[0]] : []));
   const title = [w?.title || t("works.untitled"), d.works.length > 1 ? `+ ${d.works.length - 1}` : ""].filter(Boolean).join(" ");
-  const line = [iAmVenue ? who : null, w?.medium, w && sizeLine(w), w?.wall_terms === "loan" ? null : formatMoney(w?.price, w?.currency),
+  const line = [iAmVenue ? who : null, mediumText(w?.medium, locale), w && sizeLine(w, locale), w?.wall_terms === "loan" ? null : formatMoney(w?.price, w?.currency),
     ...d.works.slice(1).map(x => `+ ${x.title}`)].filter(Boolean).join(" · ");
   const step = stepIndex(d.status);
   const closed = isClosed(d);

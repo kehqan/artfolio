@@ -250,7 +250,7 @@ export default function SiteEditorPage() {
             <Row lead={<RowIcon><Rows3 size={18} aria-hidden /></RowIcon>} title={t("site.sections")} sub={t("site.sections_sub", { n: onCount })} onClick={() => setPanel("sections")} />
             <Row lead={<RowIcon><Palette size={18} aria-hidden /></RowIcon>} title={t("site.more_look")} sub={t("site.more_look_sub")} onClick={() => setPanel("look")} />
             <Row lead={<RowIcon><Languages size={18} aria-hidden /></RowIcon>} title={t("site.lang")}
-              sub={`${(site.lang ?? "cs") === "cs" ? t("site.lang_cs") : t("site.lang_en")} · ${t("site.lang_row_sub")}`} onClick={() => setPanel("lang")} />
+              sub={`${site.lang === "cs" ? t("site.lang_cs") : site.lang === "en" ? t("site.lang_en") : t("site.lang_auto")} · ${t("site.lang_row_sub")}`} onClick={() => setPanel("lang")} />
           </ListSection>
         </div>
 
@@ -417,9 +417,9 @@ export default function SiteEditorPage() {
         </div>
       </Sheet>
 
-      <Sheet open={panel === "lang"} onClose={() => setPanel(null)} title={t("site.lang")} description={t("site.lang_hint")}>
-        <Segmented label={t("site.lang")} value={site.lang ?? "cs"} onChange={v => set({ lang: v })}
-          options={[{ value: "cs", label: t("site.lang_cs") }, { value: "en", label: t("site.lang_en") }]} />
+      <Sheet open={panel === "lang"} onClose={() => setPanel(null)} title={t("site.lang")} description={t("site.lang_hint2")}>
+        <Segmented label={t("site.lang")} value={site.lang ?? "auto"} onChange={v => set({ lang: v === "auto" ? undefined : v })}
+          options={[{ value: "auto", label: t("site.lang_auto") }, { value: "cs", label: t("site.lang_cs") }, { value: "en", label: t("site.lang_en") }]} />
       </Sheet>
 
       {/* ── Publish ── */}

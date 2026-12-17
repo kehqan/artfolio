@@ -172,10 +172,10 @@ export default function GettingPaidPage() {
             <label className="flex flex-col gap-1.5"><span className="px-1 font-ui text-label font-semibold text-fg">{t("pay.revtag")}</span>
               <input value={draft.revtag || ""} onChange={set("revtag")} autoCapitalize="none" className={field} /></label>
             <span className="px-1 font-ui text-caption text-fg-3">{t("pay.or_link")}</span>
-            <input value={draft.url || ""} onChange={set("url")} placeholder="https://revolut.me/…" inputMode="url" autoCapitalize="none" aria-label="Revolut link" className={field} />
+            <input value={draft.url || ""} onChange={set("url")} placeholder="https://revolut.me/…" inputMode="url" autoCapitalize="none" aria-label={t("gp.a_revolut")} className={field} />
           </>)}
           {open === "paypal" && <input value={draft.me || ""} onChange={set("me")} placeholder="paypal.me/…" aria-label="PayPal.me" autoCapitalize="none" className={field} />}
-          {open === "stripe" && <input value={draft.url || ""} onChange={set("url")} placeholder="https://buy.stripe.com/…" inputMode="url" autoCapitalize="none" aria-label="Stripe link" className={field} />}
+          {open === "stripe" && <input value={draft.url || ""} onChange={set("url")} placeholder="https://buy.stripe.com/…" inputMode="url" autoCapitalize="none" aria-label={t("gp.a_stripe")} className={field} />}
           {(open === "bar" || open === "cash") && <p className="font-ui text-body text-fg-2">{t(`pay.${open}_long` as Parameters<typeof t>[0])}</p>}
           {err && <p role="alert" className={cn("font-ui text-body-sm text-bad")}>{err}</p>}
         </div>

@@ -27,8 +27,10 @@ export const OPERATOR_LINE = filled(OPERATOR.name)
 /** Bump when the terms or privacy policy change in a way people must agree to again. */
 export const TERMS_VERSION = "2026-11-26";
 export const LAST_UPDATED = "26 November 2026";
+export const LAST_UPDATED_CS = "26. 11. 2026";
 /** The privacy policy alone (it gained the Google sign-in section). */
 export const PRIVACY_UPDATED = "11 December 2026";
+export const PRIVACY_UPDATED_CS = "11. 12. 2026";
 
 /** Minimum age for an account. Artists sign agreements and sell, so adults only. */
 export const MIN_AGE = 18;

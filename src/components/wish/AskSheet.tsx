@@ -180,9 +180,9 @@ export function AskSheet({ place, userId, open, onClose, onAsked }: {
           <div className="grid grid-cols-2 gap-3">
             <Field label={t("wish.size_f")}>{f => (
               <span className="flex items-center gap-1.5">
-                <Input {...f} inputMode="decimal" value={w} onChange={e => setW(e.target.value)} placeholder="60" aria-label="Width" className="h-12 text-body" />
+                <Input {...f} inputMode="decimal" value={w} onChange={e => setW(e.target.value)} placeholder="60" aria-label={t("common.width")} className="h-12 text-body" />
                 <span className="text-fg-3">×</span>
-                <Input inputMode="decimal" value={h} onChange={e => setH(e.target.value)} placeholder="80" aria-label="Height" className="h-12 text-body" />
+                <Input inputMode="decimal" value={h} onChange={e => setH(e.target.value)} placeholder="80" aria-label={t("common.height")} className="h-12 text-body" />
               </span>
             )}</Field>
             <Field label={t("wish.price_f")}>{f => <Input {...f} inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} placeholder={t("wish.price_later")} className="h-12 text-body" />}</Field>

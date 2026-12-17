@@ -6,6 +6,7 @@
 //
 // Sheets are addressable: useSheet("offer") reads and writes ?sheet=offer,
 // so Back closes the sheet and a link can open it.
+import { useT } from "@/lib/i18n";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -36,6 +37,7 @@ const FLICK_PX_PER_MS = 0.5;   // a quick flick closes even if short
 
 export function Sheet({ open, onClose, title, description, footer, children, height = "auto", className, enter = "slide", leave = "slide" }: SheetProps) {
   const titleId = useId();
+  const { t } = useT();
   const panel = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const start = useRef<number | null>(null);
@@ -207,7 +209,7 @@ export function Sheet({ open, onClose, title, description, footer, children, hei
               {title && <h2 id={titleId} className="font-display text-h2 text-fg">{title}</h2>}
               {description && <p className="font-ui text-body-sm text-fg-2">{description}</p>}
             </div>
-            <button type="button" onClick={onClose} aria-label="Close"
+            <button type="button" onClick={onClose} aria-label={t("common.close")}
               className="am-press -mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-pill text-fg-3 hover:bg-sunken hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink">
               <X size={18} aria-hidden />
             </button>

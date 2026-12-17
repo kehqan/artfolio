@@ -10,6 +10,7 @@ import { type DealView, chatLine } from "@/lib/deals";
 import { track } from "@/lib/analytics";
 import { asDate, localDay } from "@/lib/dates";
 import { insertOnce, newId } from "@/lib/once";
+import { durationText, useT } from "@/lib/i18n";
 
 // Days in the person's own time zone (lib/dates).
 const iso = localDay;
@@ -26,6 +27,7 @@ function endFrom(start: string, duration?: string | null) {
 type Props = { deal: DealView | null; me: string; onClose: () => void; onSent: () => void };
 
 export function AgreementSheet({ deal, me, onClose, onSent }: Props) {
+  const { t, locale } = useT();
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [commission, setCommission] = useState("");
@@ -59,49 +61,49 @@ export function AgreementSheet({ deal, me, onClose, onSent }: Props) {
   }, [deal, me]);
 
   if (!deal) return null;
-  const artist = deal.other?.full_name || "the artist";
+  const artist = deal.other?.full_name || t("as.the_artist");
   const sells = !!deal.terms?.sells;
   const works = deal.works.map(w => w.title).join(", ");
 
   async function send() {
     if (!deal || sending) return;
-    if (!start || !end) { setError("Add when it starts and ends."); return; }
-    if (end < start) { setError("The end date is before the start."); return; }
+    if (!start || !end) { setError(t("as.err_dates")); return; }
+    if (end < start) { setError(t("as.err_order")); return; }
     setSending(true); setError("");
     const sb = createClient();
-    const where = venue.name || "our space";
+    const where = venue.name || t("as.our_space");
+    const what = deal.works.length === 1 ? deal.works[0].title : t("as.n_works", { n: deal.works.length });
     const project = deal.project;
-    const title = project
-      ? `${deal.works.length === 1 ? deal.works[0].title : `${deal.works.length} works`} for ${project.title}`
-      : `${deal.works.length === 1 ? deal.works[0].title : `${deal.works.length} works`} at ${where}`;
+    // The agreement is written in the sender's language; both sides read the same words.
+    const title = project ? t("as.title_project", { what, project: project.title }) : t("as.title_place", { what, where });
     const shows = project
-      ? `${artist} shows ${works} in ${project.title}${address.trim() ? `, at ${address.trim()}` : ""}, curated by ${venue.name || "the curator"}.`
-      : `${artist} shows ${works} at ${where}${deal.terms?.wall ? ` (${deal.terms.wall})` : ""}.`;
+      ? t("as.shows_project", { artist, works, project: project.title, at: address.trim() ? t("as.at", { address: address.trim() }) : "", curator: venue.name || t("as.the_curator") })
+      : t("as.shows_place", { artist, works, where, wall: deal.terms?.wall ? ` (${deal.terms.wall})` : "" });
     const { data: contract, error: err } = await insertOnce<{ id: string }>(sb, "contracts", {
       id: contractId.current,
       contract_type: "exhibition",
       status: "sent",
       title,
       initiator_id: me, initiator_role: venue.role, initiator_name: venue.name, initiator_email: venue.email || null,
-      counterparty_id: deal.artist_id, counterparty_role: "artist", counterparty_name: deal.other?.full_name || "Artist", counterparty_email: null,
+      counterparty_id: deal.artist_id, counterparty_role: "artist", counterparty_name: deal.other?.full_name || t("as.artist"), counterparty_email: null,
       pool_request_id: deal.pool_request_id,
       venue_name: (project ? project.place || project.title : venue.name) || null,
       venue_address: address.trim() || null,
       start_date: start, end_date: end,
       installation_date: start,
       deinstallation_date: end,
-      description: `${shows} ${sells ? "The works are for sale during the show." : "The works are on display only, not for sale."}`,
+      description: `${shows} ${sells ? t("as.for_sale") : t("as.display_only")}`,
       commission_pct: sells && commission.trim() ? Number(commission) : null,
       transport_by: "artist",
       special_conditions: extra.trim() || null,
     }, "id");
-    if (err || !contract) { setSending(false); setError("That didn't send. Please try again."); return; }
+    if (err || !contract) { setSending(false); setError(t("as.failed")); return; }
 
     if (deal.artwork_ids.length) {
       await sb.from("contract_artworks").upsert(deal.artwork_ids.map(id => ({ contract_id: contract.id, artwork_id: id })), { onConflict: "contract_id,artwork_id", ignoreDuplicates: true });
     }
     await sb.from("deals").update({ status: "agreement_sent", contract_id: contract.id }).eq("id", deal.id);
-    await chatLine(sb, deal, me, `I've sent you an agreement for ${works}. Have a look and sign it here: ${window.location.origin}/dashboard/contracts/${contract.id}`);
+    await chatLine(sb, deal, me, t("as.chat", { works, url: `${window.location.origin}/dashboard/contracts/${contract.id}` }));
     setSending(false);
     track("agreement_sent");
     setSent(contract.id);
@@ -110,50 +112,50 @@ export function AgreementSheet({ deal, me, onClose, onSent }: Props) {
 
   if (sent) {
     return (
-      <Modal open onClose={onClose} size="sm" title="Agreement sent"
+      <Modal open onClose={onClose} size="sm" title={t("as.sent")}
         footer={<>
-          <Button variant="secondary" onClick={onClose}>Later</Button>
-          <ButtonLink variant="primary" href={`/dashboard/contracts/${sent}`}><FileSignature size={15} aria-hidden /> Sign it now</ButtonLink>
+          <Button variant="secondary" onClick={onClose}>{t("as.later")}</Button>
+          <ButtonLink variant="primary" href={`/dashboard/contracts/${sent}`}><FileSignature size={15} aria-hidden /> {t("as.sign_now")}</ButtonLink>
         </>}>
         <p className="font-ui text-body text-fg-2">
-          {artist} gets an email and can sign it now. Add your signature too: once you&rsquo;ve both signed, it&rsquo;s a deal and the dates go into both your planners.
+          {t("as.sent_body", { artist })}
         </p>
       </Modal>
     );
   }
 
   return (
-    <Modal open onClose={onClose} size="md" title={`Agreement with ${artist}`}
-      description={<span className="font-ui text-body-sm text-fg-3">{deal.project ? `We filled it in from ${deal.project.title}. Check the dates and send.` : "We filled it in from the offer. Check the dates and send."}</span>}
+    <Modal open onClose={onClose} size="md" title={t("as.with", { artist })}
+      description={<span className="font-ui text-body-sm text-fg-3">{deal.project ? t("as.filled_project", { project: deal.project.title }) : t("as.filled_offer")}</span>}
       footer={<>
-        <ButtonLink variant="ghost" href="/dashboard/contracts/new?type=exhibition" className="mr-auto hidden sm:inline-flex">Write it yourself</ButtonLink>
-        <Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button variant="primary" onClick={send} disabled={sending}>{sending ? "Sending…" : "Send to sign"}</Button>
+        <ButtonLink variant="ghost" href="/dashboard/contracts/new?type=exhibition" className="mr-auto hidden sm:inline-flex">{t("as.write_own")}</ButtonLink>
+        <Button variant="secondary" onClick={onClose}>{t("as.cancel")}</Button>
+        <Button variant="primary" onClick={send} disabled={sending}>{sending ? t("as.sending") : t("as.send")}</Button>
       </>}>
       <div className="flex flex-col gap-4">
         {error && <Alert tone="bad">{error}</Alert>}
 
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-card border-hair border-line bg-sunken p-4 font-ui text-body-sm">
-          <dt className="text-fg-3">Works</dt><dd className="text-fg">{works}</dd>
-          {deal.project && <><dt className="text-fg-3">Project</dt><dd className="text-fg">{deal.project.title}</dd></>}
-          <dt className="text-fg-3">Between</dt><dd className="text-fg">{venue.name || "You"} and {artist}</dd>
-          {deal.terms?.wall && <><dt className="text-fg-3">Wall</dt><dd className="text-fg">{deal.terms.wall}</dd></>}
-          <dt className="text-fg-3">Selling</dt><dd className="text-fg">{sells ? "Yes, the works can be bought" : "No, display only"}</dd>
+          <dt className="text-fg-3">{t("as.works")}</dt><dd className="text-fg">{works}</dd>
+          {deal.project && <><dt className="text-fg-3">{t("as.project")}</dt><dd className="text-fg">{deal.project.title}</dd></>}
+          <dt className="text-fg-3">{t("as.between")}</dt><dd className="text-fg">{t("as.and", { a: venue.name || t("as.you"), b: artist })}</dd>
+          {deal.terms?.wall && <><dt className="text-fg-3">{t("as.wall")}</dt><dd className="text-fg">{deal.terms.wall}</dd></>}
+          <dt className="text-fg-3">{t("as.selling")}</dt><dd className="text-fg">{sells ? t("as.sell_yes") : t("as.sell_no")}</dd>
         </dl>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Starts">{p => <Input {...p} type="date" value={start} onChange={e => { setStart(e.target.value); if (e.target.value) setEnd(endFrom(e.target.value, deal.terms?.duration)); }} />}</Field>
-          <Field label="Ends" hint={deal.project?.ends_on ? "The project's dates" : deal.terms?.duration && deal.terms.duration !== "Ongoing" ? `${deal.terms.duration}, as in your post` : undefined}>
+          <Field label={t("as.starts")}>{p => <Input {...p} type="date" value={start} onChange={e => { setStart(e.target.value); if (e.target.value) setEnd(endFrom(e.target.value, deal.terms?.duration)); }} />}</Field>
+          <Field label={t("as.ends")} hint={deal.project?.ends_on ? t("as.project_dates") : deal.terms?.duration && deal.terms.duration !== "Ongoing" ? t("as.as_post", { d: durationText(locale, deal.terms.duration) }) : undefined}>
             {p => <Input {...p} type="date" value={end} min={start} onChange={e => setEnd(e.target.value)} />}
           </Field>
         </div>
         {sells && (
-          <Field label="Your commission on sales" hint="Percent of the price, if a work sells.">
+          <Field label={t("as.share")} hint={t("as.share_hint")}>
             {p => <Input {...p} type="number" inputMode="numeric" min={0} max={100} value={commission} onChange={e => setCommission(e.target.value)} />}
           </Field>
         )}
-        <Field label="Address">{p => <Input {...p} value={address} onChange={e => setAddress(e.target.value)} />}</Field>
-        <Field label="Anything else" hint="Optional. Hanging, insurance, an opening night…">
+        <Field label={t("as.address")}>{p => <Input {...p} value={address} onChange={e => setAddress(e.target.value)} />}</Field>
+        <Field label={t("as.extra")} hint={t("as.extra_hint")}>
           {p => <Textarea {...p} rows={2} value={extra} onChange={e => setExtra(e.target.value)} />}
         </Field>
       </div>

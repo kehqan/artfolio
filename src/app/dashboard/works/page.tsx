@@ -12,7 +12,7 @@ import { Archive, ArrowRight, BadgeCheck, Check, ChevronRight, Download, EyeOff,
 import { createClient } from "@/lib/supabase/client";
 import { ButtonLink, NeverEmpty, SearchField, Segmented, Skeleton, cn } from "@/components/ui";
 import { formatPrice } from "@/lib/artwork-stage";
-import { formatKc, shortDay } from "@/lib/format";
+import { formatKc, formatSize, shortDay } from "@/lib/format";
 import { loadStats } from "@/lib/labels";
 import type { ArtistHomeState } from "@/components/home/ArtistNextStep";
 import {
@@ -68,7 +68,7 @@ function checksOf(w: Work, t: (k: MessageKey, v?: Record<string, string | number
   };
 }
 
-const sizeOf = (w: Work) => (w.width_cm && w.height_cm ? `${w.width_cm} × ${w.height_cm}` : null);
+const sizeOf = (w: Work, locale: "cs" | "en" = "cs") => (w.width_cm && w.height_cm ? formatSize(w.width_cm, w.height_cm, null, locale).replace(/ cm$/, "") : null);
 
 /** "under 12 500", "pod 8000", "do 10 000 Kč" → max price; the rest is words. */
 function parseQuery(q: string) {
@@ -253,7 +253,7 @@ export default function WorksPage() {
 
   /** What's under the face when a group opens: a mini widget per work. */
   function tile(k: GroupKey, w: Work): { overlay?: ReactNode; below?: ReactNode; href?: string } {
-    if (k === "available") { const p = formatPrice(w.price, w.currency); return { overlay: p ? <PriceTag price={p} /> : undefined, below: <TileLine>{[sizeOf(w), w.year].filter(Boolean).join(" · ")}</TileLine> }; }
+    if (k === "available") { const p = formatPrice(w.price, w.currency); return { overlay: p ? <PriceTag price={p} /> : undefined, below: <TileLine>{[sizeOf(w, locale), w.year].filter(Boolean).join(" · ")}</TileLine> }; }
     if (k === "wall") { const n = scanOf?.get(w.id); return { overlay: n != null ? <ScanBadge n={n} /> : undefined, below: <TileLine>{onWall.get(w.id)}</TileLine> }; }
     if (k === "reserved") { const h = holdOf.get(w.id); return { overlay: h ? <HoldRing hours={h.claimed ? null : h.hours} size={52} className="absolute right-1.5 top-1.5" /> : undefined, below: <TileLine>{[h?.price || formatPrice(w.price, w.currency), h?.claimed ? t("works.w.says_paid") : null].filter(Boolean).join(" · ")}</TileLine>, href: "/dashboard/sales" }; }
     if (k === "sold") { const s = soldOf.get(w.id); return { overlay: <SoldStamp />, below: <>{s && <TileLine>{[s.price, s.date ? shortDay(s.date, locale) : null].filter(Boolean).join(" · ")}</TileLine>}{s?.cert && <CertChip number={s.cert} />}</> }; }
@@ -514,10 +514,10 @@ function Group({ k, list, face, tile, checks, half, after, open, onToggle, view,
 }
 
 function WorkRow({ w, badge, pick }: { w: Work; badge?: GroupKey; pick: Pick }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const press = usePress(w.id, pick);
   const on = pick.has(w.id);
-  const line = [formatPrice(w.price, w.currency), sizeOf(w), w.year].filter(Boolean).join(" · ");
+  const line = [formatPrice(w.price, w.currency), sizeOf(w, locale), w.year].filter(Boolean).join(" · ");
   return (
     <li className="border-b-hair border-line">
       <Link href={`/dashboard/artworks/${w.id}`} {...press} aria-pressed={pick.on ? on : undefined}

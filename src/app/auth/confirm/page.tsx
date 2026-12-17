@@ -2,6 +2,7 @@
 // The "confirm your email" link lands here with ?token_hash=… or ?code=…. Using it
 // signs the person in; then we save what they told us at sign-up and
 // take them to Home.
+import { useT } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -12,6 +13,7 @@ import { ButtonLink } from "@/components/ui";
 import { AuthShell } from "@/components/auth/AuthShell";
 
 export default function ConfirmPage() {
+  const { t } = useT();
   const router = useRouter();
   const [failed, setFailed] = useState(false);
 
@@ -28,14 +30,14 @@ export default function ConfirmPage() {
 
   if (failed) {
     return (
-      <AuthShell title="This link didn't work" description="It may have expired, or it was already used. Sign in and you're all set, or ask for a new link from the sign-in page.">
-        <ButtonLink href="/login" variant="primary" className="w-full">Sign in</ButtonLink>
+      <AuthShell title={t("cf.bad")} description={t("cf.bad_body")}>
+        <ButtonLink href="/login" variant="primary" className="w-full">{t("au.sign_in")}</ButtonLink>
       </AuthShell>
     );
   }
 
   return (
-    <AuthShell title="Confirming your email…" description="One moment, we're signing you in.">
+    <AuthShell title={t("cf.wait")} description={t("cf.wait_body")}>
       <div className="h-2 overflow-hidden rounded-pill bg-sunken"><div className="h-full w-1/2 animate-pulse bg-mango" /></div>
     </AuthShell>
   );

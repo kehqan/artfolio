@@ -17,7 +17,7 @@ import { formatDate, formatMoney, formatTime } from "@/lib/format";
 import { accountLine, ibanOf, paypalHref, safeUrl, spd, type Reservation } from "@/lib/pay";
 
 export default function PayPage() {
-  return <I18nProvider><Pay /></I18nProvider>;
+  return <I18nProvider visitor><Pay /></I18nProvider>;
 }
 
 function CopyLine({ label, value }: { label: string; value: string }) {

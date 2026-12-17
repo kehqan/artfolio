@@ -46,7 +46,7 @@ export default function ProjectsPage() {
         <div className="flex flex-col gap-4">{[0, 1].map(i => <Skeleton key={i} className="h-64 rounded-card" />)}</div>
       ) : projects.length === 0 ? (
         <NeverEmpty exampleLabel={t("common.example")}
-          example={<div className="flex flex-col gap-1 pr-16"><span className="font-display text-h3 text-fg">Paper and Light</span><span className="font-ui text-body-sm text-fg-3">{t("cu.example_line")}</span></div>}
+          example={<div className="flex flex-col gap-1 pr-16"><span className="font-display text-h3 text-fg">{t("pw.example_title")}</span><span className="font-ui text-body-sm text-fg-3">{t("cu.example_line")}</span></div>}
           title={t("cu.first")} body={t("cu.first_line")}
           action={<button type="button" onClick={sheet.show} className="am-press inline-flex h-12 items-center gap-2 rounded-control border-outline border-ink bg-mango px-5 font-ui text-control font-bold text-on-mango shadow-hard-1"><Plus size={16} aria-hidden /> {t("cu.first_cta")}</button>} />
       ) : (

@@ -2,6 +2,7 @@
 
 import { Search, X } from "lucide-react";
 import { cn } from "./cn";
+import { useT } from "@/lib/i18n";
 
 export interface SearchFieldProps {
   value: string;
@@ -11,7 +12,8 @@ export interface SearchFieldProps {
   className?: string;
 }
 
-export function SearchField({ value, onChange, placeholder = "Search…", label, className }: SearchFieldProps) {
+export function SearchField({ value, onChange, placeholder, label, className }: SearchFieldProps) {
+  const { t } = useT();
   return (
     <div
       className={cn(
@@ -23,14 +25,14 @@ export function SearchField({ value, onChange, placeholder = "Search…", label,
       <Search size={16} aria-hidden className="shrink-0 text-fg-3" />
       <input
         type="search"
-        aria-label={label ?? placeholder}
+        aria-label={label ?? placeholder ?? t("common.search_ph")}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t("common.search_ph")}
         className="min-w-0 flex-1 bg-transparent font-ui text-control text-fg outline-none placeholder:text-fg-3 [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
-        <button type="button" aria-label="Clear search" onClick={() => onChange("")} className="grid place-items-center text-fg-3 hover:text-fg">
+        <button type="button" aria-label={t("common.clear_search")} onClick={() => onChange("")} className="grid place-items-center text-fg-3 hover:text-fg">
           <X size={15} aria-hidden />
         </button>
       )}

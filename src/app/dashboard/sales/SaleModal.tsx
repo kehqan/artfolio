@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/client";
 import { insertOnce, newId } from "@/lib/once";
 import { Alert, Button, Chip, Field, Input, Modal, Select, Textarea } from "@/components/ui";
 import { formatPrice } from "@/components/public/PublicChrome";
-import { type Sale, CURRENCIES, PAYMENT_METHODS, SALE_STATUSES } from "./money";
+import { type Sale, CURRENCIES, PAYMENT_METHODS, SALE_STATUSES, STATUS_KEY, paymentLabel } from "./money";
+import { useT } from "@/lib/i18n";
 
 type Artwork = { id: string; title: string; price?: number | null; currency?: string | null; status?: string | null };
 type Client = { id: string; name: string; email?: string | null };
@@ -31,6 +32,7 @@ export function SaleModal({ open, sale, userId, defaultCurrency, artworks, clien
   const newSaleId = useRef(newId());
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
+  const { t, locale } = useT();
 
   useEffect(() => {
     if (!open) return;
@@ -68,7 +70,7 @@ export function SaleModal({ open, sale, userId, defaultCurrency, artworks, clien
 
   async function save() {
     if (saving) return;
-    if (!(parseFloat(f.price) >= 0) || f.price === "") { setError("Add the price it sold for."); return; }
+    if (!(parseFloat(f.price) >= 0) || f.price === "") { setError(t("sm.err_price")); return; }
     setSaving(true); setError("");
     const sb = createClient();
     const row = {
@@ -79,7 +81,7 @@ export function SaleModal({ open, sale, userId, defaultCurrency, artworks, clien
     const res = sale
       ? await sb.from("sales").update(row).eq("id", sale.id).eq("user_id", userId)
       : await insertOnce(sb, "sales", { ...row, id: newSaleId.current, user_id: userId }, "id");
-    if (res.error) { setSaving(false); setError("That didn't save. Please try again."); return; }
+    if (res.error) { setSaving(false); setError(t("sm.err_save")); return; }
     // A completed sale marks the work as sold.
     if (f.status === "Completed" && f.artwork_id) {
       await sb.from("artworks").update({ status: "sold" }).eq("id", f.artwork_id).eq("user_id", userId);
@@ -92,87 +94,87 @@ export function SaleModal({ open, sale, userId, defaultCurrency, artworks, clien
     setSaving(true);
     const { error: err } = await createClient().from("sales").delete().eq("id", sale.id).eq("user_id", userId);
     setSaving(false);
-    if (err) { setError("That didn't delete. Please try again."); return; }
+    if (err) { setError(t("sm.err_delete")); return; }
     onSaved(); onClose();
   }
 
   const footer = confirming ? (
     <>
-      <span className="mr-auto font-ui text-body-sm text-fg-2">Delete this sale for good?</span>
-      <Button variant="ghost" onClick={() => setConfirming(false)}>Keep it</Button>
-      <Button variant="danger" onClick={remove} disabled={saving}>Delete</Button>
+      <span className="mr-auto font-ui text-body-sm text-fg-2">{t("sm.delete_q")}</span>
+      <Button variant="ghost" onClick={() => setConfirming(false)}>{t("sm.keep")}</Button>
+      <Button variant="danger" onClick={remove} disabled={saving}>{t("sm.delete")}</Button>
     </>
   ) : (
     <>
-      {sale && <Button variant="ghost" className="mr-auto" onClick={() => setConfirming(true)}><Trash2 size={15} aria-hidden /> Delete</Button>}
-      <Button variant="secondary" onClick={onClose}>Cancel</Button>
-      <Button variant="primary" onClick={save} disabled={saving}>{saving ? "Saving…" : sale ? "Save" : "Record sale"}</Button>
+      {sale && <Button variant="ghost" className="mr-auto" onClick={() => setConfirming(true)}><Trash2 size={15} aria-hidden /> {t("sm.delete")}</Button>}
+      <Button variant="secondary" onClick={onClose}>{t("sm.cancel")}</Button>
+      <Button variant="primary" onClick={save} disabled={saving}>{saving ? t("sf.saving") : sale ? t("sm.save") : t("sm.record")}</Button>
     </>
   );
 
   return (
-    <Modal open={open} onClose={onClose} size="md" title={sale ? "Sale" : "Record a sale"} footer={footer}>
+    <Modal open={open} onClose={onClose} size="md" title={sale ? t("sm.sale") : t("sf.title")} footer={footer}>
       <div className="flex flex-col gap-4">
         {error && <Alert tone="bad">{error}</Alert>}
-        <Field label="Work" hint="Optional. A completed sale marks the work as sold.">
+        <Field label={t("sm.work")} hint={t("sm.work_hint")}>
           {p => (
             <Select {...p} value={f.artwork_id} onChange={e => pickArtwork(e.target.value)}>
-              <option value="">No work linked</option>
+              <option value="">{t("sm.no_work")}</option>
               {artworks.map(a => <option key={a.id} value={a.id}>{a.title}</option>)}
             </Select>
           )}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Buyer">
+          <Field label={t("sm.buyer")}>
             {p => (
               <>
-                <Input {...p} list="sale-buyers" value={f.buyer_name} placeholder="Name" onChange={e => pickBuyer(e.target.value)} />
+                <Input {...p} list="sale-buyers" value={f.buyer_name} placeholder={t("sm.name")} onChange={e => pickBuyer(e.target.value)} />
                 <datalist id="sale-buyers">{clients.map(c => <option key={c.id} value={c.name} />)}</datalist>
               </>
             )}
           </Field>
-          <Field label="Buyer email" hint="Optional">
+          <Field label={t("sm.buyer_email")} hint={t("sm.optional")}>
             {p => <Input {...p} type="email" value={f.buyer_email} onChange={e => set("buyer_email", e.target.value)} />}
           </Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-[1fr_7rem_7rem]">
-          <Field label="Sold for">
+          <Field label={t("sm.sold_for")}>
             {p => <Input {...p} type="number" min={0} inputMode="decimal" value={f.price} onChange={e => set("price", e.target.value)} />}
           </Field>
-          <Field label="Currency">
+          <Field label={t("sf.currency")}>
             {p => (
               <Select {...p} value={f.currency} onChange={e => set("currency", e.target.value)}>
                 {Array.from(new Set([f.currency, ...CURRENCIES])).map(c => <option key={c} value={c}>{c}</option>)}
               </Select>
             )}
           </Field>
-          <Field label="Commission %">
+          <Field label={t("sm.share")}>
             {p => <Input {...p} type="number" min={0} max={100} value={f.commission} onChange={e => set("commission", e.target.value)} />}
           </Field>
         </div>
         {price > 0 && (
           <p className="font-ui text-body-sm text-fg-2">
-            You keep <span className="font-semibold tabular-nums text-fg">{formatPrice(price - cut, f.currency)}</span>
-            {cut > 0 && <> after {formatPrice(cut, f.currency)} commission</>}.
+            {t("sm.keep_line", { amount: formatPrice(price - cut, f.currency) })}
+            {cut > 0 && <> {t("sm.after", { amount: formatPrice(cut, f.currency) })}</>}.
           </p>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Date">{p => <Input {...p} type="date" value={f.date} onChange={e => set("date", e.target.value)} />}</Field>
-          <Field label="Paid by">
+          <Field label={t("sm.date")}>{p => <Input {...p} type="date" value={f.date} onChange={e => set("date", e.target.value)} />}</Field>
+          <Field label={t("sm.paid_by")}>
             {p => (
               <Select {...p} value={f.payment} onChange={e => set("payment", e.target.value)}>
-                {Array.from(new Set([f.payment, ...PAYMENT_METHODS])).map(m => <option key={m} value={m}>{m}</option>)}
+                {Array.from(new Set([f.payment, ...PAYMENT_METHODS])).map(m => <option key={m} value={m}>{paymentLabel(m, locale)}</option>)}
               </Select>
             )}
           </Field>
         </div>
         <div className="flex flex-col gap-1.5">
-          <span className="font-ui text-label font-semibold text-fg">Status</span>
-          <div className="flex gap-2" role="group" aria-label="Status">
-            {SALE_STATUSES.map(s => <Chip key={s} selected={f.status === s} onClick={() => set("status", s)}>{s}</Chip>)}
+          <span className="font-ui text-label font-semibold text-fg">{t("sm.status")}</span>
+          <div className="flex gap-2" role="group" aria-label={t("sm.status")}>
+            {SALE_STATUSES.map(s => <Chip key={s} selected={f.status === s} onClick={() => set("status", s)}>{t(STATUS_KEY[s])}</Chip>)}
           </div>
         </div>
-        <Field label="Notes" hint="Optional">
+        <Field label={t("sm.notes")} hint={t("sm.optional")}>
           {p => <Textarea {...p} rows={3} value={f.notes} onChange={e => set("notes", e.target.value)} />}
         </Field>
       </div>

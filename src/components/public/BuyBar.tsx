@@ -34,9 +34,9 @@ export function useShelf(item: ShelfItem) {
 
 // ── CZ | EN switch for public pages ─────────────────────────────────
 export function LangSwitch({ className }: { className?: string }) {
-  const { locale, setLocale } = useT();
+  const { t, locale, setLocale } = useT();
   return (
-    <div role="group" aria-label="Language" className={cn("inline-flex shrink-0 rounded-pill border-outline border-ink bg-surface p-0.5", className)}>
+    <div role="group" aria-label={t("common.language")} className={cn("inline-flex shrink-0 rounded-pill border-outline border-ink bg-surface p-0.5", className)}>
       {(["cs", "en"] as const).map(l => (
         <button key={l} type="button" aria-pressed={locale === l} onClick={() => setLocale(l)}
           className={cn("am-press h-8 rounded-pill px-3 font-ui text-caption font-bold transition-colors duration-fast",

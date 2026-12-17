@@ -3,6 +3,7 @@
 // scanning a wall label. No app, no account. Photo first, then where it
 // hangs, what it is, more on this wall, who made it, its passport. The bar
 // at the bottom keeps price, ♡, Ask and Buy in reach. Czech or English.
+import { mediumText } from "@/lib/medium";
 import Link from "next/link";
 import { ArrowRight, MapPin } from "lucide-react";
 import { Avatar } from "@/components/ui";
@@ -24,7 +25,7 @@ const EVENT_CS: Record<string, string> = {
 };
 
 export default function Guest({ p }: { p: Page }) {
-  return <I18nProvider><GuestView p={p} /></I18nProvider>;
+  return <I18nProvider visitor><GuestView p={p} /></I18nProvider>;
 }
 
 function GuestView({ p }: { p: Page }) {
@@ -35,7 +36,7 @@ function GuestView({ p }: { p: Page }) {
   const where = [l.place_name, l.place_city].filter(Boolean).join(", ");
   const num = (x: number) => x.toLocaleString(locale === "cs" ? "cs-CZ" : "en-GB");
   const size = [w.width_cm, w.height_cm, w.depth_cm].filter(x => x != null && Number(x) > 0).map(x => num(Number(x))).join(" × ");
-  const meta = [w.medium, size && `${size} cm`, w.year].filter(Boolean).join(" · ");
+  const meta = [mediumText(w.medium, locale), size && `${size} cm`, w.year].filter(Boolean).join(" · ");
   const price = l.sales === "price" ? printedPrice(w.price, w.currency) : null;
   const artistName = a?.full_name || "Artist";
   const first = artistName.split(" ")[0];

@@ -55,7 +55,10 @@ export default function CalendarPage() {
   const today = localDay();
   // Kept across tab switches (lib/kept).
   const [me, setMe] = useKept<string | null>("cal:me", null);
-  const [items, setItems] = useKept<Item[] | null>("cal:items", null);
+  const [kept, setItems] = useKept<Item[] | null>("cal:items", null);
+  // Agreement dates keep the words the agreement wrote; they are put into the
+  // reader's language here, so a language switch never leaves them behind.
+  const items = useMemo(() => kept && kept.map(i => i.kind === "contract" ? { ...i, title: contractTitle(i.title, t).title } : i), [kept, t]);
   const [week, setWeek] = useState(mondayOf(today));
   const [day, setDay] = useState(today);
   const [adding, setAdding] = useState(false);
@@ -83,11 +86,11 @@ export default function CalendarPage() {
     ]);
     const list: Item[] = [
       ...((ev || []) as any[]).map(e => ({ id: e.id, kind: "event" as const, title: e.title, day: e.start_date, end: e.end_date && e.end_date > e.start_date ? e.end_date : null, time: e.all_day ? null : (e.start_time || "").slice(0, 5) || null, where: e.location, tag: tagOf(e), note: e.description || null })),
-      ...((ce || []) as any[]).map(e => ({ id: e.id, kind: "contract" as const, ...contractTitle(e.title || "", t), day: e.date, time: null, where: null, tag: "deal" as const, contractId: e.contract_id })),
+      ...((ce || []) as any[]).map(e => ({ id: e.id, kind: "contract" as const, title: e.title || "", hang: contractTitle(e.title || "", t).hang, day: e.date, time: null, where: null, tag: "deal" as const, contractId: e.contract_id })),
       ...((tk || []) as any[]).map(x => ({ id: x.id, kind: "task" as const, title: x.title, day: x.due_date, time: null, where: null, tag: "todo" as const })),
     ].sort((a, b) => (a.day + (a.time || "")).localeCompare(b.day + (b.time || "")));
     setItems(list);
-  }, [today, setMe, setItems, t]);
+  }, [today, setMe, setItems]);
   useRefresh("cal", load);
 
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week]);
@@ -261,6 +264,7 @@ function MonthSheet({ open, onClose, anchor, busy, today, selected, fmt, onPick 
   open: boolean; onClose: () => void; anchor: string; busy: Set<string>; today: string; selected: string;
   fmt: (iso: string, o: Intl.DateTimeFormatOptions) => string; onPick: (d: string) => void;
 }) {
+  const { t } = useT();
   const [first, setFirst] = useState(anchor.slice(0, 8) + "01");
   useEffect(() => { if (open) setFirst(anchor.slice(0, 8) + "01"); }, [open, anchor]);
   const shift = (n: number) => { const d = new Date(`${first}T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); setFirst(d.toISOString().slice(0, 8) + "01"); };
@@ -272,8 +276,8 @@ function MonthSheet({ open, onClose, anchor, busy, today, selected, fmt, onPick 
       <span className="flex items-center justify-between gap-2">
         <span className="capitalize">{fmt(first, { month: "long", year: "numeric" })}</span>
         <span className="flex gap-1">
-          <button type="button" onClick={() => shift(-1)} aria-label="Previous month" className="am-press grid h-9 w-9 place-items-center rounded-pill text-fg-2 hover:bg-sunken"><ChevronLeft size={20} aria-hidden /></button>
-          <button type="button" onClick={() => shift(1)} aria-label="Next month" className="am-press grid h-9 w-9 place-items-center rounded-pill text-fg-2 hover:bg-sunken"><ChevronRight size={20} aria-hidden /></button>
+          <button type="button" onClick={() => shift(-1)} aria-label={t("cal.prev_month")} className="am-press grid h-9 w-9 place-items-center rounded-pill text-fg-2 hover:bg-sunken"><ChevronLeft size={20} aria-hidden /></button>
+          <button type="button" onClick={() => shift(1)} aria-label={t("cal.next_month")} className="am-press grid h-9 w-9 place-items-center rounded-pill text-fg-2 hover:bg-sunken"><ChevronRight size={20} aria-hidden /></button>
         </span>
       </span>}>
       <div key={first} className="am-tab-in grid grid-cols-7 gap-1 pb-2 text-center">

@@ -2,6 +2,7 @@
 // New project (handoff CU-NEW): one sheet, four answers, then straight into
 // picking artists. Name is the only thing that's needed; everything else can
 // wait and be added on the project page.
+import { LocalDateInput } from "@/components/ui/LocalDateInput";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
@@ -72,7 +73,7 @@ export function NewProjectSheet({ open, onClose }: { open: boolean; onClose: () 
       <form className="flex flex-col gap-4" onSubmit={e => { e.preventDefault(); create(); }}>
         <label className="flex flex-col gap-1.5">
           <span className="px-1 font-ui text-label font-semibold text-fg-2">{t("pj.name")}</span>
-          <input ref={nameRef} value={title} onChange={e => setTitle(e.target.value)} placeholder="Paper and Light" maxLength={120}
+          <input ref={nameRef} value={title} onChange={e => setTitle(e.target.value)} placeholder={t("pw.example_title")} maxLength={120}
             className={cn(base, "border-outline border-ink")} />
         </label>
         <div role="radiogroup" aria-label={t("pj.kind")} className="flex flex-wrap gap-2">
@@ -93,11 +94,11 @@ export function NewProjectSheet({ open, onClose }: { open: boolean; onClose: () 
           <div className="grid grid-cols-2 gap-2">
             <label className="relative">
               <span className="sr-only">{t("pj.opens")}</span>
-              <input type="date" value={starts} onChange={e => setStarts(e.target.value)} aria-label={t("pj.opens")} className={field} />
+              <LocalDateInput type="date" value={starts} onChange={e => setStarts(e.target.value)} aria-label={t("pj.opens")} className={field} />
             </label>
             <label className="relative">
               <span className="sr-only">{t("pj.closes")}</span>
-              <input type="date" value={ends} min={starts || undefined} onChange={e => setEnds(e.target.value)} aria-label={t("pj.closes")} className={field} />
+              <LocalDateInput type="date" value={ends} min={starts || undefined} onChange={e => setEnds(e.target.value)} aria-label={t("pj.closes")} className={field} />
             </label>
           </div>
         </div>

@@ -13,6 +13,7 @@ import { createClient } from "@/lib/supabase/client";
 import { type Journey, type Milestone, journeyOf, saveJourney } from "@/lib/journey";
 import { Burst } from "./Burst";
 import { cn } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 export type ToastAction = { label: string; href?: string; onClick?: () => void };
 export type ToastInput = { title: string; body?: string; action?: ToastAction; tone?: "ok" | "plain" };
@@ -172,6 +173,7 @@ function Toasts({ list, onClose }: { list: Toast[]; onClose: (id: number) => voi
 
 /** One toast, as it looks on screen. Also shown in the admin widget library. */
 export function ToastCard({ t, onClose, className }: { t: ToastInput & { ms?: number; undo?: () => void }; onClose: () => void; className?: string }) {
+  const { t: tr } = useT();
   return (
     <div role="status"
       className={cn(className, "pointer-events-auto relative flex w-full max-w-[420px] items-start gap-3 overflow-hidden rounded-card border-outline border-ink bg-surface p-4 pr-3 shadow-hard-2 animate-toast-in")}>
@@ -185,7 +187,7 @@ export function ToastCard({ t, onClose, className }: { t: ToastInput & { ms?: nu
         {(t.action || t.undo) && (
           <span className="mt-1.5 flex flex-wrap gap-4">
             {t.undo && (
-              <button type="button" onClick={t.undo} className="font-ui text-label font-semibold text-fg underline underline-offset-4 hover:no-underline">Undo</button>
+              <button type="button" onClick={t.undo} className="font-ui text-label font-semibold text-fg underline underline-offset-4 hover:no-underline">{tr("common.undo")}</button>
             )}
             {t.action && (t.action.href
               ? <Link href={t.action.href} onClick={() => onClose()} className="font-ui text-label font-semibold text-fg underline underline-offset-4 hover:no-underline">{t.action.label}</Link>
@@ -193,7 +195,7 @@ export function ToastCard({ t, onClose, className }: { t: ToastInput & { ms?: nu
           </span>
         )}
       </div>
-      <button type="button" aria-label="Close" onClick={() => onClose()} className="grid h-7 w-7 shrink-0 place-items-center rounded-chip text-fg-3 hover:bg-sunken hover:text-fg">
+      <button type="button" aria-label={tr("common.close")} onClick={() => onClose()} className="grid h-7 w-7 shrink-0 place-items-center rounded-chip text-fg-3 hover:bg-sunken hover:text-fg">
         <X size={15} aria-hidden />
       </button>
       {t.undo && <span aria-hidden className="absolute inset-x-0 bottom-0 h-1 origin-left bg-mango animate-toast-timer" style={{ animationDuration: `${t.ms}ms` }} />}
@@ -224,6 +226,7 @@ function Moment({ moment, onClose }: { moment: MomentInput | null; onClose: () =
 
 /** The celebration panel itself. Also shown in the admin widget library. */
 export function MomentCard({ moment, onClose }: { moment: MomentInput; onClose: () => void }) {
+  const { t: tr } = useT();
   const act = (a: ToastAction, variant: "primary" | "secondary") => {
     const cls = variant === "primary"
       ? "inline-flex h-11 items-center justify-center gap-2 rounded-control border-outline border-ink bg-mango px-5 font-ui text-control font-semibold text-on-mango shadow-hard-1 transition hover:-translate-x-px hover:-translate-y-px hover:bg-mango-hover hover:shadow-hard-2"
@@ -234,7 +237,7 @@ export function MomentCard({ moment, onClose }: { moment: MomentInput; onClose: 
   };
   return (
     <div className="relative flex w-full max-w-[420px] flex-col items-center gap-5 rounded-card border-outline border-ink bg-surface px-6 pb-6 pt-10 text-center shadow-hard-3 animate-moment-in">
-      <button type="button" aria-label="Close" onClick={onClose} className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-chip text-fg-3 hover:bg-sunken hover:text-fg">
+      <button type="button" aria-label={tr("common.close")} onClick={onClose} className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-chip text-fg-3 hover:bg-sunken hover:text-fg">
         <X size={16} aria-hidden />
       </button>
       <div className="relative grid h-32 w-32 place-items-center">

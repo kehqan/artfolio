@@ -14,6 +14,8 @@
 //
 // /dashboard/projects/new?id=<id>&step=<step> asks just that one question
 // again for a saved project, then goes back to the project page.
+import { useT } from "@/lib/i18n";
+import type { MessageKey } from "@/i18n/en";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -33,13 +35,14 @@ const QUESTIONS = STEPS.length - 1;
 
 const MEDIUMS = ["Painting", "Drawing", "Photography", "Sculpture", "Print", "Digital", "Textile", "Ceramics", "Installation", "Video", "Mixed media"];
 
-const KINDS: { key: ProjectKind; line: string }[] = [
-  { key: "exhibition", line: "A show in a gallery, a space or a pop-up" },
-  { key: "event", line: "A festival, a fair, an evening, a performance" },
-  { key: "collection", line: "Art you're gathering for yourself or a client" },
+const KINDS: { key: ProjectKind; line: MessageKey }[] = [
+  { key: "exhibition", line: "pn.k_exhibition" },
+  { key: "event", line: "pn.k_event" },
+  { key: "collection", line: "pn.k_collection" },
 ];
 
 export default function NewProjectPage() {
+  const { t, locale } = useT();
   const router = useRouter();
   const [me, setMe] = useState<string | null>(null);
   const [project, setProject] = useState<Project | null>(null);   // set once saved
@@ -103,8 +106,8 @@ export default function NewProjectPage() {
     setBusy(false);
     if (res.error || !res.data) {
       setError(res.error?.message?.includes("projects") && res.error?.message?.includes("exist")
-        ? "Projects aren't switched on yet. Run the curator projects SQL in Supabase, then try again."
-        : "That didn't save. Please try again.");
+        ? t("pn.off")
+        : t("common.save_failed"));
       return null;
     }
     setProject(res.data as Project);
@@ -129,7 +132,7 @@ export default function NewProjectPage() {
     setUploading(true); setError("");
     const url = await uploadImage(sb, me, f, "project");
     setUploading(false);
-    if (!url) { setError("That image didn't upload. Use a JPG, PNG or WebP under 10 MB."); return; }
+    if (!url) { setError(t("pn.img_failed")); return; }
     setCover(url);
     if (fileRef.current) fileRef.current.value = "";
   }
@@ -143,7 +146,7 @@ export default function NewProjectPage() {
   switch (step) {
     case "kind":
       body = (
-        <Screen title="What are you putting together?" hint="This shapes the questions after it. You can change it later.">
+        <Screen title={t("pn.q_kind")} hint={t("pn.h_kind")}>
           <div className="flex flex-col gap-2">
             {KINDS.map(k => (
               <button key={k.key} type="button"
@@ -151,8 +154,8 @@ export default function NewProjectPage() {
                 className={cn("flex items-center justify-between gap-4 rounded-card border-hair bg-surface px-4 py-3.5 text-left transition hover:border-ink hover:shadow-hard-2 focus-visible:border-ink focus-visible:shadow-hard-2 focus-visible:outline-none",
                   kind === k.key && project ? "border-ink" : "border-line")}>
                 <span className="flex flex-col gap-0.5">
-                  <span className="font-ui text-body font-semibold text-fg">{KIND_LABEL[k.key]}</span>
-                  <span className="font-ui text-body-sm text-fg-3">{k.line}</span>
+                  <span className="font-ui text-body font-semibold text-fg">{t(KIND_LABEL[k.key])}</span>
+                  <span className="font-ui text-body-sm text-fg-3">{t(k.line)}</span>
                 </span>
                 <ArrowRight size={16} aria-hidden className="shrink-0 text-fg-3" />
               </button>
@@ -164,9 +167,9 @@ export default function NewProjectPage() {
 
     case "title":
       body = (
-        <Screen title="What's it called?" hint="A working title is fine. Artists see it on your invitation."
+        <Screen title={t("pn.q_title")} hint={t("pn.h_title")}
           onSubmit={() => title.trim() && answer({ title: title.trim(), kind })}
-          primary={<Button type="submit" variant="primary" disabled={!title.trim() || busy}>{busy ? "Saving…" : <>Continue <ArrowRight size={15} aria-hidden /></>}</Button>}>
+          primary={<Button type="submit" variant="primary" disabled={!title.trim() || busy}>{busy ? t("common.saving") : <>{t("add.continue")} <ArrowRight size={15} aria-hidden /></>}</Button>}>
           <Input value={title} maxLength={160} onChange={e => setTitle(e.target.value)}
             placeholder={kind === "collection" ? "e.g. Works on paper for the new office" : kind === "event" ? "e.g. Night of Small Works" : "e.g. Spring Light"} className="h-12 text-body" />
         </Screen>
@@ -175,36 +178,36 @@ export default function NewProjectPage() {
 
     case "when":
       body = (
-        <Screen title={kind === "collection" ? "Is there a date to work towards?" : "When is it?"}
-          hint={kind === "collection" ? "A handover or a deadline, if there is one. Collections can just be ongoing." : "Artists decide fast when they know the dates. Rough dates are fine."}
+        <Screen title={kind === "collection" ? t("pn.q_when_c") : t("pn.q_when")}
+          hint={kind === "collection" ? t("pn.h_when_c") : t("pn.h_when")}
           onSubmit={() => answer({ starts_on: starts || null, ends_on: ends && (!starts || ends >= starts) ? ends : null })}
-          primary={<Button type="submit" variant="primary" disabled={busy || (!!starts && !!ends && ends < starts)}>{busy ? "Saving…" : <>Continue <ArrowRight size={15} aria-hidden /></>}</Button>}
-          secondary={<Button variant="ghost" onClick={() => { setStarts(""); setEnds(""); answer({ starts_on: null, ends_on: null }); }}>{kind === "collection" ? "It's ongoing" : "I don't know yet"}</Button>}>
+          primary={<Button type="submit" variant="primary" disabled={busy || (!!starts && !!ends && ends < starts)}>{busy ? t("common.saving") : <>{t("add.continue")} <ArrowRight size={15} aria-hidden /></>}</Button>}
+          secondary={<Button variant="ghost" onClick={() => { setStarts(""); setEnds(""); answer({ starts_on: null, ends_on: null }); }}>{kind === "collection" ? t("pn.ongoing") : t("pn.dont_know")}</Button>}>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5">
-              <span className="font-ui text-label font-semibold text-fg">{kind === "collection" ? "From" : "Opens"}</span>
+              <span className="font-ui text-label font-semibold text-fg">{kind === "collection" ? t("pn.from") : t("pn.opens")}</span>
               <Input type="date" value={starts} onChange={e => setStarts(e.target.value)} className="h-12 text-body" />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="font-ui text-label font-semibold text-fg">{kind === "collection" ? "Until" : "Closes"}</span>
+              <span className="font-ui text-label font-semibold text-fg">{kind === "collection" ? t("pn.until") : t("pn.closes")}</span>
               <Input type="date" value={ends} min={starts || undefined} onChange={e => setEnds(e.target.value)} className="h-12 text-body" />
             </label>
           </div>
-          {!!starts && !!ends && ends < starts && <p className="font-ui text-body-sm text-bad">It closes before it opens. Check the dates.</p>}
+          {!!starts && !!ends && ends < starts && <p className="font-ui text-body-sm text-bad">{t("pn.bad_dates")}</p>}
         </Screen>
       );
       break;
 
     case "where":
       body = (
-        <Screen title="Where will it be?" hint={kind === "collection" ? "Where the works will live, if you know." : "The venue or the city. Artists near it see your project first."}
+        <Screen title={t("pn.q_where")} hint={kind === "collection" ? t("pn.h_where_c") : t("pn.h_where")}
           onSubmit={() => answer({ place: place.trim() || null, lat: coords?.lat ?? null, lng: coords?.lng ?? null, online })}
-          primary={<Button type="submit" variant="primary" disabled={busy}>{busy ? "Saving…" : <>Continue <ArrowRight size={15} aria-hidden /></>}</Button>}
+          primary={<Button type="submit" variant="primary" disabled={busy}>{busy ? t("common.saving") : <>{t("add.continue")} <ArrowRight size={15} aria-hidden /></>}</Button>}
           secondary={<Button variant="ghost" onClick={() => { setPlace(""); setCoords(null); setOnline(false); answer({ place: null, lat: null, lng: null, online: false }); }}>I don&rsquo;t know yet</Button>}>
-          <PlacesAutocomplete value={place} placeholder="Search a venue or a city"
+          <PlacesAutocomplete value={place} placeholder={t("pn.search")}
             onChange={(r, raw) => { setPlace(r?.name || raw); setCoords(r ? { lat: r.lat, lng: r.lng } : null); }} />
           <div className="flex flex-wrap gap-2">
-            <Chip selected={online} onClick={() => setOnline(o => !o)}>{place.trim() ? "Online too" : "It's online"}</Chip>
+            <Chip selected={online} onClick={() => setOnline(o => !o)}>{place.trim() ? t("pn.online_too") : t("pn.online")}</Chip>
           </div>
         </Screen>
       );
@@ -212,44 +215,44 @@ export default function NewProjectPage() {
 
     case "about":
       body = (
-        <Screen title="What's it about?" hint="A few lines, the way you'd tell an artist over coffee. The idea, the mood, who it's for."
+        <Screen title={t("pn.q_about")} hint={t("pn.h_about")}
           onSubmit={() => answer({ about: about.trim() || null })}
-          primary={<Button type="submit" variant="primary" disabled={busy}>{busy ? "Saving…" : <>Continue <ArrowRight size={15} aria-hidden /></>}</Button>}
-          secondary={<Button variant="ghost" onClick={() => answer({})}>Skip</Button>}>
+          primary={<Button type="submit" variant="primary" disabled={busy}>{busy ? t("common.saving") : <>{t("add.continue")} <ArrowRight size={15} aria-hidden /></>}</Button>}
+          secondary={<Button variant="ghost" onClick={() => answer({})}>{t("add.skip")}</Button>}>
           <Textarea rows={5} maxLength={4000} value={about} onChange={e => setAbout(e.target.value)}
-            placeholder="Light, water and the first warm weeks of the year. Small works, mostly on paper, by artists from the city." aria-label="About the project" />
+            placeholder={t("pn.about_ph")} aria-label={t("pn.about_aria")} />
         </Screen>
       );
       break;
 
     case "looking":
       body = (
-        <Screen title="What are you looking for?" hint="Pick what helps. All of it goes with your invitations, so artists know what they're saying yes to."
+        <Screen title={t("pn.q_looking")} hint={t("pn.h_looking")}
           onSubmit={() => answer({ looking_for: lookingFor() })}
-          primary={<Button type="submit" variant="primary" disabled={busy}>{busy ? "Saving…" : <>Continue <ArrowRight size={15} aria-hidden /></>}</Button>}
-          secondary={<Button variant="ghost" onClick={() => answer({})}>Skip</Button>}>
+          primary={<Button type="submit" variant="primary" disabled={busy}>{busy ? t("common.saving") : <>{t("add.continue")} <ArrowRight size={15} aria-hidden /></>}</Button>}
+          secondary={<Button variant="ghost" onClick={() => answer({})}>{t("add.skip")}</Button>}>
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 font-ui text-label font-semibold text-fg">Kinds of work</legend>
+            <legend className="mb-2 font-ui text-label font-semibold text-fg">{t("pn.kinds")}</legend>
             <div className="flex flex-wrap gap-2">
-              {MEDIUMS.map(m => <Chip key={m} selected={mediums.includes(m)} onClick={() => setMediums(x => x.includes(m) ? x.filter(y => y !== m) : [...x, m])}>{m}</Chip>)}
+              {MEDIUMS.map(m => <Chip key={m} selected={mediums.includes(m)} onClick={() => setMediums(x => x.includes(m) ? x.filter(y => y !== m) : [...x, m])}>{t(`pkm.${m}` as MessageKey)}</Chip>)}
             </div>
           </fieldset>
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 font-ui text-label font-semibold text-fg">How do the works come in?</legend>
+            <legend className="mb-2 font-ui text-label font-semibold text-fg">{t("pn.how_in")}</legend>
             <div className="flex flex-wrap gap-2">
-              {(Object.keys(DEAL_LABEL) as ProjectDeal[]).map(k => <Chip key={k} selected={deal === k} onClick={() => setDeal(deal === k ? null : k)}>{DEAL_LABEL[k]}</Chip>)}
+              {(Object.keys(DEAL_LABEL) as ProjectDeal[]).map(k => <Chip key={k} selected={deal === k} onClick={() => setDeal(deal === k ? null : k)}>{t(DEAL_LABEL[k])}</Chip>)}
             </div>
           </fieldset>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5">
-              <span className="font-ui text-label font-semibold text-fg">About how many works?</span>
-              <Input inputMode="numeric" value={count} onChange={e => setCount(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="e.g. 20" className="h-12 text-body" />
+              <span className="font-ui text-label font-semibold text-fg">{t("pn.how_many")}</span>
+              <Input inputMode="numeric" value={count} onChange={e => setCount(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder={t("pn.eg20")} className="h-12 text-body" />
             </label>
             {deal === "sale" && (
               <label className="flex flex-col gap-1.5">
-                <span className="font-ui text-label font-semibold text-fg">Your commission on sales</span>
+                <span className="font-ui text-label font-semibold text-fg">{t("pn.commission")}</span>
                 <span className="relative">
-                  <Input inputMode="numeric" value={commission} onChange={e => setCommission(e.target.value.replace(/\D/g, "").slice(0, 2))} placeholder="e.g. 30" className="h-12 pr-10 text-body" />
+                  <Input inputMode="numeric" value={commission} onChange={e => setCommission(e.target.value.replace(/\D/g, "").slice(0, 2))} placeholder={t("pn.eg30")} className="h-12 pr-10 text-body" />
                   <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-ui text-body-sm text-fg-3">%</span>
                 </span>
               </label>
@@ -261,15 +264,15 @@ export default function NewProjectPage() {
 
     case "cover":
       body = (
-        <Screen title="Add a cover image" hint="A mood picture, the venue, or a work you love. It's the face of your invitations."
+        <Screen title={t("pn.q_cover")} hint={t("pn.h_cover")}
           onSubmit={() => answer({ cover_url: cover })}
-          primary={<Button type="submit" variant="primary" disabled={busy || uploading}>{busy ? "Saving…" : <>{cover ? "Continue" : "Continue without"} <ArrowRight size={15} aria-hidden /></>}</Button>}
+          primary={<Button type="submit" variant="primary" disabled={busy || uploading}>{busy ? t("common.saving") : <>{cover ? t("add.continue") : t("pn.continue_without")} <ArrowRight size={15} aria-hidden /></>}</Button>}
           secondary={!cover ? <Button variant="ghost" onClick={() => answer({})}>I&rsquo;ll add one later</Button> : undefined}>
           {cover ? (
             <div className="relative overflow-hidden rounded-card border-hair border-line bg-sunken">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={cover} alt="" className="aspect-[16/9] w-full object-cover" />
-              <button type="button" aria-label="Remove image" onClick={() => setCover(null)}
+              <button type="button" aria-label={t("pn.remove_img")} onClick={() => setCover(null)}
                 className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-pill border-outline border-ink bg-surface hover:bg-sunken">
                 <X size={14} aria-hidden />
               </button>
@@ -277,7 +280,7 @@ export default function NewProjectPage() {
           ) : (
             <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading}
               className={cn("flex aspect-[16/9] w-full flex-col items-center justify-center gap-2 rounded-card border-outline border-dashed border-line-strong font-ui text-body-sm font-semibold text-fg-3 transition-colors hover:border-ink hover:text-fg", uploading && "opacity-60")}>
-              <ImagePlus size={24} aria-hidden /> {uploading ? "Uploading…" : "Choose an image"}
+              <ImagePlus size={24} aria-hidden /> {uploading ? t("pn.uploading") : t("pn.choose_img")}
             </button>
           )}
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => addCover(e.target.files)} />
@@ -287,11 +290,11 @@ export default function NewProjectPage() {
 
     case "open":
       body = (
-        <Screen title="Let artists find it?" hint="Open projects show up in Scene, where artists look for places to show. They offer their works, and you say yes or no thanks.">
+        <Screen title={t("pn.q_open")} hint={t("pn.h_open")}>
           <div className="flex flex-col gap-2">
             {([
-              [true, "Yes, let artists offer work", "It shows in Scene. You can close it any time."],
-              [false, "No, I'll invite artists myself", "Only the artists you invite see it."],
+              [true, t("pn.yes"), t("pn.yes_line")],
+              [false, t("pn.no"), t("pn.no_line")],
             ] as [boolean, string, string][]).map(([v, label, line]) => (
               <button key={String(v)} type="button" disabled={busy} onClick={() => answer({ is_open: v })}
                 className={cn("flex items-center justify-between gap-4 rounded-card border-hair bg-surface px-4 py-3.5 text-left transition hover:border-ink hover:shadow-hard-2 focus-visible:border-ink focus-visible:shadow-hard-2 focus-visible:outline-none",
@@ -314,18 +317,18 @@ export default function NewProjectPage() {
           <div className="flex flex-col gap-2">
             <span aria-hidden className="grid h-12 w-12 place-items-center rounded-pill border-outline border-ink bg-mango text-on-mango"><Check size={22} strokeWidth={3} /></span>
             <h1 className="font-display text-h1 leading-tight text-fg">{project.title} is ready</h1>
-            <p className="font-ui text-body text-fg-2">Now bring artists in. Pick a work you&rsquo;d love to include and we&rsquo;ll write the invitation for you.</p>
+            <p className="font-ui text-body text-fg-2">{t("pn.bring")}</p>
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-card border-hair border-line bg-surface p-4 font-ui text-body-sm">
-            <dt className="text-fg-3">What</dt><dd className="text-fg">{KIND_LABEL[project.kind]}</dd>
-            <dt className="text-fg-3">When</dt><dd className="text-fg">{dateLine(project)}</dd>
-            <dt className="text-fg-3">Where</dt><dd className="text-fg">{placeLine(project)}</dd>
-            <dt className="text-fg-3">Artists</dt><dd className="text-fg">{project.is_open ? "Can find it in Scene and offer work" : "Only the ones you invite"}</dd>
-            {project.looking_for?.deal && <><dt className="text-fg-3">Works</dt><dd className="text-fg">{DEAL_LABEL[project.looking_for.deal]}</dd></>}
+            <dt className="text-fg-3">{t("pn.what")}</dt><dd className="text-fg">{t(KIND_LABEL[project.kind])}</dd>
+            <dt className="text-fg-3">{t("pn.when")}</dt><dd className="text-fg">{dateLine(project, locale)}</dd>
+            <dt className="text-fg-3">{t("pn.where")}</dt><dd className="text-fg">{placeLine(project, locale)}</dd>
+            <dt className="text-fg-3">{t("pn.artists")}</dt><dd className="text-fg">{project.is_open ? t("pn.artists_open") : t("pn.artists_invited")}</dd>
+            {project.looking_for?.deal && <><dt className="text-fg-3">{t("pn.works")}</dt><dd className="text-fg">{t(DEAL_LABEL[project.looking_for.deal])}</dd></>}
           </dl>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
-            <ButtonLink variant="ghost" href={projectHref(project.id)} className="sm:mr-auto">Open the project</ButtonLink>
-            <ButtonLink variant="primary" href={`/dashboard/looking?project=${project.id}`}>Invite your first artist <ArrowRight size={15} aria-hidden /></ButtonLink>
+            <ButtonLink variant="ghost" href={projectHref(project.id)} className="sm:mr-auto">{t("pn.open_project")}</ButtonLink>
+            <ButtonLink variant="primary" href={`/dashboard/looking?project=${project.id}`}>{t("pn.invite_first")} <ArrowRight size={15} aria-hidden /></ButtonLink>
           </div>
         </div>
       ) : null;
@@ -339,15 +342,15 @@ export default function NewProjectPage() {
     <div className="mx-auto flex min-h-[calc(100dvh-var(--shell-header)-4rem-var(--tabbar-space,0px))] w-full max-w-[560px] flex-col gap-8">
       <div className="flex items-center gap-3">
         <button type="button" onClick={back} disabled={idx <= 0 || step === "done" || !!single}
-          aria-label="Back" className="grid h-9 w-9 shrink-0 place-items-center rounded-control border-hair border-line bg-surface text-fg-2 transition-colors hover:border-ink hover:text-fg disabled:invisible">
+          aria-label={t("common.back")} className="grid h-9 w-9 shrink-0 place-items-center rounded-control border-hair border-line bg-surface text-fg-2 transition-colors hover:border-ink hover:text-fg disabled:invisible">
           <ArrowLeft size={17} aria-hidden />
         </button>
-        <div className="flex flex-1 gap-1" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={QUESTIONS} aria-valuenow={Math.min(idx, QUESTIONS)}>
+        <div className="flex flex-1 gap-1" role="progressbar" aria-label={t("pn.progress")} aria-valuemin={0} aria-valuemax={QUESTIONS} aria-valuenow={Math.min(idx, QUESTIONS)}>
           {!single && Array.from({ length: QUESTIONS }).map((_, i) => (
             <span key={i} className={cn("h-1.5 flex-1 rounded-pill transition-colors duration-base", i < idx || step === "done" ? "bg-ink" : i === idx ? "bg-mango" : "bg-line")} />
           ))}
         </div>
-        <Link href={closeHref} aria-label={project ? "Close, your project is saved" : "Close"} title={project ? "Your project is saved" : undefined}
+        <Link href={closeHref} aria-label={project ? t("pn.close_saved") : t("common.close")} title={project ? t("pn.saved") : undefined}
           className="grid h-9 w-9 shrink-0 place-items-center rounded-control border-hair border-line bg-surface text-fg-2 transition-colors hover:border-ink hover:text-fg">
           {step === "done" ? <Check size={17} aria-hidden /> : <X size={17} aria-hidden />}
         </Link>
@@ -358,7 +361,7 @@ export default function NewProjectPage() {
       <div key={step} className="flex flex-1 flex-col animate-drop-in">{body}</div>
 
       {project && !single && step !== "done" && step !== "kind" && step !== "title" && (
-        <p className="text-center font-ui text-caption text-fg-3">Saved as you go. Close anytime and pick up later.</p>
+        <p className="text-center font-ui text-caption text-fg-3">{t("pn.saved_go")}</p>
       )}
     </div>
   );

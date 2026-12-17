@@ -4,6 +4,7 @@
 //   Offers that need you, one row each
 //   On your walls now · Coming up · Wall history, one row each, one level down
 // Artists who land here by mistake get pointed to their works.
+import { mediumText } from "@/lib/medium";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, ImageIcon, Plus, QrCode } from "lucide-react";
@@ -14,7 +15,7 @@ import { wallTermsLine, type WallDetails } from "../scene/feed";
 import { type WallEntry, isVenueRole } from "@/lib/site";
 import { type VenueData, type WallPost, loadVenue } from "@/lib/venue";
 import { type DealView, dealLink, isClosed, needsMe } from "@/lib/deals";
-import { formatMoney, shortDay } from "@/lib/format";
+import { formatMoney, formatSize, shortDay } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { useKept, useRefresh } from "@/lib/kept";
@@ -149,8 +150,8 @@ export default function WallsPage() {
 }
 
 function CallCard({ p, onClose }: { p: WallPost; onClose: () => void }) {
-  const { t, tn } = useT();
-  const terms = wallTermsLine((p.details || {}) as WallDetails);
+  const { t, tn, locale } = useT();
+  const terms = wallTermsLine((p.details || {}) as WallDetails, locale);
   return (
     <li className="am-tab-in flex flex-col gap-2 rounded-card border-hair border-line bg-surface p-5">
       <div className="flex items-start justify-between gap-3">
@@ -167,10 +168,10 @@ function CallCard({ p, onClose }: { p: WallPost; onClose: () => void }) {
 }
 
 function OfferRow({ d }: { d: DealView }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const w = d.works[0];
   const title = [w?.title || t("works.untitled"), d.works.length > 1 ? `+ ${d.works.length - 1}` : ""].filter(Boolean).join(" ");
-  const line = [d.other?.full_name, w?.medium, w?.width_cm && w?.height_cm ? `${Number(w.width_cm)} × ${Number(w.height_cm)} cm` : null,
+  const line = [d.other?.full_name, mediumText(w?.medium, locale), w?.width_cm && w?.height_cm ? formatSize(w.width_cm, w.height_cm, null, locale) : null,
     w?.wall_terms === "loan" ? null : formatMoney(w?.price, w?.currency)].filter(Boolean).join(" · ");
   return (
     <li>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LegalPage, Section } from "@/components/legal/LegalPage";
-import { LAST_UPDATED, MIN_AGE, OPERATOR, OPERATOR_LINE } from "@/lib/legal";
+import { ByLang, LegalPage, Section } from "@/components/legal/LegalPage";
+import { LAST_UPDATED, LAST_UPDATED_CS, MIN_AGE, OPERATOR, OPERATOR_LINE } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "Terms",
@@ -9,6 +9,10 @@ export const metadata: Metadata = {
 };
 
 export default function TermsPage() {
+  return <ByLang cs={<TermsCs />} en={<TermsEn />} />;
+}
+
+function TermsEn() {
   return (
     <LegalPage
       eyebrow={`Last updated ${LAST_UPDATED}`}
@@ -78,6 +82,81 @@ export default function TermsPage() {
         <p>
           Disagreements go to Czech courts. Consumers can also use the Czech Trade Inspection Authority&rsquo;s out-of-court
           resolution (<a href="https://adr.coi.cz" target="_blank" rel="noreferrer">adr.coi.cz</a>).
+        </p>
+      </Section>
+    </LegalPage>
+  );
+}
+
+function TermsCs() {
+  return (
+    <LegalPage
+      eyebrow={`Naposledy upraveno ${LAST_UPDATED_CS}`}
+      title="Podmínky"
+      intro="Pravidla pro používání Artomanga, lidsky. Založením účtu s nimi souhlasíte."
+    >
+      <Section title="S kým máte co do činění">
+        <p>
+          Artomango provozuje <strong>{OPERATOR_LINE}</strong>,{" "}
+          <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a>. Tyto podmínky se řídí českým právem.
+        </p>
+      </Section>
+
+      <Section title="Váš účet">
+        <ul>
+          <li>Musí vám být alespoň {MIN_AGE} let.</li>
+          <li>Uvádějte o sobě pravdu. Když registrujete podnik, musíte za něj smět jednat.</li>
+          <li>Heslo si nechte pro sebe. Za to, co se v účtu děje, odpovídáte vy, ledaže se do něj někdo vloupal a vy jste nám to hned dali vědět.</li>
+          <li>Artomango je zdarma a z vašich prodejů si nebereme žádnou provizi. Pokud někdy přidáme placené doplňky nebo pokladnu s poplatkem, napíšeme vám to e-mailem nejméně 30 dní předem, nikdy se to nebude týkat už uskutečněných prodejů a cenu, jak často se obnovuje a jak to zrušit, uvidíte hned u tlačítka, ještě než cokoli zaplatíte.</li>
+        </ul>
+      </Section>
+
+      <Section title="Vaše dílo zůstává vaše">
+        <p>
+          Ke všemu umění, fotkám a textům, které přidáte, si ponecháváte veškerá práva. Dáváte nám bezplatné nevýhradní svolení je
+          ukládat, ukazovat na Artomangu a na vaší veřejné stránce, dělat z nich menší náhledy a štítky a ukazovat je v e-mailech
+          a náhledech, a to jen kvůli provozu služby. Svolení končí, když je smažete, kromě kopií v dohodách, které už druzí podepsali.
+        </p>
+        <p>Přidávejte jen dílo, které jste vytvořili nebo máte právo ukazovat. Nic nezákonného, nenávistného ani cizí soukromé údaje.</p>
+      </Section>
+
+      <Section title="Dohody, smlouvy a prodeje">
+        <p>
+          Artomango pomáhá umělcům, podnikům a kurátorům najít se navzájem a sepsat, na čem se domluvili. Dohoda je mezi vámi
+          a nimi; my nejsme její stranou a nekontrolujeme, zda lidé dodrží slovo. Podpis napsaným jménem vás má zavazovat,
+          proto si dohodu před podpisem přečtěte.
+        </p>
+        <p>
+          Když má dílo tlačítko Koupit, vede na odkaz, který si umělec vybral. Prodej proběhne tam, mezi umělcem a kupujícím.
+          Žádnou provizi z něj nebereme.
+        </p>
+      </Section>
+
+      <Section title="Když je něco špatně">
+        <p>
+          Pokud něco na Artomangu kopíruje vaše dílo, porušuje zákon nebo zveřejňuje soukromé údaje, <Link href="/report">nahlaste to</Link>.
+          Každé hlášení si přečte člověk. Obsah nebo účty, které tato pravidla porušují, můžeme skrýt, odstranit nebo zrušit
+          a dotyčnému řekneme proč a jak se odvolat, pokud nám to zákon nezakazuje.
+        </p>
+      </Section>
+
+      <Section title="Naše část">
+        <p>
+          Děláme vše pro to, aby Artomango běželo a vaše data byla v bezpečí, ale nemůžeme slíbit, že nikdy nevypadne ani nebude
+          mít chyby. V rozsahu, který zákon dovoluje, neodpovídáme za nepřímé ztráty ani za to, co dělají jiní lidé. Nic z toho
+          neomezuje vaše práva spotřebitele podle práva EU a ČR.
+        </p>
+      </Section>
+
+      <Section title="Odchod a změny">
+        <p>
+          Můžete kdykoli skončit a požádat o smazání účtu. Účet, který pravidla vážně nebo opakovaně porušuje, můžeme zrušit.
+          Pokud podmínky změníme v něčem podstatném, dáme vám vědět nejméně 30 dní předem. Jak zacházíme s vašimi údaji,
+          popisují <Link href="/privacy">zásady ochrany soukromí</Link>.
+        </p>
+        <p>
+          Spory řeší české soudy. Spotřebitelé mohou využít i mimosoudní řešení u České obchodní inspekce
+          (<a href="https://adr.coi.cz" target="_blank" rel="noreferrer">adr.coi.cz</a>).
         </p>
       </Section>
     </LegalPage>

@@ -2,7 +2,8 @@
 // Settings and help (canvas frame X-SETTINGS). One page for every role,
 // three headed groups: You, Help, The small print. Language is a sheet.
 import { useState } from "react";
-import { Banknote, Bell, BookOpen, Check, Flag, Languages, LogOut, X } from "lucide-react";
+import { Banknote, Bell, BookOpen, Check, Flag, Languages, LogOut, Mail, X } from "lucide-react";
+import { OPERATOR } from "@/lib/legal";
 import { createClient } from "@/lib/supabase/client";
 import { useT, type Locale } from "@/lib/i18n";
 import { ListSection, Row, RowIcon, Segmented, Sheet } from "@/components/ui";
@@ -29,7 +30,8 @@ export default function SettingsPage() {
       </ListSection>
 
       <ListSection title={t("me.s.help")}>
-        <Row lead={icon(BookOpen)} title={t("settings.guides")} sub={t("settings.guides_sub")} href="/dashboard/education" />
+        <Row lead={icon(BookOpen)} title={t("settings.guides")} sub={t("settings.guides_sub")} href="/dashboard/you/guides" />
+        <Row lead={icon(Mail)} title={t("guides.ask")} sub={OPERATOR.email} href={`mailto:${OPERATOR.email}`} />
         <Row lead={icon(Flag)} title={t("settings.report")} sub={t("me.s.report_sub")} href="/report" />
       </ListSection>
 

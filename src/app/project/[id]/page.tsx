@@ -5,6 +5,10 @@
 //   - an invitation link: /project/<id>?invite=<token>
 // Artists offer their works from here. Someone without an account joins
 // first and comes straight back (register ?next=).
+import { useT } from "@/lib/i18n";
+import { en, type MessageKey } from "@/i18n/en";
+import { formatSize } from "@/lib/format";
+import { vocative } from "@/lib/czech";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -16,6 +20,7 @@ import { OfferWorkModal, type OfferTarget } from "@/components/OfferWorkModal";
 import { type PublicProject, DEAL_LABEL, KIND_LABEL, dateLine, isCuratorRole, placeLine, projectHref } from "@/lib/projects";
 
 export default function PublicProjectPage() {
+  const { t, tn, locale } = useT();
   const { id } = useParams<{ id: string }>();
   const [p, setP] = useState<PublicProject | null | undefined>(undefined);
   const [token, setToken] = useState<string | null>(null);
@@ -24,8 +29,8 @@ export default function PublicProjectPage() {
   const [offered, setOffered] = useState(false);
 
   useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get("invite");
-    setToken(t);
+    const inv = new URLSearchParams(window.location.search).get("invite");
+    setToken(inv);
     const sb = createClient();
     (async () => {
       const { data: { user } } = await sb.auth.getUser();
@@ -56,29 +61,29 @@ export default function PublicProjectPage() {
   );
   if (!p) return (
     <Shell signedIn={!!me}>
-      <EmptyState title="This project isn't public" description="The curator may have closed it, or the link is incomplete. Ask them for a new link."
-        action={<ButtonLink variant="secondary" href="/explore">Explore Artomango</ButtonLink>} />
+      <EmptyState title={t("ppj.not_public")} description={t("ppj.not_public_body")}
+        action={<ButtonLink variant="secondary" href="/explore">{t("lp.explore")}</ButtonLink>} />
     </Shell>
   );
 
   const lf = p.looking_for || {};
-  const firstName = (p.owner?.name || "").split(/\s+/)[0] || "the curator";
+  const firstName = (p.owner?.name || "").split(/\s+/)[0] || t("ppj.the_curator");
 
   const cta = !canOffer ? null : offered ? (
     <div className="flex flex-col gap-2">
-      <p className="font-ui text-body font-semibold text-fg">You&rsquo;ve offered work to this project.</p>
-      <ButtonLink variant="secondary" href="/dashboard/inbox/deals" className="self-start">See it in Deals</ButtonLink>
+      <p className="font-ui text-body font-semibold text-fg">{t("ppj.offered")}</p>
+      <ButtonLink variant="secondary" href="/dashboard/inbox/deals" className="self-start">{t("ppj.see_deals")}</ButtonLink>
     </div>
   ) : me ? (
     asArtist ? (
       <Button variant="primary" className="self-start" onClick={() => setOffer({ recipientId: p.owner!.id, name: p.owner!.name, avatar: p.owner!.avatar, projectId: p.id, contextTitle: p.title })}>
-        Offer your work
+        {t("ppj.offer")}
       </Button>
-    ) : <p className="font-ui text-body-sm text-fg-3">Artists offer their works here. You&rsquo;re signed in with a {me.role === "curator" ? "curator" : "venue"} account.</p>
+    ) : <p className="font-ui text-body-sm text-fg-3">{t("ppj.other_role", { role: t(me.role === "curator" ? "ppj.role_curator" : "ppj.role_venue") })}</p>
   ) : (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-      <ButtonLink variant="primary" href={`/register?role=artist&next=${encodeURIComponent(here)}`}>Join free to offer your work</ButtonLink>
-      <ButtonLink variant="ghost" href={`/login?next=${encodeURIComponent(here)}`}>I have an account</ButtonLink>
+      <ButtonLink variant="primary" href={`/register?role=artist&next=${encodeURIComponent(here)}`}>{t("ppj.join")}</ButtonLink>
+      <ButtonLink variant="ghost" href={`/login?next=${encodeURIComponent(here)}`}>{t("ppj.have_account")}</ButtonLink>
     </div>
   );
 
@@ -86,8 +91,8 @@ export default function PublicProjectPage() {
     <Shell signedIn={!!me}>
       {mine && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border-hair border-line bg-mango-soft px-4 py-3 font-ui text-body-sm text-fg">
-          <span>This is how others see your project{p.is_public ? "" : ". The public page is off, so only artists it's open to or invited can open it"}.</span>
-          <Link href={projectHref(p.id)} className="inline-flex items-center gap-1 font-semibold underline-offset-2 hover:underline"><ArrowLeft size={14} aria-hidden /> Back to the project</Link>
+          <span>{t(p.is_public ? "ppj.preview" : "ppj.preview_private")}</span>
+          <Link href={projectHref(p.id)} className="inline-flex items-center gap-1 font-semibold underline-offset-2 hover:underline"><ArrowLeft size={14} aria-hidden /> {t("ppj.back")}</Link>
         </div>
       )}
 
@@ -99,22 +104,22 @@ export default function PublicProjectPage() {
         <div className="flex flex-col gap-5 p-5 sm:p-8">
           {p.invite && !mine && (
             <p className="font-ui text-body text-fg-2">
-              {p.invite.name ? `${p.invite.name.split(/\s+/)[0]}, ` : ""}{firstName} would like you to be part of this.
+              {t("ppj.invited", { name: p.invite.name ? `${locale === "cs" ? vocative(p.invite.name) : p.invite.name.split(/\s+/)[0]}, ` : "", curator: firstName })}
             </p>
           )}
           <div className="flex flex-col gap-2">
-            <Eyebrow>{KIND_LABEL[p.kind]}</Eyebrow>
+            <Eyebrow>{t(KIND_LABEL[p.kind])}</Eyebrow>
             <h1 className="font-display text-display leading-[0.95] text-fg">{p.title}</h1>
             <div className="flex flex-wrap gap-x-5 gap-y-1 font-ui text-body text-fg-2">
-              <span className="inline-flex items-center gap-1.5"><CalendarDays size={16} aria-hidden /> {dateLine(p)}</span>
-              <span className="inline-flex items-center gap-1.5"><MapPin size={16} aria-hidden /> {placeLine(p)}</span>
+              <span className="inline-flex items-center gap-1.5"><CalendarDays size={16} aria-hidden /> {dateLine(p, locale)}</span>
+              <span className="inline-flex items-center gap-1.5"><MapPin size={16} aria-hidden /> {placeLine(p, locale)}</span>
             </div>
           </div>
           {p.owner && (
             <div className="flex items-center gap-3">
               <Avatar name={p.owner.name} src={p.owner.avatar} size="md" />
               <span className="flex flex-col">
-                <span className="font-ui text-caption text-fg-3">Curated by</span>
+                <span className="font-ui text-caption text-fg-3">{t("ppj.curated")}</span>
                 <span className="font-ui text-body font-semibold text-fg">{p.owner.name}</span>
               </span>
             </div>
@@ -127,17 +132,17 @@ export default function PublicProjectPage() {
         <section className="grid gap-6 lg:grid-cols-3">
           {p.about && (
             <div className="flex flex-col gap-2 lg:col-span-2">
-              <Eyebrow>About</Eyebrow>
+              <Eyebrow>{t("ppj.about")}</Eyebrow>
               <p className="max-w-[64ch] whitespace-pre-line font-ui text-lead text-fg">{p.about}</p>
             </div>
           )}
           {(lf.mediums?.length || lf.deal || lf.count) && (p.is_open || p.invite || mine) ? (
             <div className={cn("flex flex-col gap-3 rounded-card border-hair border-line bg-surface p-5", !p.about && "lg:col-span-3")}>
-              <Eyebrow>Looking for</Eyebrow>
+              <Eyebrow>{t("ppj.looking")}</Eyebrow>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 font-ui text-body-sm">
-                {!!lf.mediums?.length && <><dt className="text-fg-3">Kinds</dt><dd className="text-fg">{lf.mediums.join(", ")}</dd></>}
-                {lf.deal && <><dt className="text-fg-3">Works</dt><dd className="text-fg">{DEAL_LABEL[lf.deal]}{lf.deal === "sale" && lf.commission != null ? `, ${lf.commission}% commission` : ""}</dd></>}
-                {!!lf.count && <><dt className="text-fg-3">How many</dt><dd className="text-fg">About {lf.count} works</dd></>}
+                {!!lf.mediums?.length && <><dt className="text-fg-3">{t("ppj.kinds")}</dt><dd className="text-fg">{lf.mediums.map(m => (`pkm.${m}` in en ? t(`pkm.${m}` as MessageKey) : m)).join(", ")}</dd></>}
+                {lf.deal && <><dt className="text-fg-3">{t("ppj.works")}</dt><dd className="text-fg">{t(DEAL_LABEL[lf.deal])}{lf.deal === "sale" && lf.commission != null ? `, ${t("ppj.commission", { n: lf.commission })}` : ""}</dd></>}
+                {!!lf.count && <><dt className="text-fg-3">{t("ppj.how_many")}</dt><dd className="text-fg">{t("ppj.about_n", { n: lf.count })}</dd></>}
               </dl>
             </div>
           ) : null}
@@ -147,8 +152,8 @@ export default function PublicProjectPage() {
       {p.works.length > 0 && (
         <section className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
-            <Eyebrow>In the {p.kind === "collection" ? "collection" : "show"}</Eyebrow>
-            <h2 className="font-display text-h2 leading-tight text-fg">{p.works.length} {p.works.length === 1 ? "work" : "works"} from {new Set(p.works.map(w => w.artist)).size} {new Set(p.works.map(w => w.artist)).size === 1 ? "artist" : "artists"}</h2>
+            <Eyebrow>{t(p.kind === "collection" ? "ppj.in_collection" : "ppj.in_show")}</Eyebrow>
+            <h2 className="font-display text-h2 leading-tight text-fg">{tn("ppj.works", p.works.length)} {tn("ppj.artists", new Set(p.works.map(w => w.artist)).size)}</h2>
           </div>
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {p.works.map(w => (
@@ -157,7 +162,7 @@ export default function PublicProjectPage() {
                   <Mat src={w.image} alt={w.title} className="aspect-square rounded-card border-hair border-line transition group-hover:border-ink" />
                   <span className="flex flex-col">
                     <span className="truncate font-ui text-body-sm font-semibold text-fg">{w.title}</span>
-                    <span className="truncate font-ui text-caption text-fg-3">{w.artist}{w.width_cm && w.height_cm ? ` · ${Number(w.width_cm)} × ${Number(w.height_cm)} cm` : ""}</span>
+                    <span className="truncate font-ui text-caption text-fg-3">{w.artist}{w.width_cm && w.height_cm ? ` · ${formatSize(w.width_cm, w.height_cm, null, locale)}` : ""}</span>
                   </span>
                 </Link>
               </li>

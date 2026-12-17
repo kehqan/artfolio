@@ -58,7 +58,7 @@ export default function PlacePage() {
       <BackToPlaces />
       <h1 className="font-display text-h1 leading-none">{place.name}</h1>
 
-      <div className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      <div className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 sm:mx-0 sm:scroll-px-0 sm:px-0">
         {photos.map((_, i) => (
           <PlacePic key={i} place={place} index={i} className={cn("aspect-[4/3] shrink-0 snap-start rounded-card", photos.length > 1 ? "w-[78%]" : "w-full")} />
         ))}

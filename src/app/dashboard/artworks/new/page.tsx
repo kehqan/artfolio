@@ -80,6 +80,17 @@ export default function AddWorkPage() {
   const uploads = useRef<Record<string, Promise<string | null>>>({});
   // Picked once: a second tap or a retry on a bad connection can't save the work twice.
   const workId = useRef(newId());
+  const firstAt = useRef<number | null>(null);
+  useEffect(() => { if (firstAt.current === null && userId) firstAt.current = at; }, [userId, at]);
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const n = e.state?.amAdd;
+      setError("");
+      setAt(typeof n === "number" ? n : firstAt.current ?? 0);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   // Who, which currency they use, and whether we're finishing a saved work.
   useEffect(() => {
@@ -150,16 +161,20 @@ export default function AddWorkPage() {
   const idx = flow.indexOf(step);
   const questions = flow.filter(s => s !== "done").length;
 
+  // Each step is a history entry, so the phone's Back goes one step back and
+  // keeps what was typed (Dec 2026 testers: Back left the flow and lost the title).
   function next() {
     setError("");
     const i = flow.indexOf(step);
-    const n = flow[i + 1];
-    setAt(steps.indexOf(n ?? "done"));
+    const n = steps.indexOf(flow[i + 1] ?? "done");
+    try { window.history.pushState({ ...window.history.state, amAdd: n }, ""); } catch { /* old browser: steps still work */ }
+    setAt(n);
   }
   function back() {
     setError("");
     const i = flow.indexOf(step);
     if (i <= 0) return;
+    if (typeof window.history.state?.amAdd === "number") { window.history.back(); return; }
     setAt(steps.indexOf(flow[i - 1]));
   }
 

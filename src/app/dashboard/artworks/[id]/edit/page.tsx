@@ -149,7 +149,7 @@ export default function EditArtworkPage() {
 
       {/* Photos */}
       <section ref={photos} aria-label={t("ed.photos")} className={cn("flex flex-col gap-2 rounded-card transition-shadow duration-500", glowPhotos && "shadow-[0_0_0_4px_var(--color-mango)]")}>
-        <div className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+        <div className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:scroll-px-0 sm:px-0">
           {images.map((src, i) => (
             <div key={src} className="relative h-28 w-24 shrink-0 snap-start overflow-hidden rounded-control border-outline border-ink bg-sunken">
               <button type="button" onClick={() => i > 0 && makeCover(src)} aria-label={i === 0 ? t("ed.cover") : t("ed.make_cover")} className="block h-full w-full">

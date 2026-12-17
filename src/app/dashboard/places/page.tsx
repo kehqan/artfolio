@@ -128,7 +128,7 @@ function ArtistPlaces({ wish }: { wish: ReturnType<typeof useWish> }) {
                 <h2 id="openwalls" className="font-display text-h3">{t("wish.open_walls")}</h2>
                 <span className="font-ui text-label font-bold tabular-nums text-fg-2">{openCount}</span>
               </div>
-              <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
+              <div className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:scroll-px-0 sm:px-0">
                 {opened.map(p => (
                   <OpenCard key={p.id} href={`/dashboard/places/${p.id}`} name={p.name} facts={[p.district, p.wall_m ? t("wish.wall_m", { m: Number(p.wall_m) }) : null].filter(Boolean).join(" · ")}
                     pic={<PlacePic place={p} className="h-full w-full" />} sole={openCount === 1} />

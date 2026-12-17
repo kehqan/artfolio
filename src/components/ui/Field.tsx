@@ -7,10 +7,10 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
-import { cn } from "./cn";
+import { cn, withBase } from "./cn";
 
 const control =
-  "w-full rounded-control border-hair border-line-strong bg-surface font-ui text-control text-fg " +
+  "rounded-control border-hair border-line-strong bg-surface font-ui text-control text-fg " +
   "placeholder:text-fg-3 transition-[border-color,box-shadow] duration-fast ease-out " +
   "hover:border-n-400 focus:border-ink focus:shadow-hard-1 focus:outline-none " +
   "disabled:cursor-not-allowed disabled:bg-sunken disabled:text-fg-disabled " +
@@ -24,12 +24,12 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   { className, ...props },
   ref,
 ) {
-  return <input ref={ref} className={cn(control, "h-10 px-3", className)} {...props} />;
+  return <input ref={ref} className={cn(control, withBase("w-full h-10 px-3", className))} {...props} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(
   function Textarea({ className, rows = 4, ...props }, ref) {
-    return <textarea ref={ref} rows={rows} className={cn(control, "resize-y px-3 py-2.5", className)} {...props} />;
+    return <textarea ref={ref} rows={rows} className={cn(control, withBase("w-full resize-y px-3 py-2.5", className))} {...props} />;
   },
 );
 
@@ -38,7 +38,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   ref,
 ) {
   return (
-    <select ref={ref} className={cn(control, "h-10 cursor-pointer px-3", className)} {...props}>
+    <select ref={ref} className={cn(control, withBase("w-full h-10 cursor-pointer px-3", className))} {...props}>
       {children}
     </select>
   );

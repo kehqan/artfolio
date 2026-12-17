@@ -3,7 +3,7 @@
 // Each looks like what it is, so they read at a glance without labels:
 //   Places   a wide strip: how many places want art, with their faces.
 //   Calendar a date block, like a page torn from a desk calendar.
-//   Week     the scan count with a 7-day bar chart.
+//   Week     the scan count, a bar per day named under it.
 // Plain props only, so the admin widget library can show every state.
 import Link from "next/link";
 import { MapPin, QrCode } from "lucide-react";
@@ -38,9 +38,6 @@ export function PlacesWidget({ count, places, city, glow, href = "/dashboard/pla
           {count > 0 ? shown.map(p => p.name).join(", ") : t("home.places_none_sub")}
         </span>
       </span>
-      {count > 0 && (
-        <span className="grid h-10 min-w-10 shrink-0 place-items-center rounded-pill border-outline border-ink bg-mango px-2 font-display text-h3 font-extrabold tabular-nums text-on-mango">{count}</span>
-      )}
     </Link>
   );
 }
@@ -76,11 +73,17 @@ export function CalendarWidget({ next, href = "/dashboard/calendar" }: { next: N
   );
 }
 
+/** Weekday of the i-th bar (0 = six days ago, 6 = today), Prague time. */
+function dayName(i: number, loc: string, style: "narrow" | "long") {
+  return new Date(Date.now() - (6 - i) * 864e5).toLocaleDateString(loc, { weekday: style, timeZone: "Europe/Prague" });
+}
+
 /** Scans of your labels this week, with a bar per day, and Buy taps. */
 export function WeekWidget({ scans, taps, days, top, hasLabels, glow, href = "/dashboard/labels" }: {
   glow?: boolean; scans: number; taps: number; days?: number[]; top?: string | null; hasLabels: boolean; href?: string;
 }) {
-  const { t, tn } = useT();
+  const { t, tn, locale } = useT();
+  const loc = locale === "cs" ? "cs-CZ" : "en-GB";
   const bars = days && days.length === 7 ? days : [0, 0, 0, 0, 0, 0, 0];
   const max = Math.max(1, ...bars);
   if (!hasLabels) return (
@@ -103,10 +106,14 @@ export function WeekWidget({ scans, taps, days, top, hasLabels, glow, href = "/d
           <span className="font-display text-[34px] font-extrabold leading-none tabular-nums text-fg"><span className={glow ? "am-glow" : undefined}>{scans}</span></span>
           <span className="font-ui text-caption text-fg-3">{tn("home.w.scans", scans)}</span>
         </span>
-        <span aria-hidden className="flex h-12 items-end gap-[3px]">
+        {/* A bar per day, each named under it, today last (round 2 testers: a
+            chart with no days or axis says nothing). */}
+        <span role="img" aria-label={bars.map((n, i) => `${dayName(i, loc, "long")} ${n}`).join(", ")} className="flex gap-[3px]">
           {bars.map((n, i) => (
-            <span key={i} className={cn("w-[7px] rounded-t-[2px]", i === 6 ? "bg-mango ring-1 ring-ink" : n ? "bg-ink" : "bg-line")}
-              style={{ height: `${Math.max(12, (n / max) * 100)}%` }} />
+            <span key={i} className="flex w-[9px] flex-col items-center gap-0.5">
+              <span className="flex h-9 w-full items-end"><span className={cn("block w-full", n ? "bg-ink" : "bg-line")} style={{ height: `${n ? Math.max(12, (n / max) * 100) : 6}%` }} /></span>
+              <span className={cn("font-ui text-[9px] font-semibold leading-none", i === 6 ? "text-fg" : "text-fg-3")}>{dayName(i, loc, "narrow")}</span>
+            </span>
           ))}
         </span>
       </span>

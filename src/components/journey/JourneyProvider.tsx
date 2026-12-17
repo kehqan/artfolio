@@ -83,7 +83,9 @@ export function JourneyProvider({ children }: { children: ReactNode }) {
 
   const push = useCallback((t: Omit<Toast, "id">) => {
     const id = ++seq.current;
-    setToasts(list => [...list.slice(-2), { ...t, id }]);
+    // One toast per message: a second "Saved" replaces the first instead of
+    // stacking over the form (round 2 testers).
+    setToasts(list => [...list.filter(x => x.title !== t.title).slice(-2), { ...t, id }]);
     setTimeout(() => dismiss(id), t.ms);
     return id;
   }, [dismiss]);

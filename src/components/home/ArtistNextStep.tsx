@@ -9,7 +9,7 @@
 //   6. All done: share your site.
 // useArtistHome() loads everything once; Home's rows read the same state.
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Hand, ImagePlus, Landmark, MapPin, Palette, Share2 } from "lucide-react";
+import { CheckCircle2, Hand, ImagePlus, MapPin, Wallet, Palette, Share2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { type FeedItem, isLive, isPast, loadFeed, wantsArt } from "@/app/dashboard/scene/feed";
 import { type PlaceArtwork, cityOf, isSold, sameCity, wallReady } from "@/lib/places";
@@ -198,10 +198,10 @@ export function ArtistNextStep({ s, reload }: { s: ArtistHomeState | null; reloa
       secondary: { label: t("next.choose"), href: "/dashboard/works" },
       row: { title, sub: t("next.open_cta"), image: ready[0].images?.[0] ?? null, onClick: () => openToWall(ids) } });
   } else if (needsPay(s)) {
-    todos.push({ key: "pay", icon: <Landmark size={24} aria-hidden />, progress: showProgress,
+    todos.push({ key: "pay", icon: <Wallet size={24} aria-hidden />, progress: showProgress,
       title: t("next.pay_title"), line: t("next.pay_line"),
       primary: { label: t("next.pay_cta"), href: "/dashboard/you/getting-paid" },
-      row: { title: t("next.pay_title"), icon: <Landmark size={18} aria-hidden />, href: "/dashboard/you/getting-paid" } });
+      row: { title: t("next.pay_title"), icon: <Wallet size={18} aria-hidden />, href: "/dashboard/you/getting-paid" } });
   } else if (!s.hasSite) {
     todos.push({ key: "site", icon: <Palette size={24} aria-hidden />, progress: showProgress,
       title: t("next.site_title"), line: t("next.site_line"),

@@ -118,7 +118,7 @@ export default function DealPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-[640px] flex-col gap-4 pb-24">
-      <Gallery images={images} alt={w?.title || ""} className="aspect-[5/4] rounded-card" />
+      <Gallery images={images} alt={w?.title || ""} className="aspect-[5/4]" />
       <div className="flex flex-col gap-1">
         <h1 className="font-display text-h1 leading-tight text-fg sm:text-display">{title}</h1>
         {line && <p className="font-ui text-body-sm text-fg-2">{line}</p>}

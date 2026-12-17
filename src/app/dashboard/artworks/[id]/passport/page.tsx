@@ -11,7 +11,7 @@ import { QrCode as QrSvg } from "@/components/labels/QrCode";
 import {
   ArrowLeft, Shield, CheckCircle2, ExternalLink, Plus, Trash2, MapPin, Calendar,
   Check, Eye, History, QrCode, Copy, Lock, Link2, ScrollText,
-  PenTool, BadgeDollarSign, ArrowRightLeft, Landmark, Wrench, Scale, Gift, Repeat,
+  PenTool, Banknote, ArrowRightLeft, Landmark, Wrench, Scale, Gift, Repeat,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -35,7 +35,7 @@ type ProvenanceEntry = {
 
 const EVENT_TYPES: Array<{ key: string; label: MessageKey; icon: LucideIcon }> = [
   { key: "created",     label: "pp.ev_created",     icon: PenTool },
-  { key: "sold",        label: "pp.ev_sold",        icon: BadgeDollarSign },
+  { key: "sold",        label: "pp.ev_sold",        icon: Banknote },
   { key: "transferred", label: "pp.ev_transferred", icon: ArrowRightLeft },
   { key: "exhibited",   label: "pp.ev_exhibited",   icon: Landmark },
   { key: "restored",    label: "pp.ev_restored",    icon: Wrench },
@@ -376,7 +376,7 @@ export default function PassportManagePage() {
           </div>
           {artwork.images?.[0] ? (
             <div className="relative hidden min-h-[240px] bg-sunken md:block">
-              <img loading="lazy" decoding="async" src={artwork.images[0]} alt="" className="absolute inset-0 h-full w-full object-cover" />
+              <img loading="lazy" decoding="async" src={artwork.images[0]} alt="" className="absolute inset-0 h-full w-full object-contain" />
             </div>
           ) : (
             <div className="hidden place-items-center bg-sunken text-fg-3 md:grid">
@@ -490,7 +490,7 @@ export default function PassportManagePage() {
             <Card padding="none">
               {artwork.images?.[0] && (
                 <div className="aspect-[4/3] bg-sunken">
-                  <img loading="lazy" decoding="async" src={artwork.images[0]} alt={artwork.title} className="h-full w-full object-cover" />
+                  <img loading="lazy" decoding="async" src={artwork.images[0]} alt={artwork.title} className="h-full w-full object-contain" />
                 </div>
               )}
 

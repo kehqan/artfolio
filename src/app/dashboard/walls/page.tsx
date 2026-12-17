@@ -176,9 +176,9 @@ function OfferRow({ d }: { d: DealView }) {
   return (
     <li>
       <Link href={dealLink(d.id)} className="am-press flex items-center gap-4 rounded-card border-hair border-line bg-surface p-3 pr-4 hover:border-ink">
-        <span className="block h-20 w-[68px] shrink-0 overflow-hidden rounded-control bg-sunken">
+        <span className="block h-20 w-[68px] shrink-0 overflow-hidden bg-sunken">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {w?.images?.[0] && <img src={w.images[0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+          {w?.images?.[0] && <img src={w.images[0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate font-ui text-body font-bold text-fg">{title}</span>
@@ -195,9 +195,9 @@ function Stack({ works }: { works: WallEntry["works"] }) {
   return (
     <span className="flex shrink-0 -space-x-3">
       {list.slice(0, 3).map(w => (
-        <span key={w.id} className="block h-11 w-10 overflow-hidden rounded-chip bg-sunken ring-2 ring-surface">
+        <span key={w.id} className="block h-11 w-10 overflow-hidden bg-sunken ring-2 ring-surface">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {w.image && <img src={w.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+          {w.image && <img src={w.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />}
         </span>
       ))}
     </span>
@@ -219,9 +219,9 @@ function ShowRow({ e }: { e: WallEntry }) {
         {e.works.map(w => (
           <li key={w.id}>
             <Link href={`/artwork/${w.id}/passport`} className="am-press flex flex-col gap-1">
-              <span className={cn("block aspect-[4/5] overflow-hidden rounded-control bg-sunken")}>
+              <span className={cn("block aspect-[4/5] overflow-hidden bg-sunken")}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {w.image && <img src={w.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+                {w.image && <img src={w.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />}
               </span>
               <span className="truncate font-ui text-caption font-semibold text-fg">{w.title}</span>
             </Link>

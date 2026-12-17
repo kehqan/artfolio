@@ -8,7 +8,7 @@ import { formatSize } from "@/lib/format";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
-  BookText, Brush, CalendarDays, CircleDollarSign, FileDigit, Frame, Hash, ImagePlus, Layers, Lock, Ruler, Shield, Store, Tag, Type, X,
+  BookText, Brush, CalendarDays, Banknote, FileDigit, Frame, Hash, ImagePlus, Layers, Lock, Ruler, Shield, Store, Tag, Type, X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { loadPrivate, savePrivate } from "@/lib/artwork-private";
@@ -152,10 +152,10 @@ export default function EditArtworkPage() {
       <section ref={photos} aria-label={t("ed.photos")} className={cn("flex flex-col gap-2 rounded-card transition-shadow duration-500", glowPhotos && "shadow-[0_0_0_4px_var(--color-mango)]")}>
         <div className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:scroll-px-0 sm:px-0">
           {images.map((src, i) => (
-            <div key={src} className="relative h-28 w-24 shrink-0 snap-start overflow-hidden rounded-control border-outline border-ink bg-sunken">
+            <div key={src} className="relative h-28 w-24 shrink-0 snap-start overflow-hidden border-outline border-ink bg-sunken">
               <button type="button" onClick={() => i > 0 && makeCover(src)} aria-label={i === 0 ? t("ed.cover") : t("ed.make_cover")} className="block h-full w-full">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={src} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                <img src={src} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
               </button>
               {i === 0 && <span className="pointer-events-none absolute bottom-1 left-1 rounded-chip bg-mango px-1.5 py-0.5 font-ui text-caption font-bold text-on-mango">{t("ed.cover")}</span>}
               <button type="button" onClick={() => removePhoto(src)} aria-label={t("ed.remove_photo")}
@@ -187,7 +187,7 @@ export default function EditArtworkPage() {
       </ListSection>
 
       <ListSection>
-        <Row lead={<RowIcon tone="mango"><CircleDollarSign size={18} aria-hidden /></RowIcon>} title={t("ed.price")} sub={price || empty("ed.price_add")} onClick={() => setPane("price")} />
+        <Row lead={<RowIcon tone="mango"><Banknote size={18} aria-hidden /></RowIcon>} title={t("ed.price")} sub={price || empty("ed.price_add")} onClick={() => setPane("price")} />
         <Row lead={icon(Tag)} title={t("ed.status")} sub={status} onClick={() => setPane("status")} />
         <Row lead={icon(Store)} title={t("ed.wall")} sub={wall ? t(`ed.wall.${wall}` as MessageKey) : t("ed.wall_off")} onClick={() => setPane("wall")} />
         <Row lead={icon(Frame)} title={t("ed.where")} sub={w.location_name || empty("ed.where_add")} onClick={() => setPane("where")} />

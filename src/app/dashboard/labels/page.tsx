@@ -61,9 +61,9 @@ export default function LabelsPage() {
   const ready = mine.filter(w => !labelled.has(w.id) && !["sold", "archived"].includes((w.status || "").toLowerCase())).slice(0, 5);
   const print = (ids: string[]) => router.push(`/print/labels?ids=${ids.join(",")}&layout=sheet`);
   const thumb = (src?: string | null) => (
-    <span className="block h-12 w-12 overflow-hidden rounded-control border-hair border-line bg-sunken">
+    <span className="block h-12 w-12 overflow-hidden border-hair border-line bg-sunken">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {src && <img loading="lazy" decoding="async" src={src} alt="" className="h-full w-full object-cover" />}
+      {src && <img loading="lazy" decoding="async" src={src} alt="" className="h-full w-full object-contain" />}
     </span>
   );
 

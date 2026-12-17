@@ -286,7 +286,7 @@ export function OfferWorkModal({ open, onClose, target, preselect = [], morph = 
                       <span className="relative block aspect-square bg-sunken">
                         {w.images?.[0]
                           // eslint-disable-next-line @next/next/no-img-element
-                          ? <img loading="lazy" decoding="async" src={w.images[0]} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                          ? <img loading="lazy" decoding="async" src={w.images[0]} alt="" className="absolute inset-0 h-full w-full object-contain" />
                           : <ImageOff size={22} aria-hidden className="absolute inset-0 m-auto text-fg-3" />}
                         {on && (
                           <span aria-hidden className="am-pop absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-pill border-outline border-ink bg-mango text-on-mango">

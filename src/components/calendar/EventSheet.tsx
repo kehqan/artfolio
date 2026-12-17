@@ -121,7 +121,7 @@ export function EventSheet({ item, me, onClose, onDelete }: {
                   <li key={w.id} className="w-[30%] min-w-[96px] shrink-0 snap-start">
                     <Link href={`/dashboard/artworks/${w.id}`} className="am-press flex flex-col gap-1">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={w.images?.[0] || ""} alt="" loading="lazy" className="aspect-square w-full rounded-control border-outline border-ink bg-sunken object-cover" />
+                      <img src={w.images?.[0] || ""} alt="" loading="lazy" className="aspect-square w-full border-outline border-ink bg-sunken object-contain" />
                       <span className="truncate font-ui text-caption font-semibold">{w.title}</span>
                       {w.width_cm && w.height_cm ? <span className="-mt-1 font-ui text-caption text-fg-3">{Number(w.width_cm)} × {Number(w.height_cm)} cm</span> : null}
                     </Link>

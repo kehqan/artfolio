@@ -246,7 +246,7 @@ function MiniWall({ wall }: { wall: WallWork[] | null }) {
           <li key={`${w.artwork_id}-${i}`} title={[w.title, w.artist_name].filter(Boolean).join(" · ")}
             className={cn("bg-[#3A332A] p-[2px]", w.mine && "outline outline-[3px] outline-offset-1 outline-mango")}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={w.image} alt={w.title} loading="lazy" decoding="async" className={cn("block object-cover", i % 3 === 0 ? "h-14 w-11" : i % 3 === 1 ? "h-11 w-14" : "h-12 w-10")} />
+            <img src={w.image} alt={w.title} loading="lazy" decoding="async" className={cn("block object-contain", i % 3 === 0 ? "h-14 w-11" : i % 3 === 1 ? "h-11 w-14" : "h-12 w-10")} />
           </li>
         ))}
       </ul>

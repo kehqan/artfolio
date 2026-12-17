@@ -8,7 +8,7 @@
 // Before, Sell it opened straight onto a box asking for a shop link, which
 // read as if a link were the only way to sell.
 import { useEffect, useState } from "react";
-import { BadgeCheck, ChevronDown, CircleDollarSign, Landmark, ShoppingBag } from "lucide-react";
+import { BadgeCheck, ChevronDown, Banknote, QrCode, ShoppingBag } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button, Input, ListSection, Row, RowIcon, Sheet, cn } from "@/components/ui";
 import { BuyLinkCard } from "./BuyLinkCard";
@@ -65,7 +65,7 @@ export function SellSheet({ open, onClose, work, sellable, onPrice, onRecord }: 
       }>
       <div className="flex flex-col gap-4">
         <ListSection>
-          <Row lead={<RowIcon tone="mango"><CircleDollarSign size={18} aria-hidden /></RowIcon>}
+          <Row lead={<RowIcon tone="mango"><Banknote size={18} aria-hidden /></RowIcon>}
             title={price || t("sell.set_price")} sub={price ? t("sell.price_sub") : t("sell.no_price_sub")}
             onClick={() => setPricing(v => !v)} />
           {pricing && (
@@ -82,7 +82,7 @@ export function SellSheet({ open, onClose, work, sellable, onPrice, onRecord }: 
               {err && <p role="alert" className="font-ui text-body-sm text-bad">{err}</p>}
             </li>
           )}
-          <Row lead={<RowIcon><Landmark size={18} aria-hidden /></RowIcon>}
+          <Row lead={<RowIcon><QrCode size={18} aria-hidden /></RowIcon>}
             title={t("sell.pay")} sub={payLine} href="/dashboard/you/getting-paid" />
           <Row lead={<RowIcon><ShoppingBag size={18} aria-hidden /></RowIcon>}
             title={t("sell.shop")} sub={t("sell.shop_sub")}

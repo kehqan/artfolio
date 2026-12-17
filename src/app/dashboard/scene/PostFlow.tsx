@@ -332,9 +332,9 @@ export function PostFlow({ open, onClose, onPosted, start }: Props) {
   const photoPicker = (label: string) => (
     <div className="flex flex-wrap gap-2">
       {a.images.map(src => (
-        <div key={src} className="relative h-24 w-24 overflow-hidden rounded-control border-hair border-line bg-sunken">
+        <div key={src} className="relative h-24 w-24 overflow-hidden border-hair border-line bg-sunken">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} alt="" className="h-full w-full object-cover" />
+          <img src={src} alt="" className="h-full w-full object-contain" />
           <button type="button" aria-label={t("pfl.remove_photo")} onClick={() => set("images", a.images.filter(s => s !== src))}
             className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-pill border-outline border-ink bg-surface hover:bg-sunken">
             <X size={12} aria-hidden />

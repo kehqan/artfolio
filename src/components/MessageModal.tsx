@@ -20,7 +20,7 @@
 //   />
 
 import { useState, useEffect, useRef } from "react";
-import { X, Send, Sparkles, Check, MessageSquare, ArrowRight, User } from "lucide-react";
+import { X, Send, MessageSquareText, Check, MessageSquare, ArrowRight, User } from "lucide-react";
 import { focusOnDesktop } from "@/lib/focus";
 import { useT } from "@/lib/i18n";
 import type { MessageKey } from "@/i18n/en";
@@ -242,7 +242,7 @@ export default function MessageModal({
               {/* Quick reply templates */}
               <div style={{ marginBottom: 10 }}>
                 <div style={{ fontSize: 9, fontWeight: 800, color: "#9B8F7A", textTransform: "uppercase", letterSpacing: ".18em", display: "flex", alignItems: "center", gap: 4, marginBottom: 7 }}>
-                  <Sparkles size={9} /> {t("msg.quick")}
+                  <MessageSquareText size={9} /> {t("msg.quick")}
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
                   {templates.map(tp => (

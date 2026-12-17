@@ -9,7 +9,7 @@ import { SellSheet } from "@/components/buy/SellSheet";
 import { createClient } from "@/lib/supabase/client";
 import { loadPrivate } from "@/lib/artwork-private";
 import {
-  ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign,
+  ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Banknote,
   Archive, ExternalLink, EyeOff, ImageIcon, MapPin, Megaphone, MoreHorizontal, Shield, Tags, Trash2, X,
 } from "lucide-react";
 import { Badge, Button, ButtonLink, EmptyState, Menu, Sheet, Skeleton, buttonClasses, cn } from "@/components/ui";
@@ -232,7 +232,7 @@ export default function ArtworkDetailPage() {
       <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-8">
         <div className="-mx-4 sm:mx-0 lg:sticky lg:top-8">
           {images.length ? (
-            <Gallery grow images={images} alt={artwork.title} onOpen={i => setLightbox(i)} className="aspect-[4/3] sm:rounded-card" />
+            <Gallery grow images={images} alt={artwork.title} onOpen={i => setLightbox(i)} className="aspect-[4/3]" />
           ) : (
             <Link href={`/dashboard/artworks/new?finish=${id}`} className="am-press grid aspect-[4/3] w-full place-items-center bg-sunken text-fg-2 sm:rounded-card">
               <span className="flex flex-col items-center gap-2 font-ui text-label font-semibold"><ImageIcon size={36} aria-hidden /> {t("aw.add_photos")}</span>
@@ -267,7 +267,7 @@ export default function ArtworkDetailPage() {
             {isSold(artwork)
               ? <Action icon={<Shield size={22} aria-hidden />} label={t("aw.passport")} href={`/dashboard/artworks/${id}/passport`} />
               : <Action icon={<MapPin size={22} aria-hidden />} label={t("work.place")} href={`/dashboard/places?work=${id}`} />}
-            <Action icon={<CircleDollarSign size={22} aria-hidden />} label={t("work.sell")} onClick={() => setSheet("sell")} />
+            <Action icon={<Banknote size={22} aria-hidden />} label={t("work.sell")} onClick={() => setSheet("sell")} />
             <Action icon={<Megaphone size={22} aria-hidden />} label={t("work.promote")} href={`/dashboard/artworks/${id}/promote`} />
             <Action icon={<Tags size={22} aria-hidden />} label={t("work.label")} href={`/dashboard/labels/make?work=${id}`} />
           </div>

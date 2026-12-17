@@ -4,7 +4,7 @@
 // you save.
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Check, CircleDollarSign, ExternalLink, ImagePlus, LayoutGrid, Monitor, Palette, PanelTop, Plus, Rows3, Smartphone, Trash2, UserRound, X, Languages } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Banknote, ExternalLink, ImagePlus, LayoutGrid, Monitor, Palette, PanelTop, Plus, Rows3, Smartphone, Trash2, UserRound, X, Languages } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import { useJourney } from "@/components/journey/JourneyProvider";
@@ -244,7 +244,7 @@ export default function SiteEditorPage() {
 
           <ListSection title={t("site.on_site")}>
             <Row lead={<RowIcon><LayoutGrid size={18} aria-hidden /></RowIcon>} title={t("site.works")} sub={t("site.works_sub")} href="/dashboard/site/works" />
-            {!venue && <Row lead={<RowIcon><CircleDollarSign size={18} aria-hidden /></RowIcon>} title={t("site.buy")} sub={t("site.buy_sub")} href="/dashboard/works" />}
+            {!venue && <Row lead={<RowIcon><Banknote size={18} aria-hidden /></RowIcon>} title={t("site.buy")} sub={t("site.buy_sub")} href="/dashboard/works" />}
             <Row lead={<RowIcon><UserRound size={18} aria-hidden /></RowIcon>} title={venue ? t("site.venue") : t("site.about")} sub={venue ? t("site.venue_sub") : t("site.about_sub")} onClick={() => setPanel("about")} />
             <Row lead={<RowIcon><PanelTop size={18} aria-hidden /></RowIcon>} title={t("site.top")} sub={extra.tagline || t("site.top_sub")} onClick={() => setPanel("top")} />
             <Row lead={<RowIcon><Rows3 size={18} aria-hidden /></RowIcon>} title={t("site.sections")} sub={t("site.sections_sub", { n: onCount })} onClick={() => setPanel("sections")} />

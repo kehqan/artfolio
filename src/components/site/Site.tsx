@@ -233,10 +233,11 @@ function Header({ data, site, heroImage, onWork, onMessage }: { data: SiteData; 
             {tagline && <p className="max-w-[46ch] font-ui text-[18px] leading-relaxed text-fg-2">{tagline}</p>}
             {buttons}
           </div>
+          {/* The work as it is: square corners, whole, nothing behind it (round 2
+              testers: "a painting is a rectangle"). */}
           <div className="relative">
-            <span aria-hidden className="absolute -bottom-4 -right-4 h-full w-full rounded-[28px] bg-[var(--site-accent)]" />
-            <div className="relative aspect-[4/5] overflow-hidden rounded-[28px] bg-sunken">
-              {pic ? <Img src={pic} alt={name || ""} fit="cover" /> : (
+            <div className="relative aspect-[4/5] overflow-hidden bg-[var(--site-tint)]">
+              {pic ? <Img src={pic} alt={name || ""} /> : (
                 <span className="grid h-full place-items-center bg-[var(--site-tint)]">
                   <H site={site} as="h3" className="text-[120px] leading-none">{(name || "?")[0]}</H>
                 </span>
@@ -395,15 +396,15 @@ export function Contact({ data, site, onMessage }: { data: SiteData; site: SiteC
   const first = (p.full_name || "").split(" ")[0];
   const { t } = useT();
   return (
-    <div className="grid gap-10 rounded-[28px] bg-[var(--site-accent)] p-8 text-[var(--site-on)] sm:p-14 md:grid-cols-[1.4fr_1fr] md:items-end">
+    <div className="grid gap-10 border-t-2 border-ink pt-10 text-fg md:grid-cols-[1.4fr_1fr] md:items-end">
       <div className="flex flex-col gap-5">
-        <H site={site} className="text-[40px] leading-[1.02] !text-current sm:text-[56px]">
+        <H site={site} className="text-[32px] leading-[1.05] sm:text-[40px]">
           {isVenueRole(p.role) ? t("site.talk_venue") : first ? t("site.talk_named", { first }) : t("site.talk")}
         </H>
-        <p className="max-w-[44ch] font-ui text-[17px] leading-relaxed opacity-85">
+        <p className="max-w-[44ch] font-ui text-[17px] leading-relaxed text-fg-2">
           {isVenueRole(p.role) ? t("site.talk_sub_venue") : t("site.talk_sub")}
         </p>
-        <button type="button" onClick={onMessage} className="inline-flex h-12 items-center gap-2 self-start rounded-pill bg-[var(--site-on)] px-6 font-ui text-label font-semibold text-[var(--site-accent)] transition hover:opacity-90">
+        <button type="button" onClick={onMessage} className={cn(accentBtn, "h-12 self-start px-6")}>
           <MessageSquare size={16} aria-hidden /> {t("site.message")}
         </button>
       </div>

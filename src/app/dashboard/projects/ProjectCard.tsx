@@ -45,9 +45,9 @@ export function ProjectCard({ p }: { p: ProjectView }) {
         <ul className="grid grid-cols-3 gap-2">
           {tiles.map(w => (
             <li key={w.deal.id + w.id} className="flex flex-col gap-1">
-              <span className="block aspect-square overflow-hidden rounded-control bg-sunken">
+              <span className="block aspect-square overflow-hidden bg-sunken">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={w.images![0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                <img src={w.images![0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
               </span>
               <span className="truncate font-ui text-caption font-semibold text-fg">{short(w.deal.other?.full_name)}</span>
             </li>

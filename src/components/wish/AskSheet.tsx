@@ -136,7 +136,7 @@ export function AskSheet({ place, userId, open, onClose, onAsked }: {
         <div className="flex flex-col gap-3 pb-2">
           {place.offer && <Offered offer={place.offer} />}
           {fresh ? (
-            <span className="self-start rounded-pill border-outline border-ink bg-mango-soft px-2.5 py-1 font-ui text-caption font-bold">✨ {t("wish.just_added")}</span>
+            <span className="self-start rounded-pill border-outline border-ink bg-mango-soft px-2.5 py-1 font-ui text-caption font-bold">{t("wish.just_added")}</span>
           ) : fromLast && picked.length > 0 ? (
             <span className="flex items-center gap-1.5 font-ui text-label font-semibold text-fg-2"><Check size={15} aria-hidden /> {t("wish.same_last")}</span>
           ) : null}
@@ -153,10 +153,10 @@ export function AskSheet({ place, userId, open, onClose, onAsked }: {
                   <button key={x.id} type="button" onClick={() => toggle(x.id)} aria-pressed={on} aria-label={x.title}
                     className={cn("am-press relative block aspect-[4/5] overflow-hidden rounded-card border-outline p-0.5 transition-[opacity,transform]",
                       on ? "border-ink" : "border-transparent opacity-60", x.id === fresh && "animate-[am-land_.5s_ease-out_backwards] shadow-hard-1")}>
-                    <span className="block h-full w-full overflow-hidden rounded-[10px] bg-sunken">
+                    <span className="block h-full w-full overflow-hidden bg-sunken">
                       {x.images?.[0]
                         // eslint-disable-next-line @next/next/no-img-element
-                        ? <img src={x.images[0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                        ? <img src={x.images[0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
                         : <span className="grid h-full w-full place-items-center text-fg-3"><ImageIcon size={18} aria-hidden /></span>}
                     </span>
                     {on && <span className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full border-outline border-ink bg-mango"><Check size={14} strokeWidth={3} aria-hidden /></span>}

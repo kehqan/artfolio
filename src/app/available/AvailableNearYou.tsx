@@ -30,7 +30,7 @@ export function AvailableNearYou({ slug }: { slug?: string }) {
     sb.auth.getUser().then(({ data: { user } }) => setSignedIn(!!user));
     (async () => {
       const { data } = await shownOnly(f => { const q = sb.from("artworks")
-        .select("id,title,images,medium,width_cm,height_cm,depth_cm,price,currency,status,wall_terms,user_id")
+        .select("id,title,images,medium,width_cm,height_cm,depth_cm,price,currency,status,wall_terms,sale_method,user_id")
         .not("wall_terms", "is", null).not("images", "is", null);
         return (f ? q.or(SHOWN) : q).order("created_at", { ascending: false }).limit(200); });
       const list = ((data || []) as PlaceArtwork[]).filter(a => !isSold(a) && a.images?.length);

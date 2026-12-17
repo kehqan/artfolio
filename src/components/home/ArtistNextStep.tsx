@@ -12,7 +12,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Hand, ImagePlus, MapPin, Wallet, Palette, Share2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { type FeedItem, isLive, isPast, loadFeed, wantsArt } from "@/app/dashboard/scene/feed";
-import { type PlaceArtwork, cityOf, isSold, sameCity, wallReady } from "@/lib/places";
+import { type PlaceArtwork, cityOf, isSold, priceAnswered, sameCity, wallReady } from "@/lib/places";
 import { type DealView, dealLink, isClosed, loadDeals } from "@/lib/deals";
 import { loadWish } from "@/lib/wish";
 import { openedPlaces, openWalls } from "@/lib/open-for-you";
@@ -44,7 +44,7 @@ export function useArtistHome() {
     if (!user) return;
     const [{ data: prof }, { data: works }, feed, deals, { data: site }, pay, wish] = await Promise.all([
       sb.from("profiles").select("full_name, location, username").eq("id", user.id).single(),
-      sb.from("artworks").select("id,title,images,medium,width_cm,height_cm,depth_cm,price,currency,status,wall_terms,user_id,created_at").eq("user_id", user.id).order("created_at", { ascending: false }),
+      sb.from("artworks").select("id,title,images,medium,width_cm,height_cm,depth_cm,price,currency,status,wall_terms,sale_method,user_id,created_at").eq("user_id", user.id).order("created_at", { ascending: false }),
       loadFeed(sb, user.id).catch(() => [] as FeedItem[]),
       loadDeals(sb, user.id).catch(() => null),
       sb.from("store_settings").select("user_id").eq("user_id", user.id).maybeSingle(),
@@ -112,7 +112,7 @@ export function ArtistNextStep({ s, reload }: { s: ArtistHomeState | null; reloa
     const out: string[] = [];
     if (!w.images?.length) out.push(t("next.missing_photo"));
     if (!(w.width_cm && w.height_cm)) out.push(t("next.missing_size"));
-    if (w.wall_terms !== "loan" && w.price == null) out.push(t("next.missing_price"));
+    if (!priceAnswered(w)) out.push(t("next.missing_price"));
     return out.join(t("next.and"));
   };
 

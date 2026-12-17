@@ -1,4 +1,5 @@
 "use client";
+import { workSize } from "@/lib/art-kind";
 import { mediumText } from "@/lib/medium";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -139,7 +140,7 @@ export default function ArtworkPassportPage() {
 
   const auth = AUTH[artwork.authentication_status || "pending"] || AUTH.pending;
   const isAuthenticated = !!artwork.authentication_status && artwork.authentication_status !== "pending";
-  const dims = formatSize(artwork.width_cm, artwork.height_cm, artwork.depth_cm, locale);
+  const dims = workSize(artwork, locale);
   const ownerEntry = [...provenance].reverse().find(p => p.owner_name && !p.is_anonymous);
   const lastOwnerChange = [...provenance].reverse().find(p => ["sold", "transferred", "donated"].includes(p.event_type));
   const owner = lastOwnerChange?.is_anonymous ? t("pp.private") : ownerEntry?.owner_name || artist?.full_name || "";

@@ -2,6 +2,7 @@
 // A work page on an artist's public site (Main frame P2): photos edge to
 // edge, title and facts, the story, more by the artist, and the bar with
 // price, ♡, Ask and Buy pinned to the bottom. Czech or English.
+import { editionExtras, editionLine, workSize } from "@/lib/art-kind";
 import { mediumText } from "@/lib/medium";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -30,15 +31,16 @@ function View({ data, work: w, journey = [] }: { data: SiteData; work: SiteWork;
   const name = p.full_name || p.username;
   const first = (p.full_name || p.username || "").split(" ")[0];
   const site = `/${p.username}`;
-  const num = (x: number) => x.toLocaleString(locale === "cs" ? "cs-CZ" : "en-GB");
-  const size = [w.width_cm, w.height_cm, w.depth_cm].filter(x => x != null && Number(x) > 0).map(x => num(Number(x))).join(" × ");
-  const meta = [mediumText(w.medium, locale), size && `${size} cm`, w.year].filter(Boolean).join(" · ");
+  // Size, ⌀, weight and a set the same way as everywhere (lib/art-kind).
+  const meta = [mediumText(w.medium, locale), workSize(w, locale), w.year].filter(Boolean).join(" · ");
+  // The pill below already says "Edition of 40 · 12 left": then only signed / proofs here.
+  const edLine = (w.edition_total ?? 0) > 1 ? editionExtras(w, locale).join(" · ") : editionLine(w, locale);
   const status = (w.status || "").toLowerCase();
   const sold = isSoldWork(w);
   const reserved = status === "reserved";
   const noSale = w.sale_method === "not_for_sale";
   const onRequest = w.sale_method === "price_on_request";
-  const price = noSale ? t("pub.not_for_sale") : reserved ? t("pub.reserved") : onRequest ? null : formatMoney(w.price, w.currency);
+  const price = noSale ? t("pub.not_for_sale") : reserved ? t("pub.reserved") : onRequest || !(Number(w.price) > 0) ? null : formatMoney(w.price, w.currency);
   const canBuy = !sold && !reserved && !noSale && !onRequest && w.price != null;
   const more = data.works.filter(x => x.id !== w.id && x.images?.[0]).slice(0, 6);
   // Came through one of the artist's promotion links (/p/CODE): an ask then
@@ -70,6 +72,7 @@ function View({ data, work: w, journey = [] }: { data: SiteData; work: SiteWork;
             <Link href={site} className="self-start font-ui text-body-sm font-semibold text-fg-2 hover:text-fg">{name}</Link>
             <h1 className="text-balance font-display text-[40px] font-extrabold leading-[0.95] tracking-[-0.01em] text-fg sm:text-display">{w.title}</h1>
             {meta && <p className="font-ui text-body text-fg-2">{meta}</p>}
+            {(edLine || w.series) && <p className="font-ui text-body-sm text-fg-2">{(([edLine, w.series && t("pub.series", { name: w.series })].filter(Boolean).join(" · ")) as string).replace(/^./, c => c.toLocaleUpperCase())}</p>}
             {(w.edition_total ?? 0) > 1 && (
               <p className="self-start rounded-pill border-outline border-ink bg-mango-soft px-3 py-1 font-ui text-label font-bold">
                 {sold ? t("pub.edition_gone", { of: w.edition_total! }) : tn("pub.edition_left", Math.max(1, w.edition_total! - (w.editions_sold ?? 0)), { of: w.edition_total! })}

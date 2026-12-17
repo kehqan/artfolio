@@ -4,6 +4,7 @@
 // In the studio, Archived) with status worked out from deals and sales.
 // Grid | List only changes how a group shows; search is plain words
 // ("blue", "2025", "Mlýnek", "under 12 500").
+import { type KindFields, workSize } from "@/lib/art-kind";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { growTo } from "@/lib/grow";
@@ -27,7 +28,7 @@ import { useKept, useRefresh } from "@/lib/kept";
 import { ONLY_ME, readyForPublic } from "@/lib/visibility";
 import { isForSaleNow, type SiteWork } from "@/lib/site";
 
-type Work = PlaceArtwork & { year?: number | null; description?: string | null; created_at: string; updated_at?: string | null; onlyMe?: boolean };
+type Work = PlaceArtwork & KindFields & { year?: number | null; description?: string | null; created_at: string; updated_at?: string | null; onlyMe?: boolean };
 /** What the group widgets need besides the works themselves. */
 type Extra = {
   months: number[]; lastSold: { title: string; date: string | null } | null;
@@ -61,7 +62,8 @@ function checksOf(w: Work, t: (k: MessageKey, v?: Record<string, string | number
   return {
     photo: n ? (n === 1 ? t("works.c.photo_one") : t("works.c.photo_n", { n })) : null,
     size: sizeOf(w),
-    price: w.price != null ? formatPrice(w.price, w.currency) : w.wall_terms === "loan" ? t("works.c.loan") : null,
+    price: w.price != null ? formatPrice(w.price, w.currency) : w.wall_terms === "loan" ? t("works.c.loan")
+      : w.sale_method === "price_on_request" ? t("add.on_request") : w.sale_method === "not_for_sale" ? t("add.not_for_sale") : null,
     title: w.title && w.title !== "Untitled" ? w.title : null,
     medium: w.medium || null,
     year: w.year ? String(w.year) : null,
@@ -69,7 +71,8 @@ function checksOf(w: Work, t: (k: MessageKey, v?: Record<string, string | number
   };
 }
 
-const sizeOf = (w: Work, locale: "cs" | "en" = "cs") => (w.width_cm && w.height_cm ? formatSize(w.width_cm, w.height_cm, null, locale).replace(/ cm$/, "") : null);
+// The whole size (depth, ⌀, weight, a set), the same as everywhere else (lib/art-kind).
+const sizeOf = (w: Work, locale: "cs" | "en" = "cs") => (w.width_cm && w.height_cm ? workSize(w, locale) : null);
 
 /** "under 12 500", "pod 8000", "do 10 000 Kč" → max price; the rest is words. */
 function parseQuery(q: string) {
@@ -112,7 +115,8 @@ export default function WorksPage() {
     if (!user) return;
     const yearStart = `${new Date().getFullYear()}-01-01`;
     const [{ data: ws }, { data: deals }, { data: sales }] = await Promise.all([
-      sb.from("artworks").select("id,title,images,medium,year,description,width_cm,height_cm,depth_cm,price,currency,status,wall_terms,user_id,created_at,updated_at").eq("user_id", user.id).order("created_at", { ascending: false }),
+      // Every column of your own works: objects and prints carry more (lib/art-kind).
+      sb.from("artworks").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
       sb.from("deals").select("artwork_ids,venue_id,status").eq("artist_id", user.id).eq("status", "signed"),
       sb.from("sales").select("id,artwork_id,sale_price,currency,status,sale_date").eq("user_id", user.id).ilike("status", "completed").order("sale_date", { ascending: false }).limit(300),
     ]);

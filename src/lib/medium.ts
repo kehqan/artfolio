@@ -20,3 +20,8 @@ export function mediumText(medium: string | null | undefined, locale: "cs" | "en
   if (!k) return m;
   return locale === "cs" ? ((cs as Record<string, string>)[k] || String(en[k])) : String(en[k]);
 }
+
+/** The chip a medium came from ("add.m_ceramics"), whatever language it was saved in. */
+export function mediumKey(medium: string | null | undefined): keyof typeof en | null {
+  return BY_TEXT.get((medium || "").trim().toLowerCase()) ?? null;
+}

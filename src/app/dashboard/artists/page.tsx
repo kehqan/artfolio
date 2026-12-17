@@ -58,7 +58,7 @@ export default function ArtistsTab() {
       const role = prof?.role || "";
       if (!["venue", "gallery", "curator"].includes(role)) { router.replace("/dashboard/places"); return; }
       setCurator(role === "curator");
-      let qy = sb.from("artworks").select("id, title, images, medium, width_cm, height_cm, depth_cm, price, currency, status, wall_terms, user_id, description, year").neq("user_id", user.id);
+      let qy = sb.from("artworks").select("id, title, images, medium, width_cm, height_cm, depth_cm, price, currency, status, wall_terms, sale_method, user_id, description, year").neq("user_id", user.id);
       if (role !== "curator") qy = qy.not("wall_terms", "is", null);
       const [{ data }, { data: posts }] = await Promise.all([
         qy.order("created_at", { ascending: false }).limit(120),

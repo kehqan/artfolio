@@ -16,6 +16,7 @@ import { type PlaceArtwork, isSold, sameCity, sizeLine } from "@/lib/places";
 import { formatMoney } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { useKept, useRefresh } from "@/lib/kept";
+import { fold } from "@/lib/fold";
 
 type Artist = { id: string; full_name?: string | null; avatar_url?: string | null; location?: string | null; username?: string | null };
 type Work = PlaceArtwork & { artist?: Artist; near: boolean; description?: string | null; year?: number | null };
@@ -103,7 +104,7 @@ export default function ArtistsTab() {
       (!on.has("sells") || w.wall_terms === "sale" || w.wall_terms === "either") &&
       (!on.has("lend") || w.wall_terms === "loan" || w.wall_terms === "either") &&
       (cap == null || (w.price != null && Number(w.price) <= cap)) &&
-      words.every(word => [w.title, w.artist?.full_name, w.medium].some(v => (v || "").toLowerCase().includes(word))));
+      words.every(word => [w.title, w.artist?.full_name, w.medium].some(v => fold(v).includes(fold(word)))));
   }, [works, on, q]);
 
   const near = works?.filter(w => w.near).length ?? 0;

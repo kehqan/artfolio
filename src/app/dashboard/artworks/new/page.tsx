@@ -31,6 +31,7 @@ import { useT } from "@/lib/i18n";
 import type { MessageKey } from "@/i18n/en";
 import { formatMoney, parseDecimal, typedDecimal } from "@/lib/format";
 import { isObject } from "@/lib/art-kind";
+import { useFinePointer } from "@/lib/use-wide";
 
 // Columns from database/migrations/20261221_art_kinds.sql. Until it has run,
 // a save that hits one of them is tried again without them.
@@ -165,6 +166,8 @@ export default function AddWorkPage() {
   const [cam, setCam] = useState(false);
   // Known only in the browser: checked after the first paint so the server page and the phone agree.
   const [canCam, setCanCam] = useState(false);
+  // On a laptop the big "Take a photo" button isn't the main way in: files are.
+  const fine = useFinePointer();
   useEffect(() => { setCanCam(!!navigator.mediaDevices?.getUserMedia); }, []);
 
   // The very first work in the studio gets a small moment.
@@ -571,7 +574,7 @@ export default function AddWorkPage() {
             ))}
           </div>
         )}
-        {photos.length < MAX_IMAGES && canCam && camOk !== false && (
+        {photos.length < MAX_IMAGES && canCam && camOk !== false && !fine && (
           <button type="button" onClick={() => setCam(true)}
             className="am-press flex h-16 w-full items-center justify-center gap-3 rounded-card border-outline border-ink bg-mango font-ui text-body font-bold text-on-mango shadow-hard-2">
             <CameraIcon size={22} aria-hidden /> {t("add.take_photo")}

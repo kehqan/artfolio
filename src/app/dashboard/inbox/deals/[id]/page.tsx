@@ -119,7 +119,7 @@ export default function DealPage() {
     : t("deal.state.signed");
 
   return (
-    <div className="mx-auto flex w-full max-w-[640px] flex-col gap-4 pb-24">
+    <div className="mx-auto flex w-full max-w-[640px] flex-col gap-4 pb-24 lg:pb-8">
       <Gallery images={images} alt={w?.title || ""} className="aspect-[5/4]" />
       <div className="flex flex-col gap-1">
         <h1 className="font-display text-h1 leading-tight text-fg sm:text-display">{title}</h1>
@@ -145,7 +145,7 @@ export default function DealPage() {
       )}
 
       {actions && (
-        <div className="am-bar-up fixed inset-x-0 z-nav mx-auto flex max-w-[640px] gap-3 bg-page/95 px-4 pb-3 pt-3 backdrop-blur lg:left-[var(--shell-rail)]"
+        <div className="am-bar-up fixed inset-x-0 z-nav mx-auto flex max-w-[640px] gap-3 bg-page/95 px-4 pb-3 pt-3 backdrop-blur lg:static lg:mx-0 lg:max-w-none lg:bg-transparent lg:px-0 lg:backdrop-blur-none"
           style={{ bottom: "var(--tabbar-space, 0px)" }}>{actions}</div>
       )}
       <TakeBackSheet open={takingBack} who={who} title={w?.title || t("works.untitled")} onClose={() => setTakingBack(false)} onConfirm={() => close("withdrawn")} />

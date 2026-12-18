@@ -9,6 +9,7 @@ import { Alert, cn } from "@/components/ui";
 import { type AdminWork, SQL_FILE, isHidden, isOnlyMe, isSold, loadWorks } from "@/lib/admin";
 import AdminFrame from "../AdminFrame";
 import { WorkSheet, WorkTile } from "./WorkParts";
+import { fold } from "@/lib/fold";
 
 type Filter = "all" | "sale" | "sold" | "only_me" | "hidden" | "no_photo";
 const LABEL: Record<Filter, string> = { all: "All", sale: "For sale", sold: "Sold", only_me: "Only me", hidden: "Hidden by you", no_photo: "No photo" };
@@ -40,10 +41,10 @@ export default function AdminWorksPage() {
   const n = (f: Filter) => (works || []).filter(w => test(w, f)).length;
 
   const shown = useMemo(() => {
-    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const words = fold(q).split(/\s+/).filter(Boolean);
     return (works || []).filter(w => test(w, filter)).filter(w => {
       if (!words.length) return true;
-      const hay = [w.title, w.medium, names[w.user_id]].filter(Boolean).join(" ").toLowerCase();
+      const hay = fold([w.title, w.medium, names[w.user_id]].filter(Boolean).join(" "));
       return words.every(x => hay.includes(x));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

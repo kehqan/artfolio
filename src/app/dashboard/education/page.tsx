@@ -8,6 +8,7 @@ import {
   Alert, Avatar, Badge, Button, Chip, EmptyState, Field, Input, Menu, Modal, PageHeader, SearchField, Skeleton, Textarea, cn,
 } from "@/components/ui";
 import type { BadgeTone } from "@/components/ui";
+import { fold } from "@/lib/fold";
 
 type ResourceType = "video" | "article" | "post";
 type Resource = {
@@ -93,7 +94,7 @@ export default function LearnPage() {
   const q = search.toLowerCase().trim();
   const list = resources
     .filter(r => type === "all" || r.type === type)
-    .filter(r => !q || [r.title, r.description, r.poster_name].some(v => (v || "").toLowerCase().includes(q)));
+    .filter(r => !q || [r.title, r.description, r.poster_name].some(v => fold(v).includes(fold(q))));
   const count = (t: ResourceType) => resources.filter(r => r.type === t).length;
 
   return (

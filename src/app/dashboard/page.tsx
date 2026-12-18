@@ -57,7 +57,7 @@ function ArtistHome() {
   const lit = (on: boolean, text: string) => (on ? <span className="am-glow">{text}</span> : text);
 
   return (
-    <div className="mx-auto flex w-full max-w-[640px] flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-[640px] flex-col gap-5 lg:max-w-[1040px]">
       <header className="flex flex-col gap-1 pt-2">
         {s ? (
           <h1 className="font-display text-display leading-none text-fg">{greetLine(t, locale, hour, s.name)}</h1>
@@ -65,17 +65,21 @@ function ArtistHome() {
         <p className="font-ui text-body text-fg-2">{s ? (need ? lit(glowNeed, tn("home.need", need)) : t("home.need_none")) : "\u00a0"}</p>
       </header>
 
+      {/* On a laptop: to-dos on the left, the three widgets in a column on
+          the right (round 2 testers: "a stretched phone"). */}
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
       <ArtistNextStep s={s} reload={reload} />
 
       {/* Three small widgets, each shaped like what it is. */}
       <div className="am-stagger flex flex-col gap-3">
         {s ? <PlacesWidget glow={glowPlaces && openN > 0} count={openN} places={openPins} href={openN > 0 ? "/dashboard/places?tab=open" : "/dashboard/places"} />
           : <Skeleton className="h-[84px] w-full rounded-card" />}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
           {next !== undefined ? <CalendarWidget next={next} /> : <Skeleton className="h-[132px] w-full rounded-card" />}
           {reach ? <WeekWidget glow={glowWeek} hasLabels={reach.labels > 0 || reach.links > 0} scans={reach.scans7} taps={reach.taps7} days={reach.days7} top={reach.top7} />
             : <Skeleton className="h-[132px] w-full rounded-card" />}
         </div>
+      </div>
       </div>
     </div>
   );

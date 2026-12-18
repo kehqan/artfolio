@@ -71,6 +71,30 @@ export default function ArtworkDetailPage() {
   const [activeImg,  setActiveImg]  = useState(0);
   const [onShow,     setOnShow]     = useState<{ venue: string; until: string | null; contract: string } | null>(null);
   const [sheet,      setSheet]      = useState<null | "sell" | "share" | "delete">(null);
+  // What deleting would also take with it, counted when the question opens
+  // (round 2 testers: "Delete doesn't mention that a café is asking for it").
+  const [costs, setCosts] = useState<{ deals: string[]; labels: number; certs: number; sales: number } | null>(null);
+  useEffect(() => {
+    if (sheet !== "delete") return;
+    let live = true;
+    (async () => {
+      const sb = createClient();
+      const [d, l, c, sa] = await Promise.all([
+        sb.from("deals").select("venue_id,artist_id,status").contains("artwork_ids", [id]).in("status", ["sent", "interested", "agreement_sent", "signed"]),
+        sb.from("wall_labels").select("id", { count: "exact", head: true }).eq("artwork_id", id),
+        sb.from("certificates").select("id", { count: "exact", head: true }).eq("artwork_id", id),
+        sb.from("sales").select("id", { count: "exact", head: true }).eq("artwork_id", id),
+      ]);
+      const others = ((d.data || []) as { venue_id: string; artist_id: string }[]).map(x => (x.venue_id === artwork?.user_id ? x.artist_id : x.venue_id));
+      let names: string[] = [];
+      if (others.length) {
+        const { data } = await sb.from("profiles").select("id,full_name,username").in("id", others);
+        names = others.map(o => { const p = (data || []).find((x: { id: string }) => x.id === o) as { full_name?: string; username?: string } | undefined; return p?.full_name || p?.username || ""; }).filter(Boolean);
+      }
+      if (live) setCosts({ deals: [...new Set(names)], labels: l.count || 0, certs: c.count || 0, sales: sa.count || 0 });
+    })().catch(() => { if (live) setCosts(null); });
+    return () => { live = false; };
+  }, [sheet, id, artwork?.user_id]);
   const [seen,       setSeen]       = useState<{ seen: number; things: number } | null>(null);
   const [sharing,    setSharing]    = useState(false);
   const [recording,  setRecording]  = useState(false);
@@ -385,6 +409,17 @@ export default function ArtworkDetailPage() {
       {/* Delete: archiving is the kinder default, deleting is for good. */}
       <Sheet open={sheet === "delete"} onClose={() => setSheet(null)} title={t("aw.delete_q", { title: artwork.title })} description={t("aw.delete_sub")}>
         <div className="flex flex-col gap-2.5">
+          {costs && (costs.deals.length > 0 || costs.labels > 0 || costs.certs > 0 || costs.sales > 0) && (
+            <div className="flex flex-col gap-1 rounded-card border-hair border-bad bg-bad-well px-4 py-3 font-ui text-body-sm text-fg" role="note">
+              <b className="font-semibold">{t("aw.del_also")}</b>
+              <ul className="list-disc pl-5">
+                {costs.deals.length > 0 && <li>{t("aw.del_deals", { names: costs.deals.join(", ") })}</li>}
+                {costs.labels > 0 && <li>{tn("aw.del_labels", costs.labels)}</li>}
+                {costs.certs > 0 && <li>{tn("aw.del_certs", costs.certs)}</li>}
+                {costs.sales > 0 && <li>{tn("aw.del_sales", costs.sales)}</li>}
+              </ul>
+            </div>
+          )}
           <Button variant="primary" className="am-press h-14 w-full text-body shadow-hard-2" onClick={() => { setSheet(null); archive(); }}>
             <Archive size={18} aria-hidden /> {t("aw.archive_instead")}
           </Button>

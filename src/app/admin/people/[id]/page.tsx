@@ -8,7 +8,7 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, ExternalLink, Mail } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert, Avatar, Button, Sheet, cn } from "@/components/ui";
-import { formatAgo, formatDate } from "@/lib/format";
+import { formatAgo, formatDate, formatMoney } from "@/lib/format";
 import { type AdminWork, type Person, ROLES, SQL_FILE, isHidden, loadPeople, loadWorks, nameOf, roleName, roleOf, setHidden } from "@/lib/admin";
 import AdminFrame from "../../AdminFrame";
 import { WorkSheet, WorkTile } from "../../works/WorkParts";
@@ -27,12 +27,15 @@ export default function AdminPersonPage() {
   const [sheet, setSheet] = useState<"role" | "hide" | "delete" | null>(null);
   const [role, setRole] = useState<string>("artist");
   const [typed, setTyped] = useState("");
+  // Their deals and sales (20261222_admin_activity.sql); "missing" until it's run.
+  const [acts, setActs] = useState<Act[] | null | "missing">(null);
 
   useEffect(() => {
     const sb = createClient();
     sb.auth.getSession().then(({ data }) => setMe(data.session?.user.id || null));
     loadPeople(sb, id).then(r => { setP(r.people[0] || null); setFull(r.full); setRole(roleOf(r.people[0]?.role)); });
     loadWorks(sb, { user: id }).then(r => { setWorks(r.works); setCanHide(r.canHide); });
+    sb.rpc("admin_person_activity", { p_id: id }).then(({ data, error }) => setActs(error ? "missing" : ((data || []) as Act[])));
   }, [id]);
 
   if (p === null) return (
@@ -77,12 +80,27 @@ export default function AdminPersonPage() {
     router.push("/admin/people");
   }
 
+  // Each tile jumps to its list below (round 2 testers: "the tiles look like shortcuts but aren't").
   const tiles = [
-    { label: "Works", value: works?.length ?? "–", sub: hiddenCount ? `${hiddenCount} hidden by you` : `${(works || []).filter(w => w.visibility_online === "private").length} only me` },
-    { label: "Deals", value: full ? p?.deals ?? 0 : "–", sub: full ? `${p?.signed_deals ?? 0} signed` : "needs the SQL" },
-    { label: "Sales", value: full ? p?.sales ?? 0 : "–", sub: "recorded" },
-    { label: "Wall labels", value: full ? p?.labels ?? 0 : "–", sub: "made" },
+    { label: "Works", value: works?.length ?? "–", sub: hiddenCount ? `${hiddenCount} hidden by you` : `${(works || []).filter(w => w.visibility_online === "private").length} only me`, href: "#works" },
+    { label: "Deals", value: full ? p?.deals ?? 0 : "–", sub: full ? `${p?.signed_deals ?? 0} signed` : "needs the SQL", href: "#deals" },
+    { label: "Sales", value: full ? p?.sales ?? 0 : "–", sub: "recorded", href: "#sales" },
+    { label: "Wall labels", value: full ? p?.labels ?? 0 : "–", sub: "made", href: null },
   ];
+  const deals = Array.isArray(acts) ? acts.filter(a => a.kind === "deal") : [];
+  const sales = Array.isArray(acts) ? acts.filter(a => a.kind === "sale") : [];
+  // What deleting takes with it, in numbers (round 2 testers: "no counts").
+  const signedDeals = full ? p?.signed_deals ?? 0 : 0;
+  const goes = [
+    works?.length ? `${works.length} work${works.length === 1 ? "" : "s"} and their photos` : null,
+    full && (p?.deals ?? 0) - signedDeals > 0 ? `${(p?.deals ?? 0) - signedDeals} unsigned deal${(p?.deals ?? 0) - signedDeals === 1 ? "" : "s"}` : null,
+    full && (p?.sales ?? 0) > 0 ? `${p?.sales} recorded sale${p?.sales === 1 ? "" : "s"}` : null,
+    "their chats",
+  ].filter(Boolean) as string[];
+  const stays = [
+    signedDeals ? `${signedDeals} signed agreement${signedDeals === 1 ? "" : "s"} stay for the other side` : null,
+    full && (p?.labels ?? 0) > 0 ? `${p?.labels} printed wall label${p?.labels === 1 ? "" : "s"} stop showing the work (a scan says the label isn't found)` : null,
+  ].filter(Boolean) as string[];
 
   return (
     <AdminFrame>
@@ -119,17 +137,21 @@ export default function AdminPersonPage() {
         {msg && <div className="pt-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
 
         <div className="grid grid-cols-2 gap-3 pt-5 md:grid-cols-4">
-          {tiles.map(x => (
-            <div key={x.label} className="flex flex-col gap-1 rounded-card border-hair border-line bg-surface p-4">
+          {tiles.map(x => {
+            const body = <>
               <span className="text-label font-bold text-fg-2">{x.label}</span>
               <b className="font-display text-[40px] font-black leading-10 tabular-nums">{x.value}</b>
               <span className="text-label font-semibold text-fg-2">{x.sub}</span>
-            </div>
-          ))}
+            </>;
+            return x.href
+              ? <a key={x.label} href={x.href} className="am-press flex flex-col gap-1 rounded-card border-hair border-line bg-surface p-4 hover:border-ink">{body}</a>
+              : <div key={x.label} className="flex flex-col gap-1 rounded-card border-hair border-line bg-surface p-4">{body}</div>;
+          })}
         </div>
 
         <div className="grid gap-5 pt-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <section>
+          <div className="flex min-w-0 flex-col gap-8">
+          <section id="works" className="scroll-mt-6">
             <h2 className="font-display text-h2">Their works</h2>
             <div className="grid grid-cols-2 gap-3 pt-3 sm:grid-cols-3 md:grid-cols-4">
               {works === null && Array.from({ length: 4 }, (_, i) => <div key={i} className="aspect-[4/5] animate-pulse rounded-card bg-sunken" />)}
@@ -137,6 +159,10 @@ export default function AdminPersonPage() {
             </div>
             {works?.length === 0 && <p className="rounded-card border-hair border-dashed border-line px-4 py-8 text-center text-body-sm text-fg-2">{roleOf(p?.role) === "artist" ? "No works yet. Artists who haven't added a work after a week get the reminder email." : "No works: venues and curators don't upload their own."}</p>}
           </section>
+
+          <ActivityTable id="deals" title="Their deals" rows={deals} acts={acts} empty="No deals yet." kind="deal" />
+          <ActivityTable id="sales" title="Their sales" rows={sales} acts={acts} empty="No sales recorded." kind="sale" />
+          </div>
 
           {p && (
             <aside className="flex flex-col gap-2 self-start rounded-card border-outline border-line bg-surface p-4">
@@ -178,13 +204,56 @@ export default function AdminPersonPage() {
         footer={<><Button variant="ghost" onClick={() => setSheet(null)}>Cancel</Button><Button variant="primary" disabled={busy} onClick={hideAll}>{allHidden ? "Show them" : "Hide them"}</Button></>} />
 
       <Sheet open={sheet === "delete"} onClose={() => setSheet(null)} title={`Delete ${name}'s account?`}
-        description="This can't be undone. Their works, photos, chats and agreements that aren't signed by both sides are deleted. Signed agreements stay for the other side."
+        description="This can't be undone."
         footer={<><Button variant="ghost" onClick={() => setSheet(null)}>Cancel</Button><Button variant="danger" disabled={busy || typed.trim().replace(/^@/, "") !== (p?.username || name)} onClick={remove}>Delete for good</Button></>}>
+        <div className="flex flex-col gap-3 pb-4 text-body-sm">
+          <div><b className="block font-semibold">Deleted</b><ul className="list-disc pl-5 text-fg-2">{goes.map(g => <li key={g}>{g}</li>)}</ul></div>
+          {stays.length > 0 && <div><b className="block font-semibold">Also</b><ul className="list-disc pl-5 text-fg-2">{stays.map(g => <li key={g}>{g}</li>)}</ul></div>}
+        </div>
         <label className="flex flex-col gap-1.5">
           <span className="text-label font-semibold">Type <b>{p?.username || name}</b> to go on</span>
           <input value={typed} onChange={e => setTyped(e.target.value)} className="h-11 rounded-control border-outline border-ink bg-surface px-3 text-body" aria-label="Type their username" />
         </label>
       </Sheet>
     </AdminFrame>
+  );
+}
+
+type Act = { kind: "deal" | "sale"; id: string; at: string; other: string | null; what: string | null; n_works: number; status: string; amount: number | null; currency: string | null };
+
+const DEAL_STATUS: Record<string, string> = { sent: "Offer sent", interested: "Interested", declined: "Declined", withdrawn: "Taken back", agreement_sent: "Agreement sent", signed: "Signed" };
+
+function ActivityTable({ id, title, rows, acts, empty, kind }: { id: string; title: string; rows: Act[]; acts: Act[] | null | "missing"; empty: string; kind: "deal" | "sale" }) {
+  return (
+    <section id={id} className="scroll-mt-6">
+      <h2 className="font-display text-h2">{title}{Array.isArray(acts) && rows.length ? ` · ${rows.length}` : ""}</h2>
+      {acts === null ? <div className="mt-3 h-24 animate-pulse rounded-card bg-sunken" />
+        : acts === "missing" ? <p className="mt-3 rounded-card border-hair border-dashed border-line px-4 py-6 text-body-sm text-fg-2">Run database/migrations/20261222_admin_activity.sql in Supabase to see this list.</p>
+        : rows.length === 0 ? <p className="mt-3 rounded-card border-hair border-dashed border-line px-4 py-6 text-center text-body-sm text-fg-2">{empty}</p>
+        : (
+          <table className="mt-3 w-full overflow-hidden rounded-card border-hair border-line bg-surface text-left text-body-sm">
+            <thead className="bg-sunken text-caption font-bold uppercase tracking-wide text-fg-3">
+              <tr>
+                <th className="px-4 py-2">{kind === "deal" ? "With" : "Buyer"}</th>
+                <th className="px-4 py-2">Work</th>
+                <th className="px-4 py-2">Status</th>
+                {kind === "sale" && <th className="px-4 py-2 text-right">Price</th>}
+                <th className="px-4 py-2 text-right">{kind === "deal" ? "Last change" : "Date"}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {rows.map(r => (
+                <tr key={r.id}>
+                  <td className="px-4 py-2.5 font-semibold">{r.other || "Not added"}</td>
+                  <td className="px-4 py-2.5">{r.what || (kind === "sale" ? "A work not in Artomango" : "—")}{r.n_works > 1 ? ` + ${r.n_works - 1} more` : ""}</td>
+                  <td className="px-4 py-2.5">{kind === "deal" ? DEAL_STATUS[r.status] || r.status : r.status === "completed" ? "Paid" : r.status === "cancelled" ? "Cancelled" : "Waiting"}</td>
+                  {kind === "sale" && <td className="px-4 py-2.5 text-right tabular-nums">{r.amount != null ? formatMoney(Number(r.amount), r.currency || "CZK") : "—"}</td>}
+                  <td className="px-4 py-2.5 text-right tabular-nums">{formatDate(r.at, "en")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+    </section>
   );
 }

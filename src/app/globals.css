@@ -225,3 +225,20 @@
 @keyframes am-flow { to { stroke-dashoffset: -32 } }
 .am-flow { animation: am-flow 2.4s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .am-flow { animation: none; } }
+
+/* Visible keyboard focus everywhere (round 2 testers, Dec 2026: "after 8
+   Tabs the focus only gains a slightly heavier border" and looked the same
+   as selected). Only shows for keyboard use (:focus-visible), wins over the
+   per-component outline-none / outline-ink. */
+@layer base {
+  :focus-visible {
+    outline: 3px solid var(--focus-ring) !important;
+    outline-offset: 2px !important;
+  }
+  /* Text fields show focus with their own border and shadow (Input,
+     SearchField); a second ring inside them only clutters. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):focus-visible,
+  textarea:focus-visible, select:focus-visible, [contenteditable]:focus-visible {
+    outline: none !important;
+  }
+}

@@ -19,6 +19,7 @@ import { Avatar, Badge, Button, ButtonLink, Chip, EmptyState, Menu, NeverEmpty, 
 import type { BadgeTone } from "@/components/ui";
 import { MessageBody } from "./MessageBody";
 import { ownImage } from "@/lib/safe-url";
+import { fold } from "@/lib/fold";
 
 type OtherProfile = { id: string; full_name: string; username?: string; avatar_url?: string; role?: string };
 type Conversation = {
@@ -238,7 +239,7 @@ function ChatsView({ top, fab }: { top?: React.ReactNode; fab?: React.ReactNode 
   const isArchived = (c: Conversation) => !!(c.participant_a === myId ? c.archived_by_a : c.archived_by_b);
   const archivedCount = convos.filter(isArchived).length;
   const list = convos.filter(c => isArchived(c) === showArchived)
-    .filter(c => !q || [nameOf(c), c.context_title, c.last_message_preview].some(v => (v || "").toLowerCase().includes(q)));
+    .filter(c => !q || [nameOf(c), c.context_title, c.last_message_preview].some(v => fold(v).includes(fold(q))));
 
   // Swipe left: put it away now, write it down after the Undo window.
   function setArchived(c: Conversation, on: boolean) {

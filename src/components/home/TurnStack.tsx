@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ListSection, Row, Sheet, cn } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { NextStepCard, type CardProps } from "./NextStepCard";
+import { useWide } from "@/lib/use-wide";
 
 export type Todo = CardProps & {
   key: string;
@@ -22,6 +23,7 @@ export function TurnStack({ items }: { items: Todo[] }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const [all, setAll] = useState(false);
+  const wide = useWide();
   // Every card is as tall as the tallest one (flex stretch), so nothing
   // under the stack jumps while you swipe (Dec 2026 testers: "everything below hops").
   const slides = useRef<(HTMLDivElement | null)[]>([]);
@@ -47,6 +49,17 @@ export function TurnStack({ items }: { items: Todo[] }) {
     n > 1 ? { ...it, eyebrow: `${it.eyebrow ?? t("next.next")} · ${t("next.of", { i: i + 1, n })}` } : it;
 
   if (n === 1) return <NextStepCard {...tagged(items[0], 0)} />;
+
+  // On a laptop there is room for all of them: the first as a card, the
+  // rest as rows underneath, nothing hidden behind dots or a carousel.
+  if (wide) return (
+    <div className="flex flex-col gap-3">
+      <NextStepCard {...tagged(items[0], 0)} />
+      <ListSection title={t("home.stack.also")}>
+        {items.slice(1).map(it => <TodoRow key={it.key} it={it} />)}
+      </ListSection>
+    </div>
+  );
 
   return (
     <div className="flex flex-col gap-3">
@@ -92,19 +105,23 @@ export function TurnStack({ items }: { items: Todo[] }) {
       {n > MAX && (
         <Sheet open={all} onClose={() => setAll(false)} title={tn("home.need", n)}>
           <ListSection>
-            {items.map(it => (
-              <Row key={it.key} title={it.row.title} sub={it.row.sub}
-                lead={it.row.image !== undefined
-                  ? <span className="block h-12 w-10 overflow-hidden border-hair border-line bg-sunken">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {it.row.image && <img src={it.row.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />}
-                    </span>
-                  : <span aria-hidden className="grid h-10 w-10 place-items-center rounded-control bg-mango-soft text-fg">{it.row.icon}</span>}
-                {...(it.row.href ? { href: it.row.href } : { onClick: () => { setAll(false); it.row.onClick?.(); } })} />
-            ))}
+            {items.map(it => <TodoRow key={it.key} it={it} onPick={() => setAll(false)} />)}
           </ListSection>
         </Sheet>
       )}
     </div>
+  );
+}
+
+function TodoRow({ it, onPick }: { it: Todo; onPick?: () => void }) {
+  return (
+    <Row title={it.row.title} sub={it.row.sub}
+      lead={it.row.image !== undefined
+        ? <span className="block h-12 w-10 overflow-hidden border-hair border-line bg-sunken">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {it.row.image && <img src={it.row.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />}
+          </span>
+        : <span aria-hidden className="grid h-10 w-10 place-items-center rounded-control bg-mango-soft text-fg">{it.row.icon}</span>}
+      {...(it.row.href ? { href: it.row.href } : { onClick: () => { onPick?.(); it.row.onClick?.(); } })} />
   );
 }

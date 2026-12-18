@@ -126,6 +126,9 @@
   --shell-rail: 240px;     /* left rail width (desktop) */
   --shell-header: 64px;    /* top bar height */
   --shell-content: 1180px; /* max width of the page column */
+  /* Keyboard focus: a blue ring nothing else in the app uses, so it never
+     looks like "selected" (black) or "primary" (mango). */
+  --focus-ring: #1F5FD6;
   --shell-tabbar: 60px;    /* bottom tab bar height (phones), before the home-indicator inset */
 
   /* ── Layers ────────────────────────────────────────────────────── */

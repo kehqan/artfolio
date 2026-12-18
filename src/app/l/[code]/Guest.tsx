@@ -15,6 +15,8 @@ import { Gallery, rangeLocal } from "@/components/public/Gallery";
 import { I18nProvider, useT } from "@/lib/i18n";
 import { printedPrice } from "@/lib/labels";
 import { FollowButton, PassportLink } from "./Actions";
+import { OwnerCard, useIsOwner } from "./Owner";
+import { useState } from "react";
 import type { Page } from "./types";
 
 const EVENT_EN: Record<string, string> = {
@@ -30,7 +32,11 @@ export default function Guest({ p }: { p: Page }) {
 
 function GuestView({ p }: { p: Page }) {
   const { t, tn, locale } = useT();
-  const { label: l, work: w, artist: a } = p;
+  const { label: l0, work: w, artist: a } = p;
+  // The artist scanning their own label gets their card instead of Buy.
+  const mine = useIsOwner(a?.id);
+  const [soldHere, setSoldHere] = useState(false);
+  const l = soldHere ? { ...l0, sold: true } : l0;
   const today = new Date().toISOString().slice(0, 10);
   const ended = !!l.ends_on && l.ends_on < today;
   const where = [l.place_name, l.place_city].filter(Boolean).join(", ");
@@ -140,7 +146,8 @@ function GuestView({ p }: { p: Page }) {
       </main>
 
       <ShelfChip />
-      {a && l.sales !== "off" && (
+      {mine && <OwnerCard workId={w.id} code={l.code} sold={l.sold} onSold={() => setSoldHere(true)} />}
+      {!mine && a && l.sales !== "off" && (
         <BuyBar
           work={{ id: w.id, title: w.title, image: w.images?.[0] || null, href: `/l/${l.code}` }}
           artist={{ id: a.id, first }}

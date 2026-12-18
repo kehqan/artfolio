@@ -18,9 +18,11 @@ import type { MessageKey } from "@/i18n/en";
 
 type Work = { id: string; user_id: string | null; price: number | null; currency: string | null };
 
-export function SellSheet({ open, onClose, work, sellable, onPrice, onRecord }: {
+export function SellSheet({ open, onClose, work, sellable, onPrice, onRecord, onSold, soldOut = false }: {
   open: boolean; onClose: () => void; work: Work; sellable: boolean;
   onPrice: (price: number | null, currency: string) => void; onRecord: () => void;
+  /** One tap Sold: everything else updates by itself (components/sold/useMarkSold.ts). */
+  onSold?: () => void; soldOut?: boolean;
 }) {
   const { t } = useT();
   const [pricing, setPricing] = useState(false);
@@ -57,11 +59,18 @@ export function SellSheet({ open, onClose, work, sellable, onPrice, onRecord }: 
   return (
     <Sheet open={open} onClose={onClose} title={t("work.sell")} description={t("sell.lead")}
       footer={
-        // Quiet on purpose: most sales come through the Buy button and mark
-        // themselves. This is for a sale made outside, by hand.
-        <Button variant="secondary" className="am-press h-12 w-full text-body" onClick={onRecord}>
-          <BadgeCheck size={18} aria-hidden /> {t("sell.sold_it_outside")}
-        </Button>
+        // Sold in person, at a fair, to a friend: one tap and everything else
+        // follows (less manual work, PR 1). Who and how much are optional.
+        <div className="flex w-full flex-col gap-1.5">
+          {onSold && !soldOut && (
+            <Button variant="primary" className="am-press h-14 w-full text-body shadow-hard-2" onClick={onSold}>
+              <BadgeCheck size={18} aria-hidden /> {t("sold.it_sold")}
+            </Button>
+          )}
+          <button type="button" onClick={onRecord} className="am-press h-11 w-full font-ui text-label font-semibold text-fg-2 underline-offset-4 hover:underline">
+            {onSold && !soldOut ? t("sold.with_details") : t("sell.sold_it_outside")}
+          </button>
+        </div>
       }>
       <div className="flex flex-col gap-4">
         <ListSection>

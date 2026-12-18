@@ -11,6 +11,8 @@ import { CalendarWidget, PlacesWidget, WeekWidget, type NextEvent } from "@/comp
 import { ArtistNextStep, todoCount, useArtistHome } from "@/components/home/ArtistNextStep";
 import { useReach } from "@/components/home/reach";
 import { useGlow } from "@/components/home/useGlow";
+import { TidySheet, TidyWidget, useTidy } from "@/components/home/Tidy";
+import { useSheet } from "@/components/ui/Sheet";
 import { VenueHome } from "./home/VenueHome";
 import { CuratorHome } from "./home/CuratorHome";
 import { isVenueRole } from "@/lib/site";
@@ -33,6 +35,9 @@ function ArtistHome() {
   const { t, tn, locale } = useT();
   const { s, reload } = useArtistHome();
   const reach = useReach(s?.me ?? null);
+  // Your week in one minute: the only upkeep left (components/home/Tidy.tsx).
+  const [tidy, setTidy] = useTidy(s?.me ?? null);
+  const tidySheet = useSheet("tidy");
   const [next, setNext] = useKept<NextEvent | undefined>("home:next", undefined);
 
   useRefresh("home:next", async () => {
@@ -72,6 +77,7 @@ function ArtistHome() {
 
       {/* Three small widgets, each shaped like what it is. */}
       <div className="am-stagger flex flex-col gap-3">
+        {!!tidy?.length && <TidyWidget n={tidy.length} images={tidy.map(c => c.image).filter(Boolean) as string[]} onOpen={tidySheet.show} />}
         {s ? <PlacesWidget glow={glowPlaces && openN > 0} count={openN} places={openPins} href={openN > 0 ? "/dashboard/places?tab=open" : "/dashboard/places"} />
           : <Skeleton className="h-[84px] w-full rounded-card" />}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
@@ -81,6 +87,7 @@ function ArtistHome() {
         </div>
       </div>
       </div>
+      <TidySheet open={tidySheet.open} onClose={tidySheet.hide} cards={tidy ?? []} setCards={setTidy} seen={reach ? reach.scans7 : undefined} />
     </div>
   );
 }

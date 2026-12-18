@@ -23,6 +23,7 @@ import {
 import { wallReady, type PlaceArtwork } from "@/lib/places";
 import { useT } from "@/lib/i18n";
 import type { MessageKey } from "@/i18n/en";
+import { useMarkSold } from "@/components/sold/useMarkSold";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { useKept, useRefresh } from "@/lib/kept";
 import { ONLY_ME, readyForPublic } from "@/lib/visibility";
@@ -103,6 +104,7 @@ export default function WorksPage() {
   // Long-press picks works (I5): ticks appear, a dark bar rises with actions.
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const { later } = useJourney();
+  const markSold = useMarkSold();
 
   useEffect(() => {
     try {
@@ -297,12 +299,19 @@ export default function WorksPage() {
     if (!picked || !works) return;
     const ids = Array.from(picked);
     const before = new Map(works.filter(w => ids.includes(w.id)).map(w => [w.id, w.status]));
-    setWorks(ws => (ws || []).map(w => (picked.has(w.id) ? { ...w, status } : w)));
-    setPicked(null);
+    const apply = () => { setWorks(ws => (ws || []).map(w => (ids.includes(w.id) ? { ...w, status } : w))); setPicked(null); };
+    const undo = () => setWorks(ws => (ws || []).map(w => (before.has(w.id) ? { ...w, status: before.get(w.id) as string } : w)));
+    // Sold goes through one tap Sold: the sale is recorded and offers,
+    // labels and places update with it (components/sold/useMarkSold.ts).
+    if (status === "sold") {
+      markSold(works.filter(w => ids.includes(w.id)), { apply, revert: undo });
+      return;
+    }
+    apply();
     later({
-      title: t(status === "archived" ? "works.bulk.archived" : "works.bulk.sold", { n: ids.length }),
+      title: t("works.bulk.archived", { n: ids.length }),
       commit: async () => { await createClient().from("artworks").update({ status }).in("id", ids); },
-      undo: () => setWorks(ws => (ws || []).map(w => (before.has(w.id) ? { ...w, status: before.get(w.id) as string } : w))),
+      undo,
     });
   }
   function bulkExport() {

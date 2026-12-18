@@ -27,6 +27,8 @@ import { useJourney } from "@/components/journey/JourneyProvider";
 import { useKept, useRefresh } from "@/lib/kept";
 import { ONLY_ME, readyForPublic } from "@/lib/visibility";
 import { isForSaleNow, type SiteWork } from "@/lib/site";
+import { fold } from "@/lib/fold";
+import { mediumText } from "@/lib/medium";
 
 type Work = PlaceArtwork & KindFields & { year?: number | null; description?: string | null; created_at: string; updated_at?: string | null; onlyMe?: boolean };
 /** What the group widgets need besides the works themselves. */
@@ -194,8 +196,8 @@ export default function WorksPage() {
     if (!q.trim() || !works) return null;
     return works.filter(w => {
       if (parsed.max != null && !(w.price != null && Number(w.price) <= parsed.max && groupOf(w, onWall) === "available")) return false;
-      const hay = [w.title, w.medium, w.year, onWall.get(w.id), t(`works.g.${groupOf(w, onWall)}` as MessageKey)].filter(Boolean).join(" ").toLowerCase();
-      return parsed.words.every(word => hay.includes(word));
+      const hay = fold([w.title, w.medium, w.year, onWall.get(w.id), t(`works.g.${groupOf(w, onWall)}` as MessageKey)].filter(Boolean).join(" "));
+      return parsed.words.every(word => hay.includes(fold(word)));
     });
   }, [q, works, parsed, onWall, t]);
 
@@ -315,7 +317,7 @@ export default function WorksPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-5 lg:max-w-[1120px]">
       <header className="flex items-start justify-between gap-3 pt-2">
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="font-display text-display leading-none text-fg">{t("works.title")}</h1>
@@ -354,6 +356,7 @@ export default function WorksPage() {
               )}
               {results.length ? (
                 <>
+                  <ColHeads />
                   <ul className="am-stagger flex flex-col border-t-hair border-line">
                     {results.map(w => <WorkRow key={w.id} w={w} badge={groupOf(w, onWall)} pick={pick} />)}
                   </ul>
@@ -371,6 +374,7 @@ export default function WorksPage() {
               {ORDER.filter(k => groups[k].length).map(k => (
                 <section key={k} className="flex flex-col">
                   <h2 className="font-ui text-caption font-bold uppercase tracking-wide text-fg-3">{t(`works.g.${k}` as MessageKey)} · {groups[k].length}</h2>
+                  <ColHeads />
                   <ul className="flex flex-col border-t-hair border-line">
                     {groups[k].map(w => <WorkRow key={w.id} w={w} pick={pick} note={k === "needs" ? missLine(w) : k === "wall" ? onWall.get(w.id) : undefined} />)}
                   </ul>
@@ -378,18 +382,22 @@ export default function WorksPage() {
               ))}
             </div>
           ) : (
-            <div className="am-stagger flex flex-col gap-3">
+            // Laptop: groups sit in two columns; an opened group takes the
+            // whole width so its works get room (round 2 testers).
+            <div className="am-stagger flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
               {ORDER.filter(k => groups[k].length).map(k => {
                 const isOpen = !!open[k] || (pick.on && groups[k].some(w => pick.has(w.id)));
                 const near = home?.near?.length ?? null;
                 return (
-                  <Group key={k} k={k} list={groups[k]} face={face(k, groups[k])} tile={w => tile(k, w)} checks={w => checksOf(w, t)}
+                  <div key={k} className={cn(isOpen || k === "needs" ? "lg:col-span-2" : "")}>
+                  <Group k={k} list={groups[k]} face={face(k, groups[k])} tile={w => tile(k, w)} checks={w => checksOf(w, t)}
                     open={isOpen} onToggle={() => toggle(k)} view={view} pick={pick}
                     after={k === "available" ? (
                       <Link href="/dashboard/places" className="am-press mx-4 mb-4 inline-flex w-fit items-center gap-2 rounded-pill border-outline border-ink bg-mango px-3.5 py-2 font-ui text-label font-bold text-on-mango sm:mx-5">
                         {near ? tn("works.w.places_want", near) : t("works.w.where_go")} <ArrowRight size={16} aria-hidden />
                       </Link>
                     ) : null} />
+                  </div>
                 );
               })}
             </div>
@@ -557,13 +565,37 @@ function WorkRow({ w, badge, pick, note }: { w: Work; badge?: GroupKey; pick: Pi
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-ui text-body font-semibold text-fg">{w.title || t("works.untitled")}</span>
-          {line && <span className="truncate font-ui text-body-sm text-fg-3">{line}</span>}
+          {line && <span className="truncate font-ui text-body-sm text-fg-3 lg:hidden">{line}</span>}
           {note && <span className="truncate font-ui text-body-sm text-fg-2">{note}</span>}
         </span>
-        {badge && <span className={cn("shrink-0 rounded-pill px-2.5 py-0.5 font-ui text-caption font-bold",
+        {/* Laptop: the same facts as columns you can scan down. */}
+        <span className="hidden w-[180px] shrink-0 truncate font-ui text-body-sm text-fg-2 lg:block">{mediumText(w.medium, locale) || "—"}</span>
+        <span className="hidden w-[170px] shrink-0 truncate font-ui text-body-sm text-fg-2 lg:block">{sizeOf(w, locale) || "—"}</span>
+        <span className="hidden w-[56px] shrink-0 font-ui text-body-sm tabular-nums text-fg-2 lg:block">{w.year || "—"}</span>
+        <span className="hidden w-[110px] shrink-0 text-right font-ui text-body-sm font-semibold tabular-nums text-fg lg:block">{formatPrice(w.price, w.currency) || "—"}</span>
+        <span className="flex shrink-0 justify-end lg:w-[140px]">
+          {badge && <span className={cn("shrink-0 rounded-pill px-2.5 py-0.5 font-ui text-caption font-bold",
           badge === "available" ? "bg-ok-well text-ok" : badge === "sold" ? "bg-ink text-surface" : "bg-sunken text-fg-2")}>{t(`works.g.${badge}` as MessageKey)}</span>}
+        </span>
       </Link>
     </li>
+  );
+}
+
+/** Column names over the list on a laptop (rows line up under them). */
+function ColHeads() {
+  const { t } = useT();
+  const c = "shrink-0 font-ui text-caption font-bold uppercase tracking-wide text-fg-3";
+  return (
+    <div aria-hidden className="hidden items-center gap-3 pb-1.5 pt-2 lg:flex">
+      <span className="w-14 shrink-0" />
+      <span className={cn(c, "flex-1")}>{t("works.col.title")}</span>
+      <span className={cn(c, "w-[180px]")}>{t("works.col.medium")}</span>
+      <span className={cn(c, "w-[170px]")}>{t("works.col.size")}</span>
+      <span className={cn(c, "w-[56px]")}>{t("works.col.year")}</span>
+      <span className={cn(c, "w-[110px] text-right")}>{t("works.col.price")}</span>
+      <span className="w-[140px] shrink-0" />
+    </div>
   );
 }
 

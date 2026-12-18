@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ExternalLink, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { Alert, Button, Switch, cn } from "@/components/ui";
+import { Alert, Button, Sheet, Switch, cn } from "@/components/ui";
 import { formatDate } from "@/lib/format";
 import { CallEditor } from "@/components/calls/CallEditor";
 import { type OpenCall, closesLine, daysLeft, kindName, loadCalls, regionName, todayIso } from "@/lib/open-calls";
@@ -44,6 +44,9 @@ export default function AdminCallsPage() {
     return filter === "closed" ? list.reverse() : list;
   }, [calls, filter, test]);
 
+  // Taking a live call off asks first (round 2 testers: one click hid a call
+  // 7 artists had in their Planners). Putting one on needs no question.
+  const [off, setOff] = useState<OpenCall | null>(null);
   async function publish(c: OpenCall, on: boolean) {
     setCalls(cs => (cs || []).map(x => x.id === c.id ? { ...x, published: on } : x));
     const { error } = await createClient().from("open_calls").update({ published: on }).eq("id", c.id);
@@ -113,7 +116,7 @@ export default function AdminCallsPage() {
                       <span className="block text-caption text-fg-3">{closed ? "Closed" : closesLine(c.deadline, today)}</span>
                     </td>
                     <td className="px-3 py-2.5 text-right font-display text-[18px] font-extrabold tabular-nums">{saves[c.id] || 0}</td>
-                    <td className="px-3 py-2.5"><Switch checked={c.published} onChange={v => publish(c, v)} label={`Show ${c.title} to artists`} /></td>
+                    <td className="px-3 py-2.5"><Switch checked={c.published} onChange={v => (v ? publish(c, true) : setOff(c))} label={`Show ${c.title} to artists`} /></td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-right">
                       <a href={safeHref(c.url)} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-label font-semibold underline">Link <ExternalLink size={12} aria-hidden /></a>
                       <button type="button" onClick={() => setEditing(c)} className="ml-4 text-label font-semibold underline">Change</button>
@@ -132,6 +135,12 @@ export default function AdminCallsPage() {
         </div>
       </main>
       {editing && <CallEditor call={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
+      <Sheet open={!!off} onClose={() => setOff(null)} title={off ? `Take “${off.title}” off for artists?` : ""}
+        description={off ? [
+          saves[off.id] ? `${saves[off.id]} artist${saves[off.id] === 1 ? " has" : "s have"} it in their Planner; it stays there, but artists can't find it in Open calls any more.` : "Artists can't find it in Open calls any more.",
+          "It moves to Drafts. You can show it again at any time.",
+        ].join(" ") : undefined}
+        footer={<><Button variant="ghost" onClick={() => setOff(null)}>Keep it shown</Button><Button variant="danger" onClick={() => { if (off) publish(off, false); setOff(null); }}>Take it off</Button></>} />
     </AdminFrame>
   );
 }

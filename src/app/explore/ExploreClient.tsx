@@ -14,6 +14,7 @@ import { asDate } from "@/lib/dates";
 import { useT } from "@/lib/i18n";
 import type { MessageKey } from "@/i18n/en";
 import { shortDay } from "@/lib/format";
+import { fold } from "@/lib/fold";
 
 type Section = "all" | "works" | "artists" | "venues" | "events" | "learn";
 
@@ -33,7 +34,7 @@ function youtubeId(url?: string) {
   return url?.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&?\s]+)/)?.[1] ?? null;
 }
 function has(text: string | undefined, q: string) {
-  return (text || "").toLowerCase().includes(q);
+  return fold(text).includes(fold(q));
 }
 
 function SectionHead({ eyebrow, title, action }: { eyebrow: string; title: string; action?: React.ReactNode }) {

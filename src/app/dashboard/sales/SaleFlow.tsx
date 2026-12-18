@@ -16,6 +16,7 @@ import { CHANNELS, type Channel, CURRENCIES } from "./money";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { Burst } from "@/components/journey/Burst";
 import { useT } from "@/lib/i18n";
+import { fold } from "@/lib/fold";
 
 export type FlowWork = { id: string; title: string; images?: string[] | null; price?: number | null; currency?: string | null; status?: string | null };
 export type FlowClient = { id: string; name: string; email?: string | null };
@@ -113,13 +114,13 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
     const q = find.trim().toLowerCase();
     return works
       .filter(w => (w.status || "").toLowerCase() !== "sold")
-      .filter(w => !q || w.title.toLowerCase().includes(q))
+      .filter(w => !q || fold(w.title).includes(fold(q)))
       .sort((a, b) => Number(!!dealFor(b.id)) - Number(!!dealFor(a.id)));
   }, [works, find, deals]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const buyers = useMemo(() => {
     const q = findBuyer.trim().toLowerCase();
-    return clients.filter(c => !q || c.name.toLowerCase().includes(q) || (c.email || "").toLowerCase().includes(q)).slice(0, 6);
+    return clients.filter(c => !q || fold(c.name).includes(fold(q)) || fold(c.email).includes(fold(q))).slice(0, 6);
   }, [clients, findBuyer]);
 
   // Sold through a signed deal: we already know where, so skip that question.

@@ -6,6 +6,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Download, Plus, ShieldCheck } from "lucide-react";
 import { useJourney } from "@/components/journey/JourneyProvider";
 import { useT } from "@/lib/i18n";
+import { matches } from "@/lib/fold";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button, Card, Chip, NeverEmpty, SearchField, Skeleton, cn } from "@/components/ui";
 import { Mat } from "@/components/public/PublicChrome";
@@ -35,6 +37,8 @@ export default function SalesPage() {
   const [edit, setEdit] = useState<Sale | null>(null);
   const [flow, setFlow] = useState<{ work?: string | null; client?: string | null } | null>(null);
   const [paying, setPaying] = useState<string | null>(null);
+  // Laptop table: sort by date (newest first) or price.
+  const [sort, setSort] = useState<{ by: "date" | "price"; desc: boolean }>({ by: "date", desc: true });
 
   const load = useCallback(async (me: string) => {
     const sb = createClient();
@@ -89,14 +93,26 @@ export default function SalesPage() {
   const waitingTotal = waiting.filter(s => (s.currency || currency).toUpperCase() === currency).reduce((t, s) => t + (Number(s.sale_price) || 0), 0);
   const buyerOf = (s: Sale) => (s.client_id && clients.find(c => c.id === s.client_id)?.name) || s.buyer_name || "";
 
-  const q = search.toLowerCase().trim();
+  const q = search.trim();
   const rows = sales.filter(s => {
     if (view === "year" && yearOf(s.sale_date) !== thisYear) return false;
     if (view === "waiting" && !isWaiting(s)) return false;
     if (view !== "waiting" && isWaiting(s) && !q) return false; // already shown above
     if (!q) return true;
-    return [s.artworks?.title, buyerOf(s), s.buyer_email, s.notes].some(v => (v || "").toLowerCase().includes(q));
+    return matches(q, s.artworks?.title, buyerOf(s), s.buyer_email, s.notes);
+  }).sort((a, b) => {
+    const d = sort.by === "price" ? (Number(a.sale_price) || 0) - (Number(b.sale_price) || 0) : String(a.sale_date || "").localeCompare(String(b.sale_date || ""));
+    return sort.desc ? -d : d;
   });
+  const live = rows.filter(s => statusKey(s.status) !== "cancelled" && (s.currency || currency).toUpperCase() === currency);
+  const sumPrice = live.reduce((n, s) => n + (Number(s.sale_price) || 0), 0);
+  const sumKeep = live.reduce((n, s) => n + net(s), 0);
+  const sortBtn = (by: "date" | "price", label: string, right?: boolean) => (
+    <button type="button" onClick={() => setSort(o => ({ by, desc: o.by === by ? !o.desc : true }))} aria-sort={sort.by === by ? (sort.desc ? "descending" : "ascending") : undefined}
+      className={cn("inline-flex items-center gap-1 font-ui text-caption font-bold uppercase tracking-wide hover:text-fg", sort.by === by ? "text-fg" : "text-fg-3", right && "justify-end")}>
+      {label}{sort.by === by && (sort.desc ? <ArrowDown size={12} aria-hidden /> : <ArrowUp size={12} aria-hidden />)}
+    </button>
+  );
 
   // "It arrived": sold, label Sold, certificate, in the export. Undo for a
   // few seconds; the database does the rest (sale_completed trigger).
@@ -134,7 +150,7 @@ export default function SalesPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-5 lg:max-w-[1040px]">
       <SalesHeader tab="sales" line={loading ? "\u00a0" : year.count ? t("sales.year", { sum: formatPrice(year.total, currency) || "", works: tn("works.count", year.count) }) + (year.outside ? ` · ${tn("sales.outside", year.outside)}` : "") : t("sales.year_none")} />
 
       {error && <p role="alert" className="font-ui text-body-sm text-bad">{error}</p>}
@@ -198,6 +214,16 @@ export default function SalesPage() {
               </p>
             ) : (
               <Card padding="none" className="overflow-hidden">
+                {/* Laptop: a real table, columns you can sort, totals at the foot (round 2 testers). */}
+                <div className="hidden items-center gap-4 border-b-hair border-line bg-sunken px-4 py-2 lg:flex">
+                  <span className="w-14 shrink-0" />
+                  <span className="flex-1 font-ui text-caption font-bold uppercase tracking-wide text-fg-3">{t("sl.col_work")}</span>
+                  <span className="w-[170px] shrink-0 font-ui text-caption font-bold uppercase tracking-wide text-fg-3">{t("sl.col_buyer")}</span>
+                  <span className="w-[150px] shrink-0 font-ui text-caption font-bold uppercase tracking-wide text-fg-3">{t("sl.col_where")}</span>
+                  <span className="w-[120px] shrink-0">{sortBtn("date", t("sl.col_date"))}</span>
+                  <span className="flex w-[130px] shrink-0 justify-end">{sortBtn("price", t("sl.col_price"), true)}</span>
+                  <span className="w-[120px] shrink-0 text-right font-ui text-caption font-bold uppercase tracking-wide text-fg-3">{t("sl.col_keep")}</span>
+                </div>
                 <ul className="divide-y divide-line">
                   {rows.slice(0, shown).map(s => {
                     const cur = s.currency || currency;
@@ -209,24 +235,36 @@ export default function SalesPage() {
                           <Mat src={s.artworks?.images?.[0]} alt={s.artworks?.title || "Sale"} className="h-14 w-14 shrink-0 rounded-control" pad="p-1" />
                           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                             <span className="truncate font-ui text-body font-semibold text-fg">{s.artworks?.title || t("sl.not_in")}</span>
-                            <span className="truncate font-ui text-body-sm text-fg-3">
+                            <span className="truncate font-ui text-body-sm text-fg-3 lg:hidden">
                               {[buyerOf(s) || t("sales.no_buyer"), channelLabel(s.channel, locale), fmtDay(s.sale_date, locale)].filter(Boolean).join(" · ")}
                             </span>
                             {certs[s.id] && !cancelled && (
                               <span className="flex items-center gap-1 font-ui text-caption font-semibold tabular-nums text-fg-2"><ShieldCheck size={13} aria-hidden /> {certs[s.id]}</span>
                             )}
                           </span>
-                          <span className="flex shrink-0 flex-col items-end gap-0.5">
+                          <span className="hidden w-[170px] shrink-0 truncate font-ui text-body-sm text-fg-2 lg:block">{buyerOf(s) || t("sales.no_buyer")}</span>
+                          <span className="hidden w-[150px] shrink-0 truncate font-ui text-body-sm text-fg-2 lg:block">{channelLabel(s.channel, locale) || "—"}</span>
+                          <span className="hidden w-[120px] shrink-0 font-ui text-body-sm tabular-nums text-fg-2 lg:block">{fmtDay(s.sale_date, locale) || "—"}</span>
+                          <span className="flex shrink-0 flex-col items-end gap-0.5 lg:w-[130px]">
                             <span className={cn("font-ui text-body font-semibold tabular-nums text-fg", cancelled && "line-through")}>{formatPrice(Number(s.sale_price) || 0, cur)}</span>
-                            {cancelled ? <span className="font-ui text-caption text-fg-3">Cancelled</span>
-                              : isWaiting(s) ? <span className="font-ui text-caption text-warn">Waiting</span>
-                              : fee > 0 ? <span className="font-ui text-caption tabular-nums text-fg-3">{t("sales.you_keep", { sum: formatPrice(Math.round(net(s)), cur) || "" })}</span> : null}
+                            {cancelled ? <span className="font-ui text-caption text-fg-3">{t("sl.cancelled")}</span>
+                              : isWaiting(s) ? <span className="font-ui text-caption text-warn">{t("sl.waiting")}</span>
+                              : fee > 0 ? <span className="font-ui text-caption tabular-nums text-fg-3 lg:hidden">{t("sales.you_keep", { sum: formatPrice(Math.round(net(s)), cur) || "" })}</span> : null}
                           </span>
+                          <span className="hidden w-[120px] shrink-0 text-right font-ui text-body-sm tabular-nums text-fg-2 lg:block">{cancelled ? "—" : formatPrice(Math.round(net(s)), cur)}</span>
                         </button>
                       </li>
                     );
                   })}
                 </ul>
+                {live.length > 1 && (
+                  <div className="hidden items-center gap-4 border-t-outline border-ink px-4 py-3 lg:flex">
+                    <span className="w-14 shrink-0" />
+                    <span className="flex-1 font-ui text-body font-bold text-fg">{t("sl.total", { n: live.length })}</span>
+                    <span className="w-[130px] shrink-0 text-right font-ui text-body font-bold tabular-nums text-fg">{formatPrice(sumPrice, currency)}</span>
+                    <span className="w-[120px] shrink-0 text-right font-ui text-body font-bold tabular-nums text-fg">{formatPrice(Math.round(sumKeep), currency)}</span>
+                  </div>
+                )}
                 {rows.length > shown && (
                   <div className="border-t-hair border-line px-4 py-3">
                     <Button variant="ghost" size="sm" onClick={() => setShown(n => n + PAGE)}>{t("sl.show_more", { n: rows.length - shown })}</Button>

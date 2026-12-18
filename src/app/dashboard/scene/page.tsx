@@ -13,6 +13,7 @@ import { SceneDetail } from "./SceneDetail";
 import { Composer } from "./Composer";
 import { PostFlow } from "./PostFlow";
 import { SceneMap, type Venue } from "./SceneMap";
+import { fold } from "@/lib/fold";
 
 type View = "feed" | "map";
 type Pick = { id: string; tag_label?: string; title: string; body?: string; linked_post_id?: string };
@@ -91,7 +92,7 @@ export default function ScenePage() {
       if (filter !== "all" && i.kind !== filter) return false;
     }
     if (onlineOnly && !i.online) return false;
-    if (q && ![i.title, i.where, i.description, i.typeLabel, i.poster?.full_name].some(v => (v || "").toLowerCase().includes(q))) return false;
+    if (q && ![i.title, i.where, i.description, i.typeLabel, i.poster?.full_name].some(v => fold(v).includes(fold(q)))) return false;
     return true;
   }), [items, filter, onlineOnly, q, userId]);
 

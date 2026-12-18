@@ -4,6 +4,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { ExternalLink, MapPin, UserCheck, UserPlus } from "lucide-react";
 import { Avatar, Button, ButtonLink, Card, Chip, EmptyState, PageHeader, SearchField, Skeleton } from "@/components/ui";
+import { fold } from "@/lib/fold";
 
 type Profile = {
   id: string; full_name: string; username?: string; role?: string;
@@ -82,7 +83,7 @@ export default function DiscoverPage() {
 
   const q = search.toLowerCase().trim();
   const filtered = profiles.filter(p => {
-    const matchSearch = !q || [p.full_name, p.username, p.location].some(v => (v || "").toLowerCase().includes(q));
+    const matchSearch = !q || [p.full_name, p.username, p.location].some(v => fold(v).includes(fold(q)));
     const matchFilter = filter === "all" || (filter === "venue" ? isVenue(p.role) : p.role === "artist");
     return matchSearch && matchFilter;
   });

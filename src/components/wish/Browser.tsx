@@ -101,7 +101,7 @@ export function PlaceBrowser({ places, startId, onAsk, onKeep, onSpot }: {
   return (
     <div ref={top} className="flex flex-col">
       {/* Where you are: the places, by name. Stays at the top while you scroll a place. */}
-      <div className="sticky top-0 z-10 -mx-4 flex items-center gap-2 bg-page/95 pl-4 pr-3 backdrop-blur">
+      <div className="sticky top-0 z-10 -mx-4 flex items-center gap-2 bg-page/95 pl-4 pr-3 backdrop-blur lg:order-[-2]">
         <div ref={ribbon} className="relative flex min-w-0 flex-1 items-end gap-5 overflow-x-auto py-2 [mask-image:linear-gradient(to_right,black_85%,transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label={t("places.tab_ask")}>
           {places.map((p, i) => (
             <button key={p.id} type="button" role="tab" aria-selected={i === at} data-i={i} onClick={() => go(i)}
@@ -159,8 +159,9 @@ function PlacePane({ place, active }: { place: WishPlace; active: boolean }) {
   const down = () => more.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   return (
-    <article className="flex flex-col gap-4 pb-6" aria-label={place.name}>
-      <div className="relative">
+    <article className="flex flex-col gap-4 pb-6 lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start lg:gap-x-8" aria-label={place.name}>
+      {/* Laptop: photos on the left, what to know on the right (round 2 testers). */}
+      <div className="relative lg:col-start-1 lg:row-span-2 lg:row-start-1">
         <PlacePic place={place} className="h-[min(440px,50svh)] w-full sm:rounded-card" />
         <span className="absolute left-4 top-3.5 flex gap-1.5">
           <span className="rounded-pill bg-ink px-2.5 py-1 font-ui text-caption font-bold text-on-inverse">{t(`wish.short_${place.status}` as "wish.short_asks")}</span>
@@ -184,7 +185,7 @@ function PlacePane({ place, active }: { place: WishPlace; active: boolean }) {
         </button>
       </div>
 
-      <div className="flex flex-col gap-3 px-4 sm:px-0">
+      <div className="flex flex-col gap-3 px-4 sm:px-0 lg:col-start-2 lg:row-start-1">
         <div className="flex items-center justify-between gap-3">
           <Faces n={place.asks} pics={place.faces} />
           {place.wall_m && <b className="shrink-0 font-ui text-label font-bold">{t("wish.wall_m", { m: Number(place.wall_m) })}</b>}
@@ -199,11 +200,11 @@ function PlacePane({ place, active }: { place: WishPlace; active: boolean }) {
       </div>
 
       {/* Up: the rest of the photos, then the details. */}
-      <div ref={more} className="flex scroll-mt-14 flex-col gap-1">
+      <div ref={more} className="flex scroll-mt-14 flex-col gap-1 lg:col-start-1 lg:row-start-3">
         {rest.map(i => <PlacePic key={i} place={place} index={i} className="aspect-[4/3] w-full sm:rounded-card" />)}
       </div>
 
-      <div className="flex flex-col gap-5 px-4 sm:px-0">
+      <div className="flex flex-col gap-5 px-4 sm:px-0 lg:col-start-2 lg:row-span-2 lg:row-start-2">
         {tags.some(Boolean) && <Section title={t("wish.details")}><Tags items={tags} /></Section>}
         {place.on_wall_now && <Section title={t("wish.on_wall_now")}><span className="font-ui text-body font-semibold">{place.on_wall_now}</span></Section>}
         <Section title={wall && wall.length ? `${t("wish.works_asked")} · ${wall.length}` : t("wish.works_asked")}>
@@ -281,8 +282,8 @@ function ActionBar({ place, next, onAsk, onKeep, onNext }: {
 }) {
   const { t } = useT();
   return (
-    <div className="fixed inset-x-0 bottom-[max(var(--tabbar-space,0px),var(--kb,0px))] z-dropdown border-t-hair border-line bg-page px-4 py-3 lg:left-[var(--shell-rail,0px)]">
-      <div className="mx-auto flex max-w-[520px] items-center gap-3">
+    <div className="fixed inset-x-0 bottom-[max(var(--tabbar-space,0px),var(--kb,0px))] z-dropdown border-t-hair border-line bg-page px-4 py-3 lg:sticky lg:top-12 lg:order-[-1] lg:border-0 lg:bg-page/95 lg:px-0 lg:py-2">
+      <div className="mx-auto flex max-w-[520px] items-center gap-3 lg:ml-auto lg:mr-0 lg:max-w-[440px]">
         {place.asked ? (
           next && (
             <button type="button" onClick={onNext} className="am-press flex h-[52px] max-w-[40%] shrink-0 items-center gap-1 font-ui text-body-sm font-bold">

@@ -14,6 +14,7 @@ import { type Sale, fmtDay, isCompleted, mainCurrency } from "../sales/money";
 import { SalesHeader } from "../sales/SalesHeader";
 import { useT } from "@/lib/i18n";
 import type { MessageKey } from "@/i18n/en";
+import { fold } from "@/lib/fold";
 
 type Status = "active" | "vip" | "inactive";
 type Client = {
@@ -103,7 +104,7 @@ export default function CollectorsPage() {
 
   const q = search.toLowerCase().trim();
   const list = enriched
-    .filter(c => !q || [c.name, c.email, c.phone, c.notes].some(v => (v || "").toLowerCase().includes(q)))
+    .filter(c => !q || [c.name, c.email, c.phone, c.notes].some(v => fold(v).includes(fold(q))))
     .sort((a, b) => sort === "name" ? a.name.localeCompare(b.name) : sort === "recent" ? (b.last || "").localeCompare(a.last || "") : b.spent - a.spent);
 
   const openRow = open ? enriched.find(c => c.id === open.id) : null;

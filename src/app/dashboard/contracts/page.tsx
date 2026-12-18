@@ -9,6 +9,7 @@ import { ButtonLink, NeverEmpty, SearchField, Skeleton, cn } from "@/components/
 import { useT } from "@/lib/i18n";
 import { shortDay } from "@/lib/format";
 import { SalesHeader } from "../sales/SalesHeader";
+import { fold } from "@/lib/fold";
 
 type Contract = {
   id: string; contract_type: string; status: string; title: string; reference_number?: string | null;
@@ -97,7 +98,7 @@ export default function PapersPage() {
 
   const q = search.toLowerCase().trim();
   const list = contracts
-    .filter(c => !q || [c.title, c.counterparty_name, c.initiator_name, c.venue_name, c.reference_number].some(v => (v || "").toLowerCase().includes(q)))
+    .filter(c => !q || [c.title, c.counterparty_name, c.initiator_name, c.venue_name, c.reference_number].some(v => fold(v).includes(fold(q))))
     .sort((a, b) => Number(needsMe(b, me)) - Number(needsMe(a, me)));
 
   const isArtist = role !== "venue" && role !== "gallery" && role !== "curator";

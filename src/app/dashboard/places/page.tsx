@@ -111,7 +111,7 @@ function ArtistPlaces({ wish }: { wish: ReturnType<typeof useWish> }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[520px] flex-col gap-3 pb-40">
+    <div className="mx-auto flex w-full max-w-[520px] flex-col gap-3 pb-40 lg:max-w-[1040px] lg:pb-12">
       <header className="flex items-center gap-2 pt-1">
         <div role="tablist" aria-label={t("places.title")} className="flex min-w-0 flex-1 rounded-pill border-outline border-ink bg-surface p-1">
           {(["ask", "open"] as Tab[]).map(k => (

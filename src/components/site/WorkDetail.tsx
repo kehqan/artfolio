@@ -33,7 +33,7 @@ export function WorkDetail({ aw, firstName, onClose, onMessage, buyHost }: {
   const badge = statusBadge(aw.status);
   const canBuy = !!aw.sale_method && aw.sale_method !== "not_for_sale" && !badge;
   const shop = !badge && aw.sale_method !== "not_for_sale" ? buyHost : undefined;
-  const price = aw.sale_method === "price_on_request" ? "" : formatPrice(aw.price, aw.currency);
+  const price = aw.sale_method === "price_on_request" || !(Number(aw.price) > 0) ? "" : formatPrice(aw.price, aw.currency);
   const facts: [string, string][] = [
     [t("wd.year"), aw.year ? String(aw.year) : ""],
     [t("wd.medium"), mediumText(aw.medium, locale)],

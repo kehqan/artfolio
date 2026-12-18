@@ -1,5 +1,6 @@
 // Personal sites: the look an owner picks for their public page, and the
 // data the page shows. Every choice is a preset, so any mix stays polished.
+import { workSize } from "@/lib/art-kind";
 import { SHOWN, shownOnly, readyForPublic } from "@/lib/visibility";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadBuyHosts } from "./buy";
@@ -126,6 +127,9 @@ export type SiteWork = {
   width_cm?: number | null; height_cm?: number | null; depth_cm?: number | null; framed?: boolean | null;
   /** Prints and photos: how many copies, and how many went (20261216_editions.sql). */
   edition_total?: number | null; editions_sold?: number | null;
+  /** Objects and prints (20261221_art_kinds.sql): see lib/art-kind. */
+  weight_kg?: number | null; diameter_cm?: number | null; set_of?: number | null; series?: string | null;
+  print_signed?: boolean | null; edition_open?: boolean | null; edition_ap?: number | null; art_type?: string | null;
   featured?: boolean; forSale?: boolean;
 };
 export type SiteShow = { id: string; title: string; venue?: string | null; start_date?: string | null; end_date?: string | null; cover_image?: string | null; description?: string | null };
@@ -149,6 +153,7 @@ export type SiteData = {
   buy?: Record<string, string>;
 };
 
+const KIND_FIELDS = "weight_kg, diameter_cm, set_of, series, print_signed, edition_open, edition_ap";
 const WORK_FIELDS = "id, title, medium, year, description, price, currency, status, images, sale_method, width_cm, height_cm, depth_cm, framed, edition_total";
 const PROFILE_FIELDS = "id, full_name, username, role, bio, location, avatar_url, website, instagram, behance, linkedin, venue_name, venue_type, art_styles_sought";
 
@@ -180,9 +185,15 @@ export async function loadSiteData(sb: SupabaseClient, by: { username?: string; 
     .map(w => ({ ...w, featured: star.get(w.id) || false, forSale: order.has(w.id) }))
     .sort((a, b) => (order.has(a.id) ? order.get(a.id)! : 1e6) - (order.has(b.id) ? order.get(b.id)! : 1e6));
 
-  // Editions: how many copies went. Asked on its own so the page still
-  // loads before database/migrations/20261216_editions.sql is run.
-  const eds = list.filter(w => (w.edition_total ?? 0) > 1).map(w => w.id);
+  // Objects and prints (weight, ⌀, set, edition details) and how many copies
+  // went. Asked on their own so the page still loads before
+  // 20261221_art_kinds.sql / 20261216_editions.sql have run.
+  const extra = list.length ? await sb.from("artworks").select(`id, art_type, editions_sold, ${KIND_FIELDS}`).in("id", list.map(w => w.id)) : null;
+  if (extra && !extra.error) {
+    const by = new Map(((extra.data || []) as unknown as SiteWork[]).map(e => [e.id, e]));
+    list.forEach(w => Object.assign(w, by.get(w.id) || {}));
+  }
+  const eds = extra && !extra.error ? [] : list.filter(w => (w.edition_total ?? 0) > 1).map(w => w.id);
   if (eds.length) {
     const { data: es, error: ee } = await sb.from("artworks").select("id, editions_sold").in("id", eds);
     if (!ee) { const n = new Map(((es || []) as { id: string; editions_sold: number | null }[]).map(e => [e.id, e.editions_sold ?? 0])); list.forEach(w => { if (n.has(w.id)) w.editions_sold = n.get(w.id); }); }
@@ -213,7 +224,7 @@ export const isForSaleNow = (w: SiteWork) => {
   const st = (w.status || "").toLowerCase();
   return !["sold", "reserved", "concept", "in_progress", "archived"].includes(st) && w.sale_method !== "not_for_sale" && Number(w.price) > 0;
 };
-export const dimsOf = (w: SiteWork, locale: "cs" | "en" = "en") => formatSize(w.width_cm, w.height_cm, w.depth_cm, locale);
+export const dimsOf = (w: SiteWork, locale: "cs" | "en" = "en") => workSize(w, locale) || formatSize(w.width_cm, w.height_cm, w.depth_cm, locale);
 export const webHref = (url: string) => (url.startsWith("http") ? url : `https://${url}`);
 export const today = () => localDay();
 export const isCurrent = (e: { start_date: string | null; end_date: string | null }) =>

@@ -1,4 +1,5 @@
 "use client";
+import { editionLine, workSize } from "@/lib/art-kind";
 import { mediumText } from "@/lib/medium";
 import { formatSize } from "@/lib/format";
 import { useState, useEffect, useCallback } from "react";
@@ -195,7 +196,8 @@ export default function ArtworkDetailPage() {
   const typeLabel = ART_TYPE_LABEL[artwork.art_type] || ART_TYPE_LABEL.physical;
   const authCfg   = AUTH_CFG[artwork.authentication_status || "pending"] || AUTH_CFG.pending;
   const saleLabel = artwork.sale_method ? SALE_LABELS[artwork.sale_method] : null;
-  const dims      = formatSize(artwork.width_cm, artwork.height_cm, artwork.depth_cm, locale);
+  const dims      = workSize(artwork, locale);
+  const edLine    = editionLine(artwork, locale);
   const hasDims   = !!dims;
   const isDigital = artwork.art_type === "digital" || artwork.art_type === "mixed";
   const price     = formatPrice(artwork.price, artwork.currency);
@@ -320,7 +322,8 @@ export default function ArtworkDetailPage() {
                 {artwork.framed !== null && artwork.framed !== undefined && <InfoRow label={t("aw.framed")} value={artwork.framed ? t("aw.yes") : t("aw.no")} />}
                 <InfoRow label={t("aw.authenticity")} value={<Badge tone={authCfg.tone}>{t(authCfg.label)}</Badge>} />
                 {saleLabel && <InfoRow label={t("aw.sale")} value={t(saleLabel)} />}
-                {artwork.edition_total && <InfoRow label={t("aw.edition")} value={`${artwork.edition_number ? `${artwork.edition_number} / ` : ""}${artwork.edition_total}`} mono />}
+                {edLine && <InfoRow label={t("aw.edition")} value={edLine} />}
+                {artwork.series && <InfoRow label={t("aw.series")} value={artwork.series} />}
                 <InfoRow label={t("aw.type")} value={t(typeLabel)} />
               </dl>
             </Fold>

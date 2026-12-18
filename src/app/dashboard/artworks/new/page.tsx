@@ -30,6 +30,13 @@ import { insertOnce, newId } from "@/lib/once";
 import { useT } from "@/lib/i18n";
 import type { MessageKey } from "@/i18n/en";
 import { formatMoney, parseDecimal, typedDecimal } from "@/lib/format";
+import { isObject } from "@/lib/art-kind";
+
+// Columns from database/migrations/20261221_art_kinds.sql. Until it has run,
+// a save that hits one of them is tried again without them.
+const NEW_COLS = ["weight_kg", "diameter_cm", "set_of", "print_signed", "edition_open", "edition_ap", "series"];
+const withoutNew = <T extends Record<string, unknown>>(f: T): T => Object.fromEntries(Object.entries(f).filter(([k]) => !NEW_COLS.includes(k))) as T;
+const newColError = (e: { message?: string } | null | undefined) => !!e && NEW_COLS.some(c => (e.message || "").includes(c));
 
 type Step = "photos" | "details" | "title" | "finished" | "medium" | "size" | "year" | "price" | "wall" | "done";
 
@@ -39,8 +46,10 @@ type Step = "photos" | "details" | "title" | "finished" | "medium" | "size" | "y
 const MEDIUMS = [
   { key: "add.m_oil_canvas", type: "physical" }, { key: "add.m_acrylic", type: "physical" }, { key: "add.m_watercolour", type: "physical" },
   { key: "add.m_ink", type: "physical" }, { key: "add.m_drawing", type: "physical" }, { key: "add.m_mixed", type: "mixed" },
-  { key: "add.m_print", type: "print" }, { key: "add.m_photo", type: "print" }, { key: "add.m_digital", type: "digital" },
-  { key: "add.m_textile", type: "physical" }, { key: "add.m_ceramics", type: "physical" }, { key: "add.m_sculpture", type: "physical" },
+  { key: "add.m_print", type: "print" }, { key: "add.m_screenprint", type: "print" }, { key: "add.m_linocut", type: "print" },
+  { key: "add.m_etching", type: "print" }, { key: "add.m_riso", type: "print" }, { key: "add.m_photo", type: "print" },
+  { key: "add.m_digital", type: "digital" }, { key: "add.m_textile", type: "physical" }, { key: "add.m_ceramics", type: "physical" },
+  { key: "add.m_sculpture", type: "physical" }, { key: "add.m_glass", type: "physical" },
 ] as const satisfies readonly { key: MessageKey; type: ArtType }[];
 
 type Photo = { key: string; preview: string; url: string | null; failed?: boolean };
@@ -70,11 +79,18 @@ export default function AddWorkPage() {
   // Sizes you used lately, one tap away (Dec 2026 testers: "I paint the same 3 formats").
   const [recentSizes, setRecentSizes] = useState<[number, number, number | null][]>([]);
   const [range, setRange] = useState<[number, number] | null>(null);
-  const [priceMode, setPriceMode] = useState<"price" | "nfs" | "unknown">("price");
+  const [priceMode, setPriceMode] = useState<"price" | "nfs" | "ask" | "unknown">("price");
+  // A price that looks like a slip (0 Kč, or ten times your usual) is asked about once.
+  const [priceWarn, setPriceWarn] = useState<"zero" | "high" | "low" | null>(null);
+  const [priceOk, setPriceOk] = useState<string | null>(null);
+  // Prints: numbered or open edition, signed, artist's proofs. Objects: round, weight, a set.
+  const [edKind, setEdKind] = useState<"numbered" | "open" | "unique">("numbered");
+  const [edAp, setEdAp] = useState(""); const [signed, setSigned] = useState(true);
+  const [round, setRound] = useState(false); const [kg, setKg] = useState(""); const [setOf, setSetOf] = useState("");
   const [openWall, setOpenWall] = useState(true);
   const [mediumOther, setMediumOther] = useState(false);
   const [yearOther, setYearOther] = useState(false);
-  const [edNo, setEdNo] = useState(""); const [edOf, setEdOf] = useState("");
+  const [edOf, setEdOf] = useState("");
   const { t, tn, locale } = useT();
 
   const uploads = useRef<Record<string, Promise<string | null>>>({});
@@ -121,7 +137,7 @@ export default function AddWorkPage() {
       const { data: a } = await sb.from("artworks").select("*").eq("id", finish).eq("user_id", user.id).maybeSingle();
       if (!a) { setFinishId(null); return; }
       const wk = { ...a, images: a.images || [] } as Work;
-      setWork(wk); setTitle(wk.title || ""); setArtType((wk.art_type as ArtType) || "physical");
+      setWork(wk); setTitle(wk.title || ""); setArtType((wk.art_type as ArtType) || "physical"); setMedium(String((a as { medium?: string }).medium || ""));
       if (wk.currency) setCurrency(String(wk.currency).toUpperCase());
       setPhotos(wk.images.map(u => ({ key: u, preview: u, url: u })));
       const need = missingForWall(wk);
@@ -139,6 +155,10 @@ export default function AddWorkPage() {
   // Several photos at once: one work seen from many sides, or many works?
   // (Dec 2026 testers dropped 6 paintings and got one work with 6 photos.)
   const [kind, setKind] = useState<"one" | null>(null);
+  // Many works at once: what they share, typed once.
+  const [seriesOpen, setSeriesOpen] = useState(false);
+  const [seriesName, setSeriesName] = useState("");
+  const [titles, setTitles] = useState<string[]>([]);
   const [first, setFirst] = useState(false);
   const [camOk, setCamOk] = useState<boolean | null>(null);
   // The camera opens only when the person taps "Take a photo" (never by itself).
@@ -216,7 +236,8 @@ export default function AddWorkPage() {
   async function update(fields: Record<string, unknown>) {
     if (!work) return true;
     setBusy(true);
-    const { error: e } = await createClient().from("artworks").update(fields).eq("id", work.id);
+    let { error: e } = await createClient().from("artworks").update(fields).eq("id", work.id);
+    if (newColError(e)) ({ error: e } = await createClient().from("artworks").update(withoutNew(fields)).eq("id", work.id));
     setBusy(false);
     if (e) { setError(t("add.err_save")); return false; }
     setWork(wk => (wk ? { ...wk, ...fields } as Work : wk));
@@ -243,22 +264,26 @@ export default function AddWorkPage() {
   // One screen of details (W5): title, medium, year, price, open to a wall.
   async function saveDetails(skipAll = false) {
     if (!userId || busy) return;
+    if (!skipAll && priceMode === "price" && priceSlip(price)) return;
     const fields: Record<string, unknown> = skipAll ? { title: title.trim() || t("add.untitled") } : {
       title: title.trim() || t("add.untitled"),
       medium: medium.trim() || null, art_type: artType,
       year: num(year),
-      ...(artType === "print" && num(edOf) ? { edition_number: num(edNo), edition_total: num(edOf) } : {}),
+      ...(artType === "print" ? (
+        edKind === "unique" ? { edition_total: null, edition_open: false, edition_ap: null, print_signed: signed }
+          : edKind === "open" ? { edition_total: null, edition_open: true, edition_ap: num(edAp), print_signed: signed }
+            : { edition_total: num(edOf), edition_open: false, edition_ap: num(edAp), print_signed: signed }) : {}),
       ...(priceMode === "price" && num(price) != null ? { price: num(price), currency, status: "available", sale_method: "direct" }
-        : priceMode === "nfs" ? { price: null, sale_method: "not_for_sale" } : {}),
+        : priceMode === "nfs" ? { price: null, sale_method: "not_for_sale" }
+          : priceMode === "ask" ? { price: null, status: "available", sale_method: "price_on_request" } : {}),
       wall_terms: openWall ? "either" : null,
     };
     if (work) { if (await update(fields)) next(); return; }
     setBusy(true); setError("");
     const images = await photoUrls();
-    const { data, error: e } = await insertOnce(createClient(), "artworks", {
-      id: workId.current, user_id: userId, images, art_type: "physical", status: "complete", currency,
-      authentication_status: "original", ...fields,
-    });
+    const row = { id: workId.current, user_id: userId, images, art_type: "physical", status: "complete", currency, authentication_status: "original", ...fields };
+    let { data, error: e } = await insertOnce(createClient(), "artworks", row);
+    if (newColError(e)) ({ data, error: e } = await insertOnce(createClient(), "artworks", withoutNew(row)));
     setBusy(false);
     if (e || !data) { setError(e?.hint === "rate_limited" ? e.message : t("common.try_again")); return; }
     track("work_added", { from: "add" });
@@ -266,8 +291,12 @@ export default function AddWorkPage() {
     next();
   }
 
-  /** Every photo becomes its own work, waiting in Works for a name and size. */
-  async function splitPhotos() {
+  /**
+   * Every photo becomes its own work. With a series (round 2 testers: a
+   * printmaker adds 3 prints at once), the details they share are typed once
+   * and each work only needs its own title.
+   */
+  async function splitPhotos(shared: Record<string, unknown> = {}, titles: string[] = []) {
     if (!userId || busy) return;
     setBusy(true); setError("");
     const urls = await photoUrls();
@@ -275,10 +304,12 @@ export default function AddWorkPage() {
     let made = 0;
     for (let i = 0; i < urls.length; i++) {
       const url = urls[i];
-      const { error: e } = await insertOnce(sb, "artworks", {
-        id: i === 0 ? workId.current : newId(), user_id: userId, title: t("add.untitled"), images: [url],
-        art_type: "physical", status: "complete", currency, authentication_status: "original", wall_terms: "either",
-      });
+      const row = {
+        id: i === 0 ? workId.current : newId(), user_id: userId, title: titles[i]?.trim() || (shared.series ? `${shared.series} ${i + 1}` : t("add.untitled")), images: [url],
+        art_type: "physical", status: "complete", currency, authentication_status: "original", wall_terms: "either", ...shared,
+      };
+      let { error: e } = await insertOnce(sb, "artworks", row);
+      if (newColError(e)) ({ error: e } = await insertOnce(sb, "artworks", withoutNew(row)));
       if (!e) made++;
     }
     setBusy(false);
@@ -310,6 +341,22 @@ export default function AddWorkPage() {
   }
 
   const answer = (fields: Record<string, unknown>) => async () => { if (await update(fields)) next(); };
+
+  /** 0 Kč, or ten times more (or less) than your usual: ask once before saving. True = stop and ask. */
+  function priceSlip(v: string): boolean {
+    const p = parseDecimal(v);
+    if (p == null || priceOk === v) return false;
+    const warn = p === 0 ? "zero" : range && p > range[1] * 10 ? "high" : range && p * 10 < range[0] ? "low" : null;
+    setPriceWarn(warn);
+    if (warn) setPriceOk(v);   // the second tap goes through
+    return !!warn;
+  }
+  const slipNote = priceWarn && (
+    <div role="alert" className="flex basis-full flex-col gap-1 rounded-control border-hair border-bad bg-bad-well px-3 py-2.5 font-ui text-body-sm text-fg">
+      <b>{priceWarn === "zero" ? t("add.zero_q") : t("add.big_q", { price: formatMoney(parseDecimal(price) ?? 0, currency) ?? "" })}</b>
+      <span className="text-fg-2">{priceWarn === "zero" ? t("add.zero_body") : t("add.big_body", { range: range ? `${formatMoney(range[0], currency)} – ${formatMoney(range[1], currency)}` : "" })}</span>
+    </div>
+  );
   const skip = () => next();
 
   const num = parseDecimal;
@@ -351,12 +398,25 @@ export default function AddWorkPage() {
           {mediumOther && <Input value={medium} onChange={e => setMedium(e.target.value)} placeholder={t("add.medium_ph")} className="h-12 basis-full" />}
         </Group>
         {editioned && (
-          <Group label={t("add.edition")} tag={t("add.edition_tag")}>
-            <span className="flex basis-full items-center gap-2">
-              <Input inputMode="numeric" value={edNo} maxLength={5} onChange={e => setEdNo(e.target.value.replace(/\D/g, ""))} aria-label={t("add.edition_no")} placeholder={t("add.edition_no")} className="h-12 w-24 text-center text-body" />
-              <span className="font-ui text-body text-fg-2">{t("add.edition_of")}</span>
-              <Input inputMode="numeric" value={edOf} maxLength={5} onChange={e => setEdOf(e.target.value.replace(/\D/g, ""))} aria-label={t("add.edition_total")} placeholder={t("add.edition_total")} className="h-12 w-24 text-center text-body" />
-            </span>
+          <Group label={t("add.edition")}>
+            {(["numbered", "open", "unique"] as const).map(k => (
+              <BigChip key={k} small on={edKind === k} onClick={() => setEdKind(k)}>{t(`add.ed_${k}` as MessageKey)}</BigChip>
+            ))}
+            {edKind !== "unique" && (
+              <span className="flex basis-full flex-wrap items-center gap-2">
+                {edKind === "numbered" && (
+                  <label className="flex items-center gap-2 font-ui text-body text-fg-2">
+                    {t("add.ed_copies")}
+                    <Input inputMode="numeric" value={edOf} maxLength={5} onChange={e => setEdOf(e.target.value.replace(/\D/g, ""))} placeholder="40" className="h-12 w-20 text-center text-body" />
+                  </label>
+                )}
+                <label className="flex items-center gap-2 font-ui text-body text-fg-2">
+                  {t("add.ed_ap")}
+                  <Input inputMode="numeric" value={edAp} maxLength={3} onChange={e => setEdAp(e.target.value.replace(/\D/g, ""))} placeholder="0" className="h-12 w-16 text-center text-body" />
+                </label>
+              </span>
+            )}
+            <BigChip small on={signed} onClick={() => setSigned(v => !v)}><span className="inline-flex items-center gap-1.5">{signed && <Check size={14} aria-hidden />}{t("add.ed_signed")}</span></BigChip>
           </Group>
         )}
         <Group label={t("add.year")}>
@@ -368,13 +428,15 @@ export default function AddWorkPage() {
           {/* The price field is always there: type it, or tap one of your usual prices. */}
           <span className="relative basis-full">
             <Input inputMode="decimal" value={priceMode === "price" ? price : ""} aria-label={t("add.price")}
-              onChange={e => { setPrice(typedDecimal(e.target.value, locale)); setPriceMode("price"); }}
+              onChange={e => { setPrice(typedDecimal(e.target.value, locale)); setPriceMode("price"); setPriceWarn(null); }}
               placeholder={t("add.price_type")} className="h-12 pr-12 text-body" />
             <span aria-hidden className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 font-ui text-body font-semibold text-fg-3">{currency === "CZK" ? "Kč" : currency}</span>
           </span>
-          {priceChips.map(v => <BigChip key={v} small on={priceMode === "price" && price === String(v)} onClick={() => { setPrice(String(v)); setPriceMode("price"); }}>{formatMoney(v, currency)}</BigChip>)}
-          <BigChip small on={priceMode === "nfs"} onClick={() => setPriceMode("nfs")}>{t("add.not_for_sale")}</BigChip>
-          <BigChip small on={priceMode === "unknown"} onClick={() => setPriceMode("unknown")}>{t("add.dont_know")}</BigChip>
+          {priceChips.map(v => <BigChip key={v} small on={priceMode === "price" && price === String(v)} onClick={() => { setPrice(String(v)); setPriceMode("price"); setPriceWarn(null); }}>{formatMoney(v, currency)}</BigChip>)}
+          <BigChip small on={priceMode === "ask"} onClick={() => { setPriceMode("ask"); setPriceWarn(null); }}>{t("add.on_request")}</BigChip>
+          <BigChip small on={priceMode === "nfs"} onClick={() => { setPriceMode("nfs"); setPriceWarn(null); }}>{t("add.not_for_sale")}</BigChip>
+          <BigChip small on={priceMode === "unknown"} onClick={() => { setPriceMode("unknown"); setPriceWarn(null); }}>{t("add.dont_know")}</BigChip>
+          {priceMode === "price" && slipNote}
         </Group>
         <button type="button" role="switch" aria-checked={openWall} onClick={() => setOpenWall(v => !v)}
           className="am-press flex items-center gap-4 rounded-card border-outline border-ink bg-surface p-4 text-left shadow-hard-1">
@@ -391,7 +453,86 @@ export default function AddWorkPage() {
     );
   }
 
-  if (step === "photos") {
+  if (step === "photos" && seriesOpen) {
+    const known = MEDIUMS.map(m => ({ label: t(m.key), type: m.type as ArtType }));
+    const shared = (): Record<string, unknown> => ({
+      series: seriesName.trim() || null,
+      ...(medium ? { medium, art_type: artType } : {}),
+      ...(num(w) && num(h) ? { width_cm: num(w), height_cm: num(h) } : {}),
+      ...(num(year) ? { year: num(year) } : {}),
+      ...(artType === "print" && edKind === "numbered" && num(edOf) ? { edition_total: num(edOf), print_signed: signed } : artType === "print" && edKind === "open" ? { edition_open: true, print_signed: signed } : {}),
+      ...(priceMode === "price" && num(price) != null ? { price: num(price), status: "available", sale_method: "direct" }
+        : priceMode === "ask" ? { price: null, status: "available", sale_method: "price_on_request" }
+          : priceMode === "nfs" ? { price: null, sale_method: "not_for_sale" } : {}),
+    });
+    body = (
+      <form className="flex flex-col gap-5" onSubmit={e => { e.preventDefault(); if (priceMode === "price" && priceSlip(price)) return; splitPhotos(shared(), titles); }}>
+        <div className="flex flex-col gap-1.5">
+          <h1 className="font-display text-h1 leading-tight text-fg">{tn("add.series_title", photos.length)}</h1>
+          <p className="font-ui text-body text-fg-2">{t("add.series_hint")}</p>
+        </div>
+        <label className="flex flex-col gap-1.5">
+          <span className="font-ui text-label font-semibold text-fg-2">{t("add.series_name")}</span>
+          <Input value={seriesName} maxLength={120} onChange={e => setSeriesName(e.target.value)} placeholder={t("add.series_ph")} className="h-12 text-body" />
+        </label>
+        <ul className="flex flex-col gap-2">
+          {photos.map((p, i) => (
+            <li key={p.key} className="flex items-center gap-3">
+              <span className="h-14 w-14 shrink-0 overflow-hidden bg-sunken">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p.preview} alt="" className="h-full w-full object-contain" />
+              </span>
+              <Input value={titles[i] || ""} maxLength={200} aria-label={t("add.series_work_title", { n: i + 1 })}
+                onChange={e => setTitles(ts => ts.map((x, j) => (j === i ? e.target.value : x)))}
+                placeholder={seriesName.trim() ? `${seriesName.trim()} ${i + 1}` : t("add.untitled")} className="h-12 flex-1 text-body" />
+            </li>
+          ))}
+        </ul>
+        <Group label={t("add.medium")}>
+          {known.map(m => <BigChip key={m.label} small on={medium === m.label} onClick={() => { setMedium(medium === m.label ? "" : m.label); setArtType(medium === m.label ? "physical" : m.type); }}>{m.label}</BigChip>)}
+        </Group>
+        {artType === "print" && (
+          <Group label={t("add.edition")}>
+            {(["numbered", "open", "unique"] as const).map(k => <BigChip key={k} small on={edKind === k} onClick={() => setEdKind(k)}>{t(`add.ed_${k}` as MessageKey)}</BigChip>)}
+            {edKind === "numbered" && (
+              <label className="flex items-center gap-2 font-ui text-body text-fg-2">
+                {t("add.ed_copies")}
+                <Input inputMode="numeric" value={edOf} maxLength={5} onChange={e => setEdOf(e.target.value.replace(/\D/g, ""))} placeholder="40" className="h-12 w-20 text-center text-body" />
+              </label>
+            )}
+            <BigChip small on={signed} onClick={() => setSigned(v => !v)}><span className="inline-flex items-center gap-1.5">{signed && <Check size={14} aria-hidden />}{t("add.ed_signed")}</span></BigChip>
+          </Group>
+        )}
+        <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
+          <Measure label={t("add.width")} value={w} onChange={setW} />
+          <span aria-hidden className="pb-3 font-ui text-body text-fg-3">×</span>
+          <Measure label={t("add.height")} value={h} onChange={setH} />
+        </div>
+        <label className="flex flex-col gap-1.5">
+          <span className="font-ui text-label font-semibold text-fg-2">{t("add.year")}</span>
+          <Input inputMode="numeric" maxLength={4} value={year} onChange={e => setYear(e.target.value.replace(/\D/g, ""))} placeholder={String(thisYear)} className="h-12 max-w-[160px] text-body" />
+        </label>
+        <Group label={t("add.series_price")}>
+          <span className="relative basis-full">
+            <Input inputMode="decimal" value={priceMode === "price" ? price : ""} aria-label={t("add.price")}
+              onChange={e => { setPrice(typedDecimal(e.target.value, locale)); setPriceMode("price"); setPriceWarn(null); }}
+              placeholder={t("add.price_type")} className="h-12 pr-12 text-body" />
+            <span aria-hidden className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 font-ui text-body font-semibold text-fg-3">{currency === "CZK" ? "Kč" : currency}</span>
+          </span>
+          <BigChip small on={priceMode === "ask"} onClick={() => { setPriceMode("ask"); setPriceWarn(null); }}>{t("add.on_request")}</BigChip>
+          <BigChip small on={priceMode === "nfs"} onClick={() => { setPriceMode("nfs"); setPriceWarn(null); }}>{t("add.not_for_sale")}</BigChip>
+          {priceMode === "price" && slipNote}
+        </Group>
+        <div className="flex flex-col gap-2">
+          <Button type="submit" variant="primary" disabled={busy || uploading} className="am-press h-14 w-full text-body font-bold">
+            {busy ? t("common.one_moment") : uploading ? t("add.uploading") : tn("add.series_save", photos.length)}
+          </Button>
+          <Button variant="ghost" disabled={busy || uploading} onClick={() => splitPhotos()}>{t("add.series_later")}</Button>
+          <Button variant="ghost" onClick={() => setSeriesOpen(false)}>{t("add.back")}</Button>
+        </div>
+      </form>
+    );
+  } else if (step === "photos") {
     body = (
       <Screen title={finishId ? t("add.photo_add") : t("add.no_camera")} hint={t("add.no_camera_hint")}
         primary={<Button variant="primary" size="md" disabled={!photos.length || uploading || busy}
@@ -406,9 +547,9 @@ export default function AddWorkPage() {
                 <span className="font-ui text-label font-bold">{t("add.split_one")}</span>
                 <span className="font-ui text-caption text-fg-2">{t("add.split_one_sub")}</span>
               </button>
-              <button type="button" onClick={splitPhotos} disabled={busy || uploading}
+              <button type="button" onClick={() => { setSeriesOpen(true); setTitles(photos.map(() => "")); }} disabled={busy}
                 className="am-press flex min-h-14 flex-col items-start justify-center rounded-control border-outline border-ink bg-surface px-3 py-2 text-left disabled:opacity-60">
-                <span className="font-ui text-label font-bold">{busy ? t("common.one_moment") : uploading ? t("add.uploading") : tn("add.split_many", photos.length)}</span>
+                <span className="font-ui text-label font-bold">{tn("add.split_many", photos.length)}</span>
                 <span className="font-ui text-caption text-fg-2">{t("add.split_many_sub")}</span>
               </button>
             </div>
@@ -442,17 +583,48 @@ export default function AddWorkPage() {
   }
 
   if (step === "size") {
+    // Objects (a vase, a set of bowls) stand on a shelf: round ones have a
+    // diameter, and a weight matters to whoever carries or displays them.
+    const obj = isObject({ medium, art_type: artType }) || round || !!num(kg) || (num(setOf) ?? 0) > 1;
+    const sizeOk = round ? !!num(w) && !!num(h) : !!num(w) && !!num(h);
+    const objFields = obj ? { diameter_cm: round ? num(w) : null, weight_kg: num(kg), set_of: (num(setOf) ?? 0) > 1 ? num(setOf) : null } : {};
     body = (
-      <Screen title={t("add.size")} hint={t("add.size_hint")}
-        onSubmit={() => num(w) && num(h) && answer({ width_cm: num(w), height_cm: num(h), depth_cm: num(d) })()}
-        primary={<Button type="submit" variant="primary" disabled={!num(w) || !num(h) || busy}>{t("add.next")} <ArrowRight size={16} aria-hidden /></Button>}
+      <Screen title={obj ? t("add.size_obj") : t("add.size")} hint={obj ? t("add.size_obj_hint") : t("add.size_hint")}
+        onSubmit={() => sizeOk && answer(round
+          ? { width_cm: num(w), height_cm: num(h), depth_cm: num(w), ...objFields }
+          : { width_cm: num(w), height_cm: num(h), depth_cm: num(d), ...objFields })()}
+        primary={<Button type="submit" variant="primary" disabled={!sizeOk || busy}>{t("add.next")} <ArrowRight size={16} aria-hidden /></Button>}
         secondary={<Button variant="ghost" onClick={skip}>{t("add.later")}</Button>}>
+        {obj && (
+          <div className="flex flex-wrap gap-2">
+            <BigChip small on={!round} onClick={() => setRound(false)}>{t("add.shape_box")}</BigChip>
+            <BigChip small on={round} onClick={() => setRound(true)}>{t("add.shape_round")}</BigChip>
+          </div>
+        )}
         <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
-          <Measure label={t("add.width")} value={w} onChange={setW} />
+          <Measure label={round ? t("add.diameter") : t("add.width")} value={w} onChange={setW} />
           <span aria-hidden className="pb-3 font-ui text-body text-fg-3">×</span>
           <Measure label={t("add.height")} value={h} onChange={setH} />
         </div>
-        <div className="max-w-[calc(50%-1rem)]"><Measure label={t("add.depth")} value={d} onChange={setD} /></div>
+        {!round && <div className="max-w-[calc(50%-1rem)]"><Measure label={t("add.depth")} value={d} onChange={setD} /></div>}
+        {obj && (
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1.5">
+              <span className="font-ui text-label font-semibold text-fg-2">{t("add.weight")}</span>
+              <span className="relative">
+                <Input inputMode="decimal" value={kg} onChange={e => setKg(typedDecimal(e.target.value, locale))} placeholder="1,2" className="h-12 pr-10 text-body" />
+                <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-ui text-body text-fg-3">kg</span>
+              </span>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-ui text-label font-semibold text-fg-2">{t("add.set_of")}</span>
+              <span className="relative">
+                <Input inputMode="numeric" value={setOf} maxLength={3} onChange={e => setSetOf(e.target.value.replace(/\D/g, ""))} placeholder="1" className="h-12 pr-10 text-body" />
+                <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-ui text-body text-fg-3">{t("add.pcs")}</span>
+              </span>
+            </label>
+          </div>
+        )}
         {recentSizes.length > 0 && (
           <div className="flex flex-col gap-2">
             <span className="font-ui text-label font-semibold text-fg-2">{t("add.size_recent")}</span>
@@ -483,18 +655,20 @@ export default function AddWorkPage() {
   if (step === "price") {
     body = (
       <Screen title={t("add.for_sale")} hint={t("add.for_sale_hint")}
-        onSubmit={() => num(price) != null && answer({ price: num(price), currency, status: "available", sale_method: "direct" })()}
+        onSubmit={() => num(price) != null && !priceSlip(price) && answer({ price: num(price), currency, status: "available", sale_method: "direct" })()}
         primary={<Button type="submit" variant="primary" disabled={num(price) == null || busy}>{t("add.continue")} <ArrowRight size={16} aria-hidden /></Button>}
         secondary={<>
+          <Button variant="ghost" onClick={answer({ sale_method: "price_on_request", price: null, status: "available" })}>{t("add.on_request")}</Button>
           <Button variant="ghost" onClick={answer({ sale_method: "not_for_sale", price: null })}>{t("add.not_for_sale")}</Button>
           <Button variant="ghost" onClick={skip}>{t("add.dont_know")}</Button>
         </>}>
         <div className="flex gap-2">
-          <Input inputMode="decimal" value={price} onChange={e => setPrice(typedDecimal(e.target.value, locale))} placeholder={t("add.price_label")} aria-label={t("add.price_label")} className="h-12 flex-1 text-body" />
+          <Input inputMode="decimal" value={price} onChange={e => { setPrice(typedDecimal(e.target.value, locale)); setPriceWarn(null); }} placeholder={t("add.price_label")} aria-label={t("add.price_label")} className="h-12 flex-1 text-body" />
           <Select value={currency} onChange={e => setCurrency(e.target.value)} aria-label={t("add.currency")} className="h-12 w-28">
             {Array.from(new Set([currency, ...CURRENCIES])).map(c => <option key={c}>{c}</option>)}
           </Select>
         </div>
+        {slipNote}
       </Screen>
     );
   }

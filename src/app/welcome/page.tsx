@@ -79,7 +79,7 @@ export default function WelcomePage() {
       const [{ data: prof }, { data: ss }, { data: aw }] = await Promise.all([
         sb.from("profiles").select("full_name, username, avatar_url, role").eq("id", user.id).single(),
         sb.from("store_settings").select("site").eq("user_id", user.id).maybeSingle(),
-        sb.from("artworks").select("id, title, images, width_cm, height_cm, price, currency, status, wall_terms")
+        sb.from("artworks").select("id, title, images, width_cm, height_cm, price, currency, status, wall_terms, sale_method")
           .eq("user_id", user.id).order("created_at", { ascending: true }).limit(MAX_WORKS),
       ]);
       setName(prof?.full_name || user.user_metadata?.full_name || "");

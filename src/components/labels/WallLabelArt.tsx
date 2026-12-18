@@ -36,7 +36,7 @@ export function WallLabelArt(p: LabelArtProps) {
   const sales = salesFor(p.sales, p.work);
   const price = sales === "price" ? printedPrice(p.work.price, p.work.currency) : sales === "ask" ? say("ask", p.language) : null;
   const meta = [p.show.year && p.work.year ? String(p.work.year) : "", p.show.medium ? p.work.medium || "" : ""].filter(Boolean).join(" · ");
-  const size = p.show.size ? dims(p.work) : "";
+  const size = p.show.size ? dims(p.work, p.language) : "";
   const note = p.show.note ? (p.note || "").trim() : "";
   const place = p.show.place ? (p.placeName || "").trim() : "";
   const image = p.design === "picture" ? p.work.images?.find(Boolean) : null;

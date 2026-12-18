@@ -36,3 +36,4 @@ database/migrations/20261217_places_keep.sql
 database/migrations/20261218_admin_panel.sql
 database/migrations/20261219_admin_2fa.sql
 database/migrations/20261220_wish_note.sql
+database/migrations/20261221_art_kinds.sql

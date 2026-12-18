@@ -4,6 +4,7 @@
 // on top; under them, one short list of what there is to say about it. Tap a
 // line, a sheet opens with just that, Save, done: it is saved right away and
 // the line shows the new value. Same pattern as Your site and You.
+import { type KindFields, editionLine, isObject, workSize } from "@/lib/art-kind";
 import { formatSize } from "@/lib/format";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -27,7 +28,9 @@ type Work = {
   edition_number: number | null; edition_total: number | null; edition_code: string | null;
   file_format: string | null; resolution: string | null; images: string[] | null;
   location_name: string | null;
-};
+} & KindFields;
+// Columns from database/migrations/20261221_art_kinds.sql: saved without them until it has run.
+const NEW_COLS = ["weight_kg", "diameter_cm", "set_of", "print_signed", "edition_open", "edition_ap", "series"];
 type Private = { notes: string | null; digital_file_url: string | null; materials_cost: number | null; time_spent: number | null };
 type Pane = null | "title" | "kind" | "medium" | "year" | "size" | "story" | "price" | "status" | "wall" | "edition" | "file" | "where" | "private";
 
@@ -79,7 +82,11 @@ export default function EditArtworkPage() {
     if (!w) return false;
     const before = w;
     setW({ ...w, ...patch });
-    const { error } = await createClient().from("artworks").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", w.id);
+    let { error } = await createClient().from("artworks").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", w.id);
+    if (error && NEW_COLS.some(c => (error!.message || "").includes(c))) {
+      const old = Object.fromEntries(Object.entries(patch).filter(([k]) => !NEW_COLS.includes(k)));
+      ({ error } = await createClient().from("artworks").update({ ...old, updated_at: new Date().toISOString() }).eq("id", w.id));
+    }
     if (error) { setW(before); toast({ title: t("common.try_again"), tone: "plain" }); return false; }
     saved.current = true;
     return true;
@@ -116,7 +123,7 @@ export default function EditArtworkPage() {
   const makeCover = (src: string) => save({ images: [src, ...images.filter(x => x !== src)] });
 
   const kind = ART_TYPES.find(k => k.key === (w?.art_type || "physical")) || ART_TYPES[0];
-  const size = w?.width_cm && w?.height_cm ? `${formatSize(w.width_cm, w.height_cm, w.depth_cm, locale)}${w.framed ? ` · ${t("ed.framed")}` : ""}` : null;
+  const size = w?.width_cm && w?.height_cm ? `${workSize(w, locale)}${w.framed ? ` · ${t("ed.framed")}` : ""}` : null;
   const price = w ? (w.sale_method === "not_for_sale" ? t("ed.nfs") : w.sale_method === "price_on_request" ? t("ed.on_request") : formatPrice(w.price, w.currency || "CZK")) : null;
   const status = w ? (w.status === "archived" ? t("ed.st.archived") : t(`ed.st.${toStageKey(w.status)}` as MessageKey)) : "";
   const wall = w?.wall_terms ? WALL_TERMS.find(x => x.key === w.wall_terms)?.key : null;
@@ -182,7 +189,7 @@ export default function EditArtworkPage() {
         <Row lead={icon(CalendarDays)} title={t("ed.year")} sub={w.year ? String(w.year) : empty("ed.add")} onClick={() => setPane("year")} />
         {kind.key !== "digital" && <Row lead={icon(Ruler)} title={t("ed.size")} sub={size || empty("ed.size_need")} onClick={() => setPane("size")} />}
         <Row lead={icon(BookText)} title={t("ed.story")} sub={w.description ? <span className="line-clamp-2">{w.description}</span> : empty("ed.story_add")} onClick={() => setPane("story")} />
-        {kind.key === "print" && <Row lead={icon(Hash)} title={t("ed.edition")} sub={w.edition_number && w.edition_total ? `${w.edition_number} / ${w.edition_total}` : w.edition_total ? t("add.edition_of_n", { n: w.edition_total }) : empty("ed.add")} onClick={() => setPane("edition")} />}
+        {kind.key === "print" && <Row lead={icon(Hash)} title={t("ed.edition")} sub={editionLine(w, locale) || empty("ed.add")} onClick={() => setPane("edition")} />}
         {(kind.key === "digital" || kind.key === "mixed") && <Row lead={icon(FileDigit)} title={t("ed.file")} sub={[w.file_format, w.resolution].filter(Boolean).join(" · ") || empty("ed.add")} onClick={() => setPane("file")} />}
       </ListSection>
 
@@ -307,13 +314,13 @@ function ChoiceSheet({ open, onClose, title, hint, value, options, onPick }: {
   );
 }
 
-function Cm({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+function Cm({ label, value, onChange, unit = "cm" }: { label: string; value: string; onChange: (v: string) => void; unit?: string }) {
   return (
     <label className="flex flex-col gap-1.5">
       <Label>{label}</Label>
       <span className="relative">
         <Input inputMode="decimal" enterKeyHint="next" value={value} onChange={e => onChange(e.target.value.replace(/[^\d.,]/g, ""))} className="h-12 pr-10 text-[16px]" />
-        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-ui text-label text-fg-3">cm</span>
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-ui text-label text-fg-3">{unit}</span>
       </span>
     </label>
   );
@@ -321,21 +328,39 @@ function Cm({ label, value, onChange }: { label: string; value: string; onChange
 
 function SizeSheet({ open, onClose, w, onSave }: { open: boolean; onClose: () => void; w: Work; onSave: (p: Partial<Work>) => Promise<boolean> }) {
   const { t } = useT();
-  const [f, setF] = useState({ wd: "", h: "", d: "", framed: false });
-  useEffect(() => { if (open) setF({ wd: str(w.width_cm), h: str(w.height_cm), d: str(w.depth_cm), framed: !!w.framed }); }, [open, w]);
+  const [f, setF] = useState({ wd: "", h: "", d: "", framed: false, round: false, kg: "", set: "" });
+  useEffect(() => {
+    if (open) setF({ wd: str(w.diameter_cm ?? w.width_cm), h: str(w.height_cm), d: str(w.depth_cm), framed: !!w.framed, round: !!w.diameter_cm, kg: str(w.weight_kg), set: str(w.set_of) });
+  }, [open, w]);
   const { busy, run } = useSaver(onClose);
+  // Objects stand on a shelf: round or angular, a weight, a set (lib/art-kind).
+  const obj = isObject(w) || f.round;
+  const go = () => run(() => onSave(obj
+    ? { width_cm: num(f.wd), height_cm: num(f.h), depth_cm: f.round ? num(f.wd) : num(f.d), diameter_cm: f.round ? num(f.wd) : null,
+        weight_kg: num(f.kg), set_of: (num(f.set) ?? 0) > 1 ? num(f.set) : null }
+    : { width_cm: num(f.wd), height_cm: num(f.h), depth_cm: num(f.d), framed: f.framed }));
   return (
     <Sheet open={open} onClose={onClose} title={t("ed.size")} description={t("ed.size_hint")}
-      footer={<SaveButton busy={busy} onClick={() => run(() => onSave({ width_cm: num(f.wd), height_cm: num(f.h), depth_cm: num(f.d), framed: f.framed }))} />}>
+      footer={<SaveButton busy={busy} onClick={go} />}>
       <div className="flex flex-col gap-4">
+        {obj && <Chips options={[t("add.shape_box"), t("add.shape_round")]} value={f.round ? t("add.shape_round") : t("add.shape_box")} onPick={v => setF(x => ({ ...x, round: v === t("add.shape_round") }))} />}
         <div className="grid grid-cols-2 gap-3">
-          <Cm label={t("ed.width")} value={f.wd} onChange={v => setF(x => ({ ...x, wd: v }))} />
+          <Cm label={f.round ? t("add.diameter") : t("ed.width")} value={f.wd} onChange={v => setF(x => ({ ...x, wd: v }))} />
           <Cm label={t("ed.height")} value={f.h} onChange={v => setF(x => ({ ...x, h: v }))} />
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Cm label={t("ed.depth")} value={f.d} onChange={v => setF(x => ({ ...x, d: v }))} />
-        </div>
-        <Chips options={[t("ed.framed"), t("ed.unframed")]} value={f.framed ? t("ed.framed") : t("ed.unframed")} onPick={v => setF(x => ({ ...x, framed: v === t("ed.framed") }))} />
+        {!f.round && (
+          <div className="grid grid-cols-2 gap-3">
+            <Cm label={t("ed.depth")} value={f.d} onChange={v => setF(x => ({ ...x, d: v }))} />
+          </div>
+        )}
+        {obj ? (
+          <div className="grid grid-cols-2 gap-3">
+            <Cm label={t("add.weight")} unit="kg" value={f.kg} onChange={v => setF(x => ({ ...x, kg: v }))} />
+            <Cm label={t("add.set_of")} unit={t("add.pcs")} value={f.set} onChange={v => setF(x => ({ ...x, set: v.replace(/\D/g, "") }))} />
+          </div>
+        ) : (
+          <Chips options={[t("ed.framed"), t("ed.unframed")]} value={f.framed ? t("ed.framed") : t("ed.unframed")} onPick={v => setF(x => ({ ...x, framed: v === t("ed.framed") }))} />
+        )}
       </div>
     </Sheet>
   );
@@ -383,16 +408,34 @@ function PriceSheet({ open, onClose, w, onSave }: { open: boolean; onClose: () =
 
 function EditionSheet({ open, onClose, w, onSave }: { open: boolean; onClose: () => void; w: Work; onSave: (p: Partial<Work>) => Promise<boolean> }) {
   const { t } = useT();
-  const [n, setN] = useState(""); const [of, setOf] = useState("");
-  useEffect(() => { if (open) { setN(str(w.edition_number)); setOf(str(w.edition_total)); } }, [open, w]);
+  // How printmakers sell: a numbered or open edition, signed, artist's proofs.
+  // editions_sold counts what's gone (20261216_editions.sql).
+  type K = "numbered" | "open" | "unique";
+  const [k, setK] = useState<K>("numbered");
+  const [of, setOf] = useState(""); const [ap, setAp] = useState(""); const [signed, setSigned] = useState(true);
+  useEffect(() => {
+    if (!open) return;
+    setK(w.edition_open ? "open" : (w.edition_total ?? 0) > 1 ? "numbered" : w.edition_total === 1 ? "unique" : "numbered");
+    setOf(str(w.edition_total)); setAp(str(w.edition_ap)); setSigned(w.print_signed ?? true);
+  }, [open, w]);
   const { busy, run } = useSaver(onClose);
-  const code = n && of ? `AM-${n.padStart(3, "0")}/${of.padStart(3, "0")}` : null;
+  const labels: Record<K, string> = { numbered: t("add.ed_numbered"), open: t("add.ed_open"), unique: t("add.ed_unique") };
+  const go = () => run(() => onSave(
+    k === "unique" ? { edition_total: 1, edition_open: false, edition_ap: null, print_signed: signed }
+      : k === "open" ? { edition_total: null, edition_open: true, edition_ap: num(ap), print_signed: signed }
+        : { edition_total: num(of), edition_open: false, edition_ap: num(ap), print_signed: signed }));
   return (
-    <Sheet open={open} onClose={onClose} title={t("ed.edition")} description={code ? t("ed.edition_code", { code }) : undefined}
-      footer={<SaveButton busy={busy} onClick={() => run(() => onSave({ edition_number: num(n), edition_total: num(of), edition_code: code }))} />}>
-      <div className="grid grid-cols-2 gap-3">
-        <label className="flex flex-col gap-1.5"><Label>{t("ed.edition_n")}</Label><Input inputMode="numeric" value={n} onChange={e => setN(e.target.value.replace(/\D/g, ""))} className="h-12 text-[16px]" /></label>
-        <label className="flex flex-col gap-1.5"><Label>{t("ed.edition_of")}</Label><Input inputMode="numeric" value={of} onChange={e => setOf(e.target.value.replace(/\D/g, ""))} className="h-12 text-[16px]" /></label>
+    <Sheet open={open} onClose={onClose} title={t("ed.edition")} footer={<SaveButton busy={busy} onClick={go} />}>
+      <div className="flex flex-col gap-4">
+        <Chips options={Object.values(labels)} value={labels[k]} onPick={v => setK((Object.keys(labels) as K[]).find(x => labels[x] === v) || "numbered")} />
+        {k !== "unique" && (
+          <div className="grid grid-cols-2 gap-3">
+            {k === "numbered" && <label className="flex flex-col gap-1.5"><Label>{t("add.ed_copies")}</Label><Input inputMode="numeric" value={of} onChange={e => setOf(e.target.value.replace(/\D/g, ""))} className="h-12 text-[16px]" /></label>}
+            <label className="flex flex-col gap-1.5"><Label>{t("add.ed_ap")}</Label><Input inputMode="numeric" value={ap} onChange={e => setAp(e.target.value.replace(/\D/g, ""))} className="h-12 text-[16px]" /></label>
+          </div>
+        )}
+        <Chips options={[t("add.ed_signed"), t("ed.unsigned")]} value={signed ? t("add.ed_signed") : t("ed.unsigned")} onPick={v => setSigned(v === t("add.ed_signed"))} />
+        {(w.editions_sold ?? 0) > 0 && <p className="font-ui text-body-sm text-fg-2">{t("ed.sold_so_far", { n: w.editions_sold! })}</p>}
       </div>
     </Sheet>
   );

@@ -164,9 +164,9 @@ export function SaleFlow({ open, userId, defaultCurrency, works, clients, startW
     // a print of 20 stays for sale until its last copy. Fallback for a one-off
     // work if that trigger isn't there yet.
     if (isPaid && workId) {
-      const { data: a } = await sb.from("artworks").select("status, edition_total").eq("id", workId).maybeSingle();
-      const w = a as { status: string | null; edition_total: number | null } | null;
-      if (w && !((w.edition_total ?? 0) > 1) && (w.status || "").toLowerCase() !== "sold")
+      const { data: a } = await sb.from("artworks").select("*").eq("id", workId).maybeSingle();
+      const w = a as { status: string | null; edition_total: number | null; edition_open?: boolean | null } | null;
+      if (w && !((w.edition_total ?? 0) > 1) && !w.edition_open && (w.status || "").toLowerCase() !== "sold")
         await sb.from("artworks").update({ status: "sold" }).eq("id", workId).eq("user_id", userId);
     }
     if (isPaid) {

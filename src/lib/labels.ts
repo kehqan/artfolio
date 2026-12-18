@@ -4,6 +4,7 @@
 //
 // Privacy: a scan stores the label, the hour and what happened next. No IP,
 // device, cookie or location (database/migrations/20261125_wall_labels.sql).
+import { type KindFields, editionLine, workSize } from "@/lib/art-kind";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type LabelDesign = "quiet" | "mango" | "ink" | "picture";
@@ -29,7 +30,7 @@ export type LabelWork = {
   width_cm?: number | null; height_cm?: number | null; depth_cm?: number | null;
   price?: number | null; currency?: string | null; images?: string[] | null; status?: string | null;
   user_id?: string | null;
-};
+} & KindFields;
 
 export const DESIGNS: { key: LabelDesign; name: string; line: string }[] = [
   { key: "quiet", name: "Quiet", line: "White and calm. Never fights the work." },
@@ -64,9 +65,10 @@ export function say(key: keyof typeof WORDS, lang: LabelLanguage) {
   return lang === "both" ? `${w.en} · ${w.cs}` : w[lang];
 }
 
-export function dims(w: Pick<LabelWork, "width_cm" | "height_cm" | "depth_cm">) {
-  const d = [w.width_cm, w.height_cm, w.depth_cm].filter(x => x != null && Number(x) > 0).map(x => Number(x).toLocaleString("en-GB"));
-  return d.length ? `${d.join(" × ")} cm` : "";
+/** The size line on a label, then the edition for prints ("Edition of 40 · signed"). */
+export function dims(w: LabelWork, language: LabelLanguage = "en") {
+  const lang = language === "cs" ? "cs" : "en";
+  return [workSize(w, lang), editionLine(w, lang)].filter(Boolean).join(" · ");
 }
 
 /** Prices on paper: "18 000 Kč", "€1,200". */
@@ -188,7 +190,8 @@ export async function recordEvent(sb: SupabaseClient, code: string, action: Scan
 // ── Loading labels with their works ─────────────────────────────────
 export type LabelBundle = WallLabel & { work: LabelWork | null; artistName: string };
 
-const WORK_FIELDS = "id, title, year, medium, width_cm, height_cm, depth_cm, price, currency, images, status, user_id";
+const WORK_FIELDS = "id, title, year, medium, width_cm, height_cm, depth_cm, price, currency, images, status, user_id, art_type, edition_total";
+const KIND_FIELDS = "weight_kg, diameter_cm, set_of, print_signed, edition_open, edition_ap";
 
 export async function loadLabels(sb: SupabaseClient, filter: { ids?: string[]; artwork?: string; deal?: string; project?: string; all?: boolean }): Promise<LabelBundle[] | null> {
   let q = sb.from("wall_labels").select("*").order("created_at", { ascending: false });
@@ -200,7 +203,7 @@ export async function loadLabels(sb: SupabaseClient, filter: { ids?: string[]; a
   if (error) return null;
   const labels = (data || []) as WallLabel[];
   const workIds = Array.from(new Set(labels.map(l => l.artwork_id)));
-  const { data: ws } = workIds.length ? await sb.from("artworks").select(WORK_FIELDS).in("id", workIds) : { data: [] };
+  const ws = workIds.length ? await withKinds(sb, workIds) : [];
   const works = new Map(((ws || []) as LabelWork[]).map(w => [w.id, w]));
   const artistIds = Array.from(new Set(((ws || []) as LabelWork[]).map(w => w.user_id).filter(Boolean))) as string[];
   const { data: ps } = artistIds.length ? await sb.from("profiles").select("id, full_name").in("id", artistIds) : { data: [] };
@@ -213,6 +216,13 @@ export async function loadLabels(sb: SupabaseClient, filter: { ids?: string[]; a
 
 export async function loadWorks(sb: SupabaseClient, ids: string[]) {
   if (!ids.length) return [] as LabelWork[];
+  return withKinds(sb, ids);
+}
+
+/** Works with their object and edition details; without them until 20261221_art_kinds.sql has run. */
+async function withKinds(sb: SupabaseClient, ids: string[]): Promise<LabelWork[]> {
+  const full = await sb.from("artworks").select(`${WORK_FIELDS}, ${KIND_FIELDS}`).in("id", ids);
+  if (!full.error) return (full.data || []) as unknown as LabelWork[];
   const { data } = await sb.from("artworks").select(WORK_FIELDS).in("id", ids);
   return (data || []) as LabelWork[];
 }

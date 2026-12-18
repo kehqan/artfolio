@@ -94,7 +94,7 @@ export async function loadDeals(sb: SupabaseClient, me: string): Promise<DealVie
   const posts = Array.from(new Set(deals.map(d => d.pool_request_id).filter(Boolean))) as string[];
   const projects = Array.from(new Set(deals.map(d => d.project_id).filter(Boolean))) as string[];
   const [{ data: ws }, { data: ps }, { data: pr }, { data: pj }] = await Promise.all([
-    sb.from("artworks").select("id,title,images,medium,width_cm,height_cm,depth_cm,price,currency,status,wall_terms,user_id").in("id", workIds),
+    sb.from("artworks").select("id,title,images,medium,width_cm,height_cm,depth_cm,price,currency,status,wall_terms,sale_method,user_id").in("id", workIds),
     sb.from("profiles").select("id,full_name,avatar_url,role,location,username").in("id", people),
     posts.length ? sb.from("pool_requests").select("id,title,details,location,status").in("id", posts) : Promise.resolve({ data: [] as any[] }),
     projects.length ? sb.from("projects").select("id,title,kind,starts_on,ends_on,place,online").in("id", projects) : Promise.resolve({ data: [] as any[] }),

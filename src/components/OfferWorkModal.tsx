@@ -1,7 +1,7 @@
 "use client";
 // Offer or request works, in one sheet.
-//   offer:   an artist picks 1 to 3 of their works for a venue.
-//   request: a venue picks 1 to 3 of an artist's available works.
+//   offer:   an artist picks 1 to 6 of their works for a venue.
+//   request: a venue picks 1 to 6 of an artist's available works.
 // Either way it starts a deal (see lib/deals.ts) and adds the works to the
 // two people's chat as cards and as plain lines with links. If deals
 // aren't set up in the database yet, it still sends the message.
@@ -20,7 +20,10 @@ import { type Project, PROJECT_COLS, inviteNote, isCuratorRole, termsOf } from "
 import { track } from "@/lib/analytics";
 import { insertOnce, newId } from "@/lib/once";
 
-const MAX = 3;
+// Up to 6 (the database allows 6): a set of bowls or a series of prints is
+// more than 3 pieces (round 2 testers). Only 3 come pre-picked.
+const MAX = 6;
+const PREPICK = 3;
 
 export type OfferTarget = {
   recipientId: string;
@@ -133,7 +136,7 @@ export function OfferWorkModal({ open, onClose, target, preselect = [], morph = 
       // Nothing chosen yet: pick the works that are open to a wall and ready,
       // so most offers are one tap.
       const auto = !request && chosen.length === 0
-        ? list.filter(a => a.wall_terms && wallReady(a)).slice(0, MAX).map(a => a.id)
+        ? list.filter(a => a.wall_terms && wallReady(a)).slice(0, PREPICK).map(a => a.id)
         : [];
       setPicked(chosen.length ? chosen : auto);
       setAutoPicked(auto.length > 0);

@@ -83,7 +83,7 @@ function priceLine(w: SiteWork, t: (k: MessageKey) => string) {
   if ((w.status || "").toLowerCase() === "reserved") return t("site.reserved");
   if (w.sale_method === "not_for_sale") return "";
   if (w.sale_method === "price_on_request") return t("site.on_request");
-  return formatPrice(w.price, w.currency);
+  return Number(w.price) > 0 ? formatPrice(w.price, w.currency) : "";
 }
 
 function Caption({ w, center }: { w: SiteWork; center?: boolean }) {

@@ -1,5 +1,6 @@
 // "Where can my work go?" helpers, shared by Home, the Looking for art page,
 // the offer sheet and the public "Art available near you" page.
+import { workSize } from "@/lib/art-kind";
 import { formatSize } from "@/lib/format";
 import { formatPrice } from "@/lib/artwork-stage";
 
@@ -15,7 +16,7 @@ export type PlaceArtwork = {
   id: string; title: string; images?: string[] | null; medium?: string | null;
   width_cm?: number | null; height_cm?: number | null; depth_cm?: number | null;
   price?: number | null; currency?: string | null; status?: string | null;
-  wall_terms?: WallTerms | null; user_id?: string;
+  wall_terms?: WallTerms | null; user_id?: string; sale_method?: string | null;
 };
 
 /** Prague neighbourhoods people write instead of the city, with their district. */
@@ -75,12 +76,16 @@ const ALIASES: Record<string, string[]> = {
 
 export const isSold = (a: PlaceArtwork) => (a.status || "").toLowerCase() === "sold";
 
+/** The price question is answered: a price, lending, "On request" or "Not for sale". */
+export const priceAnswered = (a: PlaceArtwork) =>
+  a.price != null || a.wall_terms === "loan" || ["price_on_request", "not_for_sale"].includes(a.sale_method || "");
+
 /** A work a venue could say yes to: a photo, a size, and a price or lending. */
 export function wallReady(a: PlaceArtwork): boolean {
   if (isSold(a)) return false;
   const photo = !!a.images?.length;
   const size = !!(a.width_cm && a.height_cm);
-  const terms = a.wall_terms === "loan" || a.price != null;
+  const terms = priceAnswered(a);
   return photo && size && terms;
 }
 
@@ -89,7 +94,8 @@ export function missingForWall(a: PlaceArtwork): string[] {
   const out: string[] = [];
   if (!a.images?.length) out.push("a photo");
   if (!(a.width_cm && a.height_cm)) out.push("its size");
-  if (a.wall_terms !== "loan" && a.price == null) out.push("a price");
+  // "On request" and "Not for sale" are answers too (round 2 testers: Works kept asking for a price).
+  if (!priceAnswered(a)) out.push("a price");
   return out;
 }
 
@@ -103,7 +109,7 @@ export function needText(missing: string[], t: (k: "need.photo" | "need.size" | 
 
 export function sizeLine(a: PlaceArtwork, locale: "cs" | "en" = "cs"): string | null {
   if (!a.width_cm || !a.height_cm) return null;
-  return formatSize(a.width_cm, a.height_cm, null, locale);
+  return workSize(a, locale) || formatSize(a.width_cm, a.height_cm, null, locale);
 }
 
 /** "80 × 60 cm · Oil · €1,800" or "… · Available to lend". */

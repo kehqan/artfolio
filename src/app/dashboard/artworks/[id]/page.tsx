@@ -18,6 +18,7 @@ import { Gallery } from "@/components/public/Gallery";
 import { Switch } from "@/components/ui/Switch";
 import { ONLY_ME, isOnlyMe } from "@/lib/visibility";
 import { useJourney } from "@/components/journey/JourneyProvider";
+import { useMarkSold } from "@/components/sold/useMarkSold";
 import { useT } from "@/lib/i18n";
 import { SaleFlow } from "@/app/dashboard/sales/SaleFlow";
 import { toStageKey, formatPrice } from "@/lib/artwork-stage";
@@ -101,6 +102,7 @@ export default function ArtworkDetailPage() {
   const [username,   setUsername]   = useState<string | null>(null);
   const { t, tn, locale } = useT();
   const { later, toast } = useJourney();
+  const markSold = useMarkSold();
 
   // "Only me": off the public page, Explore and cafés; still in your Works.
   async function setOnlyMe(on: boolean) {
@@ -166,6 +168,20 @@ export default function ArtworkDetailPage() {
     later({ title: t("aw.archived"),
       commit: async () => { await createClient().from("artworks").update({ status: "archived" }).eq("id", id); },
       undo: () => setArtwork((p: any) => ({ ...p, status: before })) });
+  }
+
+  // One tap Sold: the page shows Sold at once; the sale, offers, label and
+  // certificate follow when Undo has passed.
+  function soldNow() {
+    if (!artwork) return;
+    setSheet(null);
+    const before = artwork.status;
+    const edition = (artwork.edition_total ?? 0) > 1 || !!artwork.edition_open;
+    markSold([{ id, title: artwork.title }], {
+      apply: () => { if (!edition) setArtwork((p: any) => ({ ...p, status: "sold" })); },
+      revert: () => setArtwork((p: any) => ({ ...p, status: before })),
+      done: () => { void load(); },
+    });
   }
 
   async function shareTo(kind: (typeof SHARE_KINDS)[number]) {
@@ -381,7 +397,8 @@ export default function ArtworkDetailPage() {
       <SellSheet open={sheet === "sell"} onClose={() => setSheet(null)} sellable={sellable}
         work={{ id, user_id: artwork.user_id, price: artwork.price, currency: artwork.currency }}
         onPrice={(p, c) => setArtwork((a: any) => ({ ...a, price: p, currency: c }))}
-        onRecord={() => { setSheet(null); setRecording(true); }} />
+        onRecord={() => { setSheet(null); setRecording(true); }}
+        soldOut={isSold(artwork) && !((artwork.edition_total ?? 0) > 1 || artwork.edition_open)} onSold={soldNow} />
 
       {/* Share: the work's own page. Asking where it goes gives the share its
           own link, so it shows up by itself in the work's journey (Promote). */}
